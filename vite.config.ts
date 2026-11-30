@@ -3,8 +3,19 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
-export default defineConfig({
-  base: process.env.VITE_BASE_PATH || '/',
+const BASE_PATH = process.env.VITE_BASE_PATH || '/';
+
+export default defineConfig(({ command }) => ({
+  base: BASE_PATH,
+  define: {
+    __MEMBER_EMBED__: JSON.stringify(BASE_PATH.startsWith('/member/')),
+    // The video tool itself is only shipped in the Member Area build (behind login + purchase check)
+    // and in local dev. The public standalone build keeps only the landing page; the tool code is
+    // tree-shaken out so it cannot be loaded without going through the Member Area.
+    __STUDIOFLOW_TOOL__: JSON.stringify(
+      command === 'serve' || BASE_PATH.startsWith('/member/') || process.env.VITE_STANDALONE_TOOL === 'true'
+    ),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -34,4 +45,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

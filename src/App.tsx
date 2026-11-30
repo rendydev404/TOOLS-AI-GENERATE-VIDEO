@@ -1,12 +1,21 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PageFallback } from '@/components/ui/PageFallback';
 import { LandingPage } from '@/pages/LandingPage';
-import { IS_MEMBER_EMBED } from '@/lib/paths';
+import { IS_MEMBER_EMBED, MEMBER_TOOL_URL, TOOL_ENABLED } from '@/lib/paths';
 
-const AppRoutes = lazy(() => import('@/AppRoutes'));
+// `TOOL_ENABLED` is a build-time constant: in the public build this import is removed entirely.
+const AppRoutes = TOOL_ENABLED ? lazy(() => import('@/AppRoutes')) : null;
 
 const ROUTER_BASENAME = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '') || undefined;
+
+/** Public build: every tool URL sends the visitor to the Member Area, which handles login and purchase. */
+function GoToMemberArea() {
+  useEffect(() => {
+    window.location.replace(MEMBER_TOOL_URL);
+  }, []);
+  return <PageFallback />;
+}
 
 export function App() {
   return (
@@ -20,9 +29,13 @@ export function App() {
         <Route
           path="/*"
           element={
-            <Suspense fallback={<PageFallback />}>
-              <AppRoutes />
-            </Suspense>
+            AppRoutes ? (
+              <Suspense fallback={<PageFallback />}>
+                <AppRoutes />
+              </Suspense>
+            ) : (
+              <GoToMemberArea />
+            )
           }
         />
       </Routes>

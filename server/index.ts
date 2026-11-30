@@ -231,6 +231,27 @@ interface LlmDirectorPayload {
   cliffhangerId?: string;
 }
 
+// ---------- Akses tool: hanya lewat Member Area ----------
+// Versi publik (production) hanya menyajikan landing page. Tool & API AI-nya hanya bisa dipakai
+// dari Member Area (login + cek pembelian di sana). Set ALLOW_STANDALONE_TOOL=true untuk membuka lagi.
+const MEMBER_TOOL_URL = (process.env.MEMBER_TOOL_URL || 'https://akbaralatas.com/member/studioflow').trim();
+const STANDALONE_TOOL_ALLOWED =
+  process.env.NODE_ENV !== 'production' || process.env.ALLOW_STANDALONE_TOOL === 'true';
+const TOOL_PAGE_RE = /^\/(buat|proyek|template|pustaka|massal|pengaturan)(\/|$)/;
+
+if (!STANDALONE_TOOL_ALLOWED) {
+  app.use('/api/director/*', async (c) =>
+    c.json(
+      { ok: false, error: 'StudioFlow hanya bisa dipakai dari Member Area.', memberUrl: MEMBER_TOOL_URL },
+      403
+    )
+  );
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'GET' && TOOL_PAGE_RE.test(c.req.path)) return c.redirect(MEMBER_TOOL_URL, 302);
+    await next();
+  });
+}
+
 // ---------- API Routes ----------
 app.get('/api/health', (c) => {
   const cfg = getGatewayConfig();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -21,9 +21,25 @@ import {
   type ShowcaseStyle,
   type ShowcaseVideo,
 } from '@/content/showcase';
-import { resolveAssetUrl } from '@/lib/paths';
+import { MEMBER_TOOL_URL, resolveAssetUrl, TOOL_ENABLED } from '@/lib/paths';
 
 const APP_PATH = '/buat';
+
+/** Public build: the tool opens only from the Member Area (login + purchase check there). */
+function AppLink({ className, children }: { className: string; children: ReactNode }) {
+  if (TOOL_ENABLED) {
+    return (
+      <Link to={APP_PATH} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a href={MEMBER_TOOL_URL} className={className}>
+      {children}
+    </a>
+  );
+}
 
 const NAV_LINKS = [
   { href: '#hasil', label: 'Hasil Video' },
@@ -215,15 +231,14 @@ function SectionHeading({ eyebrow, title, desc }: { eyebrow: string; title: stri
 
 function PrimaryCta({ label = 'Mulai Buat Video', size = 'lg' }: { label?: string; size?: 'md' | 'lg' }) {
   return (
-    <Link
-      to={APP_PATH}
+    <AppLink
       className={`neo-btn inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] font-bold text-[#111111] ${
         size === 'lg' ? 'h-14 px-7 text-[16px]' : 'h-10 px-4 text-[14px]'
       }`}
     >
       {label}
       <ArrowRight size={size === 'lg' ? 19 : 16} strokeWidth={2.6} />
-    </Link>
+    </AppLink>
   );
 }
 
@@ -475,12 +490,11 @@ export function LandingPage() {
                 Buka aplikasinya, jawab lima pertanyaan, salin prompt ke Google Flow.
               </p>
             </div>
-            <Link
-              to={APP_PATH}
+            <AppLink
               className="inline-flex h-14 shrink-0 items-center gap-2 rounded-xl border-2 border-[#111111] bg-[#111111] px-7 text-[16px] font-bold text-[var(--brand-primary)] shadow-[4px_4px_0_#ffffff] transition-transform hover:-translate-y-[1px]"
             >
               Mulai Buat Video <ArrowRight size={19} strokeWidth={2.6} />
-            </Link>
+            </AppLink>
           </div>
         </section>
       </main>

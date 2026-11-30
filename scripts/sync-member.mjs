@@ -28,6 +28,9 @@ execSync('npx vite build', {
   },
 });
 
+// Landing-page showcase videos are never shown inside the Member Area (members open straight into the tool).
+fs.rmSync(path.join(outClientDir, 'showcase'), { recursive: true, force: true });
+
 console.log(`3/3 Bundling StudioFlow Director core (CJS) -> ${outCoreFile}`);
 const entryTmp = path.resolve('shared', '.core-entry.tmp.ts');
 fs.writeFileSync(
