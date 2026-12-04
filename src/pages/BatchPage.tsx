@@ -443,7 +443,7 @@ export function BatchPage() {
                 width={80}
                 height={45}
                 decoding="async"
-                className="h-11 w-16 shrink-0 rounded-xl border-2 border-[#111111] object-cover"
+                className="h-11 w-16 shrink-0 rounded-xl border border-[var(--border-default)] object-cover"
               />
               <CustomSelect<VideoStyleId>
                 value={videoStyle}
@@ -496,7 +496,7 @@ export function BatchPage() {
         </div>
 
         {/* Interactive Sheet Table */}
-        <div className="neo-card overflow-x-auto rounded-2xl">
+        <div className="fx-card overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[760px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--border-default)] bg-[var(--bg-canvas)] text-[12px] font-semibold text-[var(--text-tertiary)]">

@@ -63,12 +63,12 @@ export function TemplatesPage() {
           {filtered.map((tpl) => (
             <div
               key={tpl.id}
-              className="neo-card flex flex-col justify-between gap-4 rounded-2xl p-5"
+              className="fx-card flex flex-col justify-between gap-4 rounded-2xl p-5"
             >
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[17px] font-bold text-[var(--text-primary)]">{tpl.name}</h2>
-                  <Tag tone={tpl.mode === 'marketing' ? 'purple' : 'brand'}>
+                  <Tag tone={tpl.mode === 'marketing' ? 'accent' : 'brand'}>
                     {tpl.mode === 'marketing'
                       ? tpl.sellingStyle === 'sinematik'
                         ? 'Sinematik'

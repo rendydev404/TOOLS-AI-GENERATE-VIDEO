@@ -91,14 +91,14 @@ const GUIDED_STEPS = [
 ];
 
 const VIDEO_STYLE_ICONS: Record<VideoStyleId, React.ReactNode> = {
-  'real-live': <Camera size={20} strokeWidth={2.3} />,
-  'kartun-3d': <Box size={20} strokeWidth={2.3} />,
-  'minecraft-voxel': <Blocks size={20} strokeWidth={2.3} />,
-  'animasi-2d': <PenTool size={20} strokeWidth={2.3} />,
-  'real-ugc': <Smartphone size={20} strokeWidth={2.3} />,
-  'clay-stopmotion': <Layers size={20} strokeWidth={2.3} />,
-  'miniatur-diorama': <Compass size={20} strokeWidth={2.3} />,
-  'iklan-studio': <Film size={20} strokeWidth={2.3} />,
+  'real-live': <Camera size={20} strokeWidth={2} />,
+  'kartun-3d': <Box size={20} strokeWidth={2} />,
+  'minecraft-voxel': <Blocks size={20} strokeWidth={2} />,
+  'animasi-2d': <PenTool size={20} strokeWidth={2} />,
+  'real-ugc': <Smartphone size={20} strokeWidth={2} />,
+  'clay-stopmotion': <Layers size={20} strokeWidth={2} />,
+  'miniatur-diorama': <Compass size={20} strokeWidth={2} />,
+  'iklan-studio': <Film size={20} strokeWidth={2} />,
 };
 
 const VIDEO_STYLE_ORDER: VideoStyleId[] = [
@@ -113,12 +113,12 @@ const VIDEO_STYLE_ORDER: VideoStyleId[] = [
 ];
 
 const HOOK_ICONS: Record<HookStrategyId, React.ReactNode> = {
-  'visual-kejutan': <Zap size={19} strokeWidth={2.4} />,
-  'masalah-relatable': <HelpCircle size={19} strokeWidth={2.4} />,
-  'transformasi-instan': <RefreshCw size={19} strokeWidth={2.4} />,
-  'rahasia-pov': <Eye size={19} strokeWidth={2.4} />,
-  'skala-unik': <Flame size={19} strokeWidth={2.4} />,
-  'bukti-langsung': <ShieldCheck size={19} strokeWidth={2.4} />,
+  'visual-kejutan': <Zap size={19} strokeWidth={2} />,
+  'masalah-relatable': <HelpCircle size={19} strokeWidth={2} />,
+  'transformasi-instan': <RefreshCw size={19} strokeWidth={2} />,
+  'rahasia-pov': <Eye size={19} strokeWidth={2} />,
+  'skala-unik': <Flame size={19} strokeWidth={2} />,
+  'bukti-langsung': <ShieldCheck size={19} strokeWidth={2} />,
 };
 
 const HOOK_ORDER: HookStrategyId[] = [
@@ -507,10 +507,10 @@ export function WizardPage() {
                 ? `/proyek/${latestProject.id}`
                 : `/buat?draft=${latestProject.id}`
             }
-            className="neo-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 transition-transform hover:-translate-y-[1px]"
+            className="fx-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 transition-transform"
           >
             <div className="min-w-0 flex-1">
-              <span className="inline-block rounded-md border-[1.5px] border-[#111111] bg-[var(--accent-purple)] px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase text-white">
+              <span className="inline-block rounded-md border border-[var(--border-default)] bg-[var(--accent)] px-2 py-0.5 text-[10.5px] font-bold text-white">
                 PROYEK TERAKHIR
               </span>
               <div className="mt-1 truncate font-display text-[16px] font-bold text-[var(--text-primary)]">
@@ -527,21 +527,21 @@ export function WizardPage() {
                   }
                   height={10}
                 />
-                <div className="mt-1 text-right font-mono text-[11px] font-bold text-[var(--text-primary)] tnum">
+                <div className="mt-1 text-right text-[11px] font-bold text-[var(--text-primary)] tnum">
                   {latestProject.completedStepIds.length}/{latestProject.pack.steps.length} selesai
                 </div>
               </div>
             )}
 
-            <span className="neo-btn inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[#111111]">
+            <span className="fx-btn inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[#111111]">
               <span>Lanjutkan</span>
-              <ArrowRight size={14} strokeWidth={2.6} />
+              <ArrowRight size={14} strokeWidth={2} />
             </span>
           </Link>
         )}
 
         {step === 1 && !latestProject && (
-          <div className="neo-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
+          <div className="fx-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
             <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
               Ikuti 5 langkah simpel di bawah, atau coba lihat contoh panduan jadi.
             </span>
@@ -557,12 +557,12 @@ export function WizardPage() {
         )}
 
         {/* Neo-Brutalist 5-Step Progress Card */}
-        <div className="neo-card rounded-2xl p-4">
+        <div className="fx-card rounded-2xl p-4">
           <div className="mb-3 flex items-center justify-between">
-            <Tag tone="purple">
+            <Tag tone="accent">
               LANGKAH {step} DARI 5 · {GUIDED_STEPS[step - 1].label.toUpperCase()}
             </Tag>
-            <span className="font-mono text-[12px] font-bold text-[var(--text-primary)] tnum">
+            <span className=" text-[12px] font-bold text-[var(--text-primary)] tnum">
               {Math.round((step / 5) * 100)}%
             </span>
           </div>
@@ -582,11 +582,11 @@ export function WizardPage() {
                   className="flex flex-col gap-1.5 text-left disabled:opacity-40"
                 >
                   <div
-                    className={`h-2.5 w-full rounded-full border-[1.5px] border-[var(--border-strong)] transition-colors ${
+                    className={`h-2.5 w-full rounded-full border border-[var(--border-strong)] transition-colors ${
                       isCurrent
                         ? 'bg-[var(--brand-primary)]'
                         : isDone
-                          ? 'bg-[var(--accent-purple)]'
+                          ? 'bg-[var(--accent)]'
                           : 'bg-[var(--bg-subtle)]'
                     }`}
                   />
@@ -606,7 +606,7 @@ export function WizardPage() {
         </div>
 
         {/* ==================== MAIN FOCUS STEP CARD ==================== */}
-        <div className="neo-card rounded-2xl p-6">
+        <div className="fx-card rounded-2xl p-6">
           {/* STEP 1: PILIH MODE (KONTEN BIASA vs MARKETING) & FORMAT */}
           {step === 1 && (
             <div className="flex flex-col gap-5">
@@ -639,12 +639,12 @@ export function WizardPage() {
               />
 
               {isMarketing && (
-                <div className="flex flex-col gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
+                <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[13px] font-bold text-[var(--text-primary)]">
                       Pilih gaya pembawaan marketing:
                     </span>
-                    <Tag tone="purple">
+                    <Tag tone="accent">
                       {sellingStyle === 'soft'
                         ? 'Halus & Anti-Skip'
                         : sellingStyle === 'sinematik'
@@ -680,7 +680,7 @@ export function WizardPage() {
 
               {/* Video berseri hanya untuk Konten Biasa; iklan produk selalu sekali jadi. */}
               {!isMarketing && (
-              <div className="flex flex-col gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
+              <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-[var(--text-primary)]">
                     Jenis video:
@@ -722,7 +722,7 @@ export function WizardPage() {
                         value={answers.seriesTitle ?? ''}
                         onChange={(e) => updateAnswer('seriesTitle', e.target.value)}
                         placeholder="Contoh: Diary Anak Kos"
-                        className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
+                        className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
@@ -738,7 +738,7 @@ export function WizardPage() {
                         value={answers.episodeGoal ?? ''}
                         onChange={(e) => updateAnswer('episodeGoal', e.target.value)}
                         placeholder="Contoh: Hari pertama pindah ke kos baru"
-                        className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
+                        className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                       />
                     </div>
                     <p className="text-[12.5px] leading-snug text-[var(--text-secondary)] sm:col-span-2">
@@ -762,9 +762,9 @@ export function WizardPage() {
                       key={tpl.id}
                       type="button"
                       onClick={() => setTemplateId(tpl.id)}
-                      className={`flex min-h-[100px] w-full min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-xl border-2 border-[var(--border-strong)] p-4 text-left transition-all ${
+                      className={`flex min-h-[100px] w-full min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-xl border border-[var(--border-strong)] p-4 text-left transition-all ${
                         selected
-                          ? 'bg-[var(--brand-primary)] text-[#111111] shadow-[4px_4px_0_var(--border-strong)] -translate-y-[2px]'
+                          ? 'fx-selected'
                           : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -775,15 +775,15 @@ export function WizardPage() {
                           </div>
                           <p
                             className={`mt-1 text-[12.5px] leading-snug ${
-                              selected ? 'text-[#111111]/85 font-medium' : 'text-[var(--text-secondary)]'
+                              selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-secondary)]'
                             }`}
                           >
                             {tpl.description}
                           </p>
                         </div>
                         <span
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 border-[#111111] ${
-                            selected ? 'bg-[#111111] text-[var(--brand-primary)]' : 'bg-[var(--bg-surface)]'
+                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] ${
+                            selected ? 'bg-white text-[#111111]' : 'bg-[var(--bg-surface)]'
                           }`}
                         >
                           {selected && <Check size={14} strokeWidth={3} />}
@@ -791,8 +791,8 @@ export function WizardPage() {
                       </div>
 
                       <div
-                        className={`truncate font-mono text-[11px] font-bold ${
-                          selected ? 'text-[#111111]' : 'text-[var(--text-tertiary)]'
+                        className={`truncate text-[11px] font-bold ${
+                          selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
                         }`}
                       >
                         {roleLabels.join(' -> ')}
@@ -833,14 +833,14 @@ export function WizardPage() {
                           updateAnswer('videoStyle', styleId);
                         }
                       }}
-                      className={`group flex w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border-2 border-[var(--border-strong)] text-left transition-all ${
+                      className={`group flex w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] text-left transition-all ${
                         selected
-                          ? 'bg-[var(--brand-primary)] text-[#111111] shadow-[4px_4px_0_var(--border-strong)] -translate-y-[2px]'
+                          ? 'fx-selected'
                           : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
                       {/* 16:9 Sun Visual Preview */}
-                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b-2 border-[#111111] bg-[#111111]">
+                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[var(--border-default)] bg-[#111111]">
                         <img
                           src={resolveAssetUrl(st.previewImage)}
                           alt={`Preview style ${st.name} dengan objek Matahari`}
@@ -852,10 +852,10 @@ export function WizardPage() {
 
                         {/* Top-left Status / Subject Pill */}
                         <span
-                          className={`absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border-[1.5px] border-[#111111] px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase shadow-[2px_2px_0_#111111] ${
+                          className={`absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
                             selected
-                              ? 'bg-[var(--brand-primary)] text-[#111111]'
-                              : 'bg-[#FFFFFF] text-[#111111]'
+                              ? 'bg-white text-[#111111]'
+                              : 'fx-glass text-white'
                           }`}
                         >
                           {selected ? (
@@ -865,7 +865,7 @@ export function WizardPage() {
                             </>
                           ) : (
                             <>
-                              <Sun size={11} strokeWidth={2.5} />
+                              <Sun size={11} strokeWidth={2} />
                               <span>Preview Matahari</span>
                             </>
                           )}
@@ -880,18 +880,18 @@ export function WizardPage() {
                             e.stopPropagation();
                             setPreviewStyleModal(styleId);
                           }}
-                          className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-md border-[1.5px] border-[#111111] bg-[#FFFFFF] text-[#111111] shadow-[2px_2px_0_#111111] transition-transform hover:scale-105 active:translate-x-[1px] active:translate-y-[1px]"
+                          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full fx-glass text-white transition-transform hover:scale-105"
                         >
-                          <Maximize2 size={13} strokeWidth={2.6} />
+                          <Maximize2 size={13} strokeWidth={2} />
                         </button>
                       </div>
 
                       {/* Style Info */}
                       <div className="flex items-start gap-3 p-3.5">
                         <span
-                          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#111111] ${
+                          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)] ${
                             selected
-                              ? 'bg-[#111111] text-[var(--brand-primary)]'
+                              ? 'bg-white text-[#111111]'
                               : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                           }`}
                         >
@@ -903,12 +903,12 @@ export function WizardPage() {
                             <span className="font-display text-[14.5px] font-bold leading-tight">
                               {st.name}
                             </span>
-                            <Tag tone={selected ? 'purple' : 'neutral'}>{st.badge}</Tag>
+                            <Tag tone={selected ? 'accent' : 'neutral'}>{st.badge}</Tag>
                           </div>
                           <p
                             className={`mt-1 text-[12.5px] leading-snug ${
                               selected
-                                ? 'text-[#111111]/85 font-medium'
+                                ? 'text-[var(--text-secondary)]'
                                 : 'text-[var(--text-secondary)]'
                             }`}
                           >
@@ -945,14 +945,14 @@ export function WizardPage() {
                       key={hookId}
                       type="button"
                       onClick={() => updateAnswer('hookStyle', hookId)}
-                      className={`flex items-start gap-3.5 rounded-xl border-2 border-[var(--border-strong)] p-4 text-left transition-all ${
+                      className={`flex items-start gap-3.5 rounded-xl border border-[var(--border-strong)] p-4 text-left transition-all ${
                         selected
-                          ? 'bg-[var(--brand-soft)] shadow-[4px_4px_0_var(--border-strong)] -translate-y-[1px]'
+                          ? 'bg-[var(--brand-soft)]'
                           : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
                       <span
-                        className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-[var(--border-strong)] ${
+                        className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] ${
                           selected
                             ? 'bg-[var(--brand-primary)] text-[#111111]'
                             : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
@@ -970,7 +970,7 @@ export function WizardPage() {
                                 : hk.marketingName
                               : hk.name}
                           </span>
-                          <Tag tone={selected ? 'purple' : 'neutral'}>{hk.tag}</Tag>
+                          <Tag tone={selected ? 'accent' : 'neutral'}>{hk.tag}</Tag>
                         </div>
                         <p className="mt-1 text-[13.5px] font-semibold text-[var(--text-primary)] leading-snug">
                           {isMarketing
@@ -988,7 +988,7 @@ export function WizardPage() {
                 })}
               </div>
 
-              <div className="flex flex-col gap-1.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+              <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
                 <label className="text-[13px] font-bold text-[var(--text-primary)]">
                   Kalimat pembuka sendiri · opsional
                 </label>
@@ -997,7 +997,7 @@ export function WizardPage() {
                   value={answers.customHookLine || ''}
                   onChange={(e) => updateAnswer('customHookLine', e.target.value)}
                   placeholder="Kosongkan bila ingin kalimat Hook diracik otomatis..."
-                  className="h-11 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
+                  className="h-11 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
               </div>
             </div>
@@ -1008,7 +1008,7 @@ export function WizardPage() {
             <div className="flex flex-col gap-5">
               <div>
                 <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                  <Tag tone="purple">
+                  <Tag tone="accent">
                     {isMarketing
                       ? sellingStyle === 'sinematik'
                         ? 'Marketing · Iklan Sinematik'
@@ -1036,9 +1036,9 @@ export function WizardPage() {
 
               {/* Iklan produk: cukup info singkat cara pakainya di Google Flow (tanpa daftar topik Pustaka). */}
               {isMarketing && (
-                <div className="flex items-start gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[var(--border-strong)] bg-[var(--brand-primary)] text-[#111111]">
-                    <Info size={16} strokeWidth={2.5} />
+                <div className="flex items-start gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--brand-primary)] text-[#111111]">
+                    <Info size={16} strokeWidth={2} />
                   </span>
                   <div className="text-[13px] font-medium leading-relaxed text-[var(--text-secondary)]">
                     <span className="font-bold text-[var(--text-primary)]">Cara pakainya gampang.</span> Isi data
@@ -1088,9 +1088,9 @@ export function WizardPage() {
                   <button
                     type="button"
                     onClick={handleSaveProductToLibrary}
-                    className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent-purple)] hover:underline"
+                    className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent-fg)] hover:underline"
                   >
-                    <BookmarkPlus size={14} strokeWidth={2.5} />
+                    <BookmarkPlus size={14} strokeWidth={2} />
                     <span>{isMarketing ? 'Simpan Produk' : 'Simpan Topik'}</span>
                   </button>
                 </div>
@@ -1104,7 +1104,7 @@ export function WizardPage() {
                       ? 'Contoh: Aplikasi Keuangan FokusKu, Earbuds Wireless AeroPro, atau Jasa Desain Website'
                       : 'Contoh: Kenapa Otak Susah Fokus, Fakta Lubang Hitam, Cerita Anak Kos, atau Cara Kerja AI'
                   }
-                  className="h-12 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[15px] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-xs)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
+                  className="h-12 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[15px] font-semibold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
               </div>
 
@@ -1127,7 +1127,7 @@ export function WizardPage() {
                         ? 'Contoh: Membantu pekerja sibuk merapikan catatan keuangan otomatis tanpa ribet...'
                         : 'Contoh: Bahas alasan kenapa notifikasi HP bikin cepat lelah dan tips mengatasinya...'
                   }
-                  className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
+                  className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
               </div>
 
@@ -1163,12 +1163,12 @@ export function WizardPage() {
                         ? 'Tambah keunggulan produk lain...'
                         : 'Tambah poin bahasan atau angle lain...'
                     }
-                    className="h-10.5 flex-1 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
+                    className="h-10.5 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
                   />
                   <Button
                     variant="secondary"
                     size="md"
-                    icon={<Plus size={15} strokeWidth={2.5} />}
+                    icon={<Plus size={15} strokeWidth={2} />}
                     onClick={addCustomAdvantage}
                   >
                     Tambah
@@ -1186,7 +1186,7 @@ export function WizardPage() {
                   type="text"
                   value={answers.cta}
                   onChange={(e) => updateAnswer('cta', e.target.value)}
-                  className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold focus:outline-none focus:shadow-[var(--focus-ring)]"
+                  className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {activeCtaSuggestions.map((s) => (
@@ -1194,7 +1194,7 @@ export function WizardPage() {
                       key={s}
                       type="button"
                       onClick={() => updateAnswer('cta', s)}
-                      className="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-bold text-[var(--text-primary)] hover:bg-[var(--brand-soft)]"
+                      className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-bold text-[var(--text-primary)] hover:bg-[var(--brand-soft)]"
                     >
                       {s}
                     </button>
@@ -1257,9 +1257,9 @@ export function WizardPage() {
                   }
                 />
                 {isCinematic && answers.hasPhoto && (
-                  <div className="mt-1 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--brand-soft)] p-3.5">
+                  <div className="mt-1 rounded-xl border border-[var(--border-strong)] bg-[var(--brand-soft)] p-3.5">
                     <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--text-primary)]">
-                      <Camera size={15} strokeWidth={2.5} />
+                      <Camera size={15} strokeWidth={2} />
                       Syarat foto produk supaya iklannya mirip aslinya
                     </div>
                     <ul className="mt-2 grid gap-1 text-[12.5px] font-semibold leading-snug text-[var(--text-secondary)] sm:grid-cols-2">
@@ -1270,7 +1270,7 @@ export function WizardPage() {
                         'Tanpa stiker promo, tulisan, atau watermark',
                       ].map((t) => (
                         <li key={t} className="flex items-start gap-1.5">
-                          <Check size={13} strokeWidth={3} className="mt-[2px] shrink-0 text-[var(--accent-purple)]" />
+                          <Check size={13} strokeWidth={3} className="mt-[2px] shrink-0 text-[var(--accent-fg)]" />
                           {t}
                         </li>
                       ))}
@@ -1286,9 +1286,9 @@ export function WizardPage() {
               </div>
 
               {isCinematic && (
-                <div className="flex items-start gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[var(--border-strong)] bg-[var(--brand-primary)] text-[#111111]">
-                    <Clapperboard size={17} strokeWidth={2.4} />
+                <div className="flex items-start gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--brand-primary)] text-[#111111]">
+                    <Clapperboard size={17} strokeWidth={2} />
                   </span>
                   <div>
                     <div className="text-[14px] font-bold text-[var(--text-primary)]">Produk jadi bintang, tanpa presenter</div>
@@ -1302,12 +1302,12 @@ export function WizardPage() {
 
               {/* LOCKED CHARACTER CONSISTENCY SECTION */}
               {!isCinematic && (
-              <div className="flex flex-col gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+              <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-[14px] font-bold text-[var(--text-primary)]">
                     Karakter utama di video (kunci konsistensi tiap adegan)
                   </label>
-                  <Tag tone="purple">Wajib Konsisten</Tag>
+                  <Tag tone="accent">Wajib Konsisten</Tag>
                 </div>
 
                 <SegmentedControl<CastChoice>
@@ -1415,9 +1415,9 @@ export function WizardPage() {
                                 createdAt: new Date().toISOString(),
                               });
                             }}
-                            className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent-purple)] hover:underline"
+                            className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent-fg)] hover:underline"
                           >
-                            <BookmarkPlus size={13} strokeWidth={2.5} />
+                            <BookmarkPlus size={13} strokeWidth={2} />
                             <span>Simpan Karakter</span>
                           </button>
                         </div>
@@ -1426,7 +1426,7 @@ export function WizardPage() {
                           value={answers.characterCustom || ''}
                           onChange={(e) => updateAnswer('characterCustom', e.target.value)}
                           placeholder="Contoh: Cowok 24 thn rambut ikal pendek, kacamata bulat tipis, pakai hoodie hitam"
-                          className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
+                          className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
                         />
                       </div>
                     )}
@@ -1463,14 +1463,14 @@ export function WizardPage() {
                     onClick={() => updateAnswer('aspect', '9:16' as AspectRatio)}
                     title="9:16 Tegak (HP)"
                     description="TikTok, Reels, Shorts"
-                    icon={<Smartphone size={19} strokeWidth={2.3} />}
+                    icon={<Smartphone size={19} strokeWidth={2} />}
                   />
                   <RadioOption
                     selected={answers.aspect === '16:9'}
                     onClick={() => updateAnswer('aspect', '16:9' as AspectRatio)}
                     title="16:9 Mendatar"
                     description="YouTube, Website"
-                    icon={<Monitor size={19} strokeWidth={2.3} />}
+                    icon={<Monitor size={19} strokeWidth={2} />}
                   />
                 </div>
               </div>
@@ -1505,9 +1505,9 @@ export function WizardPage() {
                         key={vId}
                         type="button"
                         onClick={() => updateAnswer('vibe', vId)}
-                        className={`flex flex-col gap-2 rounded-xl border-2 border-[var(--border-strong)] p-3 text-left transition-all ${
+                        className={`flex flex-col gap-2 rounded-xl border border-[var(--border-strong)] p-3 text-left transition-all ${
                           selected
-                            ? 'bg-[var(--brand-soft)] shadow-[3px_3px_0_var(--border-strong)] -translate-y-[1px]'
+                            ? 'bg-[var(--brand-soft)]'
                             : 'bg-[var(--bg-surface)]'
                         }`}
                       >
@@ -1579,7 +1579,7 @@ export function WizardPage() {
 
               {/* NASKAH PER ADEGAN: atur ucapan karakter / dubbing sebelum prompt disusun */}
               {previewPack && (
-                <div className="flex flex-col gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+                <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="text-[14px] font-bold text-[var(--text-primary)]">
@@ -1590,7 +1590,7 @@ export function WizardPage() {
                         apa adanya di prompt.
                       </p>
                     </div>
-                    <Tag tone={answers.voice === 'none' ? 'neutral' : 'purple'}>{speakerLabel}</Tag>
+                    <Tag tone={answers.voice === 'none' ? 'neutral' : 'accent'}>{speakerLabel}</Tag>
                   </div>
                   {answers.voice === 'none' && (
                     <p className="text-[12.5px] font-semibold text-[var(--text-secondary)]">
@@ -1618,13 +1618,13 @@ export function WizardPage() {
                     return (
                       <div
                         key={sc.id}
-                        className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5"
+                        className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
                             Adegan {i + 1} · {i === 0 ? 'Hook pembuka' : sc.label}
                           </span>
-                          <span className="font-mono text-[11px] font-bold text-[var(--text-tertiary)]">
+                          <span className=" text-[11px] font-bold text-[var(--text-tertiary)]">
                             KLIP 8 DTK
                           </span>
                         </div>
@@ -1652,7 +1652,7 @@ export function WizardPage() {
                               onChange={(e) => setSceneScript(i, { text: e.target.value })}
                               rows={3}
                               placeholder="Tulis kalimat yang diucapkan di adegan ini..."
-                              className="w-full resize-y rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-[13.5px] font-medium leading-relaxed focus:outline-none focus:shadow-[var(--focus-ring)]"
+                              className="w-full resize-y rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-[13.5px] font-medium leading-relaxed focus:outline-none focus:shadow-[var(--focus-ring)]"
                             />
                             <span className={`text-[12px] font-bold ${tone}`}>
                               {words} kata · {hint} (ideal 15–25 kata)
@@ -1671,7 +1671,7 @@ export function WizardPage() {
                     <button
                       type="button"
                       onClick={() => updateAnswer('sceneScripts', undefined)}
-                      className="self-start text-[12.5px] font-bold text-[var(--accent-purple)] hover:underline"
+                      className="self-start text-[12.5px] font-bold text-[var(--accent-fg)] hover:underline"
                     >
                       Kembalikan semua ke naskah otomatis
                     </button>
@@ -1680,9 +1680,9 @@ export function WizardPage() {
               )}
 
               {/* Neo-Brutalist Summary Callout with Purple Accent */}
-              <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-purple-soft)] p-4 space-y-1 text-[13.5px]">
+              <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--accent-soft)] p-4 space-y-1 text-[13.5px]">
                 <div className="flex items-center gap-2 font-display font-bold text-[var(--text-primary)]">
-                  <Target size={16} strokeWidth={2.5} className="text-[var(--accent-purple-fg)]" />
+                  <Target size={16} strokeWidth={2} className="text-[var(--accent-fg)]" />
                   <span>Ringkasan UGC Marketing: {answers.product || 'Produk Kamu'}</span>
                 </div>
                 <div className="font-medium text-[var(--text-primary)]">
@@ -1702,18 +1702,18 @@ export function WizardPage() {
           )}
 
           {/* Step Footer */}
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--border-strong)] pt-5">
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-strong)] pt-5">
             {step > 1 ? (
               <Button
                 variant="secondary"
                 size="lg"
-                icon={<ArrowLeft size={16} strokeWidth={2.5} />}
+                icon={<ArrowLeft size={16} strokeWidth={2} />}
                 onClick={goBack}
               >
                 Kembali
               </Button>
             ) : (
-              <span className="font-mono text-[12px] font-bold text-[var(--text-tertiary)]">
+              <span className=" text-[12px] font-bold text-[var(--text-tertiary)]">
                 STEP 01 / 05
               </span>
             )}
@@ -1721,7 +1721,7 @@ export function WizardPage() {
             {step < 5 ? (
               <Button
                 size="lg"
-                iconRight={<ArrowRight size={17} strokeWidth={2.6} />}
+                iconRight={<ArrowRight size={17} strokeWidth={2} />}
                 onClick={goNext}
               >
                 Lanjut: {GUIDED_STEPS[step].label}
@@ -1730,7 +1730,7 @@ export function WizardPage() {
               <Button
                 size="lg"
                 loading={generating}
-                iconRight={<ArrowRight size={17} strokeWidth={2.6} />}
+                iconRight={<ArrowRight size={17} strokeWidth={2} />}
                 onClick={handleGeneratePack}
               >
                 {generating ? 'Menyusun Panduan...' : 'Buat Panduan Sekarang'}
@@ -1754,7 +1754,7 @@ export function WizardPage() {
                 Tutup
               </Button>
               <Button
-                icon={<Check size={15} strokeWidth={2.8} />}
+                icon={<Check size={15} strokeWidth={2} />}
                 onClick={() => {
                   updateAnswer('videoStyle', previewStyleModal);
                   setPreviewStyleModal(null);
@@ -1765,7 +1765,7 @@ export function WizardPage() {
             </>
           }
         >
-          <div className="overflow-hidden rounded-xl border-2 border-[#111111] bg-[#111111] shadow-[4px_4px_0_var(--border-strong)]">
+          <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[#111111]">
             <img
               src={resolveAssetUrl(VIDEO_STYLES[previewStyleModal].previewImage)}
               alt={`Preview ukuran penuh ${VIDEO_STYLES[previewStyleModal].name}`}

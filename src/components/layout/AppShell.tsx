@@ -14,6 +14,8 @@ import { IS_MEMBER_EMBED } from '@/lib/api';
 import { ToastViewport } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 
+const FLOW_URL = 'https://flow.google.com/?hl=en';
+
 const NAV_ITEMS = [
   { to: '/buat', label: 'Buat Video', mobileLabel: 'Buat', icon: Clapperboard, exact: true },
   { to: '/proyek', label: 'Proyek Saya', mobileLabel: 'Proyek', icon: Folder, exact: false },
@@ -27,6 +29,14 @@ const NAV_ITEMS = [
     exact: false,
   },
 ];
+
+// Item navigasi bergaya sidebar Google Flow: tinggi 48px, sudut 16px, sorotan abu saat aktif.
+const navItemClass = (active: boolean) =>
+  `flex h-12 items-center gap-3.5 rounded-2xl px-4 text-[15px] transition-colors ${
+    active
+      ? 'bg-[var(--state-active)] text-[var(--text-primary)]'
+      : 'text-[var(--text-primary)] hover:bg-[var(--state-hover)]'
+  }`;
 
 export function AppShell({
   actions,
@@ -54,76 +64,45 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* ==================== DESKTOP NEO-BRUTALIST SIDEBAR ==================== */}
-      <aside className="hidden md:flex md:w-[244px] md:shrink-0 md:flex-col md:fixed md:inset-y-0 md:left-0 border-r-2 border-[var(--border-strong)] bg-[var(--bg-surface)] z-30">
-        <div className="flex h-full flex-col p-4">
-          {/* StudioFlow Brand Header */}
-          <Link
-            to="/"
-            className="flex items-center gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 shadow-[var(--shadow-xs)] transition-transform hover:-translate-y-[1px]"
-          >
-            <StudioFlowLogo size={32} />
+      {/* ==================== DESKTOP SIDEBAR (gaya Flow) ==================== */}
+      <aside className="z-30 hidden bg-[var(--bg-canvas)] md:fixed md:inset-y-0 md:left-0 md:flex md:w-[248px] md:shrink-0 md:flex-col">
+        <div className="flex h-full flex-col px-4 pb-4 pt-4">
+          <Link to="/" className="flex h-10 items-center gap-3 rounded-xl px-2">
+            <StudioFlowLogo size={28} />
             <div className="min-w-0">
-              <div className="font-display text-[17px] font-bold tracking-tight text-[var(--text-primary)] leading-none">
+              <div className="font-display text-[16px] font-medium leading-none text-[var(--text-primary)]">
                 UGC Marketing
               </div>
-              <div className="mt-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent-purple)]">
-                VIDEO IKLAN AI
-              </div>
+              <div className="mt-1 text-[11.5px] leading-none text-[var(--text-tertiary)]">Video iklan AI</div>
             </div>
           </Link>
 
-          {/* Navigation Menu */}
-          <nav className="mt-6 flex flex-col gap-2" aria-label="Menu Utama">
+          <nav className="mt-5 flex flex-col gap-1" aria-label="Menu Utama">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isNavActive(item.to, item.exact);
-              const count =
-                item.to === '/proyek' && projects.length > 0 ? projects.length : null;
+              const count = item.to === '/proyek' && projects.length > 0 ? projects.length : null;
 
               return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`flex h-11 items-center gap-3 rounded-xl px-3.5 text-[14px] transition-all ${
-                    active
-                      ? 'border-2 border-[var(--border-strong)] bg-[var(--brand-primary)] font-bold text-[#111111] shadow-[3px_3px_0_var(--border-strong)] -translate-y-[1px]'
-                      : 'border-2 border-transparent font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Icon
-                    size={18}
-                    strokeWidth={active ? 2.5 : 2}
-                    className={active ? 'text-[#111111]' : 'text-[var(--text-primary)]'}
-                  />
+                <Link key={item.to} to={item.to} className={navItemClass(active)} aria-current={active ? 'page' : undefined}>
+                  <Icon size={20} strokeWidth={1.75} />
                   <span className="truncate">{item.label}</span>
                   {count !== null && (
-                    <span className="ml-auto rounded-md border-[1.5px] border-[#111111] bg-[var(--accent-purple)] px-2 py-0.5 font-mono text-[11px] font-bold text-white tnum">
-                      {count}
-                    </span>
+                    <span className="ml-auto text-[12.5px] text-[var(--text-tertiary)] tnum">{count}</span>
                   )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Bottom Direct Flow & Member Area Buttons */}
-          <div className="mt-auto space-y-2 pt-4 border-t-2 border-[var(--border-strong)]">
-            <a
-              href="https://flow.google.com/?hl=en"
-              target="_blank"
-              rel="noreferrer"
-              className="neo-btn flex h-11 w-full items-center justify-between rounded-xl bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-bold text-[var(--text-primary)] hover:bg-[var(--brand-soft)]"
-            >
+          <div className="mt-auto flex flex-col gap-1 border-t border-[var(--border-default)] pt-3">
+            <a href={FLOW_URL} target="_blank" rel="noreferrer" className={navItemClass(false)}>
+              <ExternalLink size={19} strokeWidth={1.75} />
               <span>Buka Google Flow</span>
-              <ExternalLink size={15} strokeWidth={2.4} />
             </a>
             {IS_MEMBER_EMBED && (
-              <a
-                href="/member"
-                className="flex h-10 w-full items-center gap-2 rounded-xl border-2 border-transparent px-3.5 text-[13px] font-bold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-              >
-                <ArrowLeft size={15} strokeWidth={2.4} />
+              <a href="/member" className={`${navItemClass(false)} text-[var(--text-secondary)]`}>
+                <ArrowLeft size={19} strokeWidth={1.75} />
                 <span>Kembali ke Member Area</span>
               </a>
             )}
@@ -132,66 +111,68 @@ export function AppShell({
       </aside>
 
       {/* ==================== MAIN CONTENT AREA ==================== */}
-      <div className="flex min-w-0 flex-1 flex-col md:pl-[244px]">
+      <div className="flex min-w-0 flex-1 flex-col md:pl-[248px]">
         {/* Mobile Top Header */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 md:hidden">
-          <div className="flex items-center gap-2">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-[var(--bg-canvas)]/90 px-3 backdrop-blur md:hidden">
+          <div className="flex shrink-0 items-center gap-1">
             {IS_MEMBER_EMBED && (
               <a
                 href="/member"
                 aria-label="Kembali ke Member Area"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
               >
-                <ArrowLeft size={15} strokeWidth={2.5} />
+                <ArrowLeft size={20} strokeWidth={1.75} />
               </a>
             )}
-            <Link to="/" className="flex items-center gap-2.5">
-              <StudioFlowLogo size={28} />
-              <span className="font-display text-[16px] font-bold tracking-tight">UGC Marketing</span>
+            <Link to="/" className="flex items-center gap-2.5 px-1">
+              <StudioFlowLogo size={26} />
+              <span className={`font-display text-[16px] font-medium ${actions ? 'sr-only' : ''}`}>UGC Marketing</span>
             </Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {actions}
             <a
-              href="https://flow.google.com/?hl=en"
+              href={FLOW_URL}
               target="_blank"
               rel="noreferrer"
-              className="neo-btn inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-[#111111]"
+              aria-label="Buka Google Flow"
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] text-[13px] font-medium text-[var(--text-primary)] ${
+                actions ? 'w-9 justify-center' : 'px-3.5'
+              }`}
             >
-              <span>Flow</span>
-              <ExternalLink size={13} strokeWidth={2.5} />
+              {!actions && <span>Flow</span>}
+              <ExternalLink size={14} strokeWidth={1.75} />
             </a>
           </div>
         </header>
 
         {actions && (
-          <div className="hidden md:flex mx-auto w-full max-w-[900px] justify-end px-8 pt-6">
-            {actions}
-          </div>
+          <div className="mx-auto hidden w-full max-w-[900px] justify-end px-8 pt-6 md:flex">{actions}</div>
         )}
 
         <main
           className={`mx-auto w-full max-w-[900px] flex-1 px-4 py-6 sm:px-8 md:py-9 ${
-            bottomBar ? 'pb-40 md:pb-28' : 'pb-24 md:pb-12'
+            bottomBar ? 'pb-44 md:pb-32' : 'pb-24 md:pb-12'
           }`}
         >
           {children}
         </main>
 
+        {/* Bar aksi mengambang, bentuknya seperti kotak prompt di Flow */}
         {bottomBar && (
-          <div className="fixed bottom-16 left-0 right-0 z-20 border-t-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3 md:bottom-0 md:left-[244px] sm:px-8">
-            <div className="mx-auto flex max-w-[900px] flex-wrap items-center justify-between gap-3">
+          <div className="pointer-events-none fixed bottom-16 left-0 right-0 z-20 px-3 pb-3 sm:px-8 md:bottom-0 md:left-[248px] md:pb-5">
+            <div className="pointer-events-auto mx-auto flex max-w-[900px] flex-wrap items-center justify-between gap-3 rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-surface)]/95 px-4 py-3 shadow-[var(--shadow-lg)] backdrop-blur">
               {bottomBar}
             </div>
           </div>
         )}
       </div>
 
-      {/* ==================== MOBILE NEO-BRUTALIST BOTTOM BAR ==================== */}
+      {/* ==================== MOBILE BOTTOM NAV ==================== */}
       <nav
         aria-label="Navigasi Bawah"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-5 border-t-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-1 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-5 border-t border-[var(--border-soft)] bg-[var(--bg-canvas)] px-1 md:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -202,25 +183,24 @@ export function AppShell({
             <Link
               key={item.to}
               to={item.to}
+              aria-current={active ? 'page' : undefined}
               className="relative flex flex-col items-center justify-center gap-1"
             >
               <div
-                className={`relative flex h-7 w-10 items-center justify-center rounded-lg transition-all ${
-                  active
-                    ? 'border-[1.5px] border-[#111111] bg-[var(--brand-primary)] text-[#111111] shadow-[2px_2px_0_#111111]'
-                    : 'text-[var(--text-secondary)]'
+                className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
+                  active ? 'bg-[var(--state-active)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
                 }`}
               >
-                <Icon size={18} strokeWidth={active ? 2.6 : 2} />
+                <Icon size={19} strokeWidth={1.75} />
                 {count !== null && (
-                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded border border-[#111111] bg-[var(--accent-purple)] px-1 font-mono text-[9.5px] font-bold text-white tnum">
+                  <span className="absolute -top-1 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9.5px] font-medium text-white tnum">
                     {count}
                   </span>
                 )}
               </div>
               <span
-                className={`text-[10.5px] leading-none ${
-                  active ? 'font-bold text-[var(--text-primary)]' : 'font-semibold text-[var(--text-tertiary)]'
+                className={`text-[11px] leading-none ${
+                  active ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'
                 }`}
               >
                 {item.mobileLabel}

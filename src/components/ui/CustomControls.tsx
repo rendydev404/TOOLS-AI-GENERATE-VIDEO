@@ -53,8 +53,8 @@ export function CustomSelect<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-11 w-full items-center justify-between gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-bold text-[var(--text-primary)] shadow-[var(--shadow-xs)] transition-all ${
-          open ? 'bg-[var(--brand-soft)] shadow-[var(--focus-ring)]' : 'hover:bg-[var(--bg-subtle)]'
+        className={`flex h-11 w-full items-center justify-between gap-2 rounded-xl border bg-[var(--bg-subtle)] px-3.5 text-[14px] font-medium text-[var(--text-primary)] transition-colors ${
+          open ? 'border-[var(--accent-fg)]' : 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
         }`}
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
@@ -63,8 +63,8 @@ export function CustomSelect<T extends string>({
         </span>
         <ChevronDown
           size={17}
-          strokeWidth={2.5}
-          className={`shrink-0 text-[var(--text-primary)] transition-transform ${
+          strokeWidth={2}
+          className={`shrink-0 text-[var(--text-secondary)] transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -73,7 +73,7 @@ export function CustomSelect<T extends string>({
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 z-40 mt-2 max-h-64 overflow-y-auto rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-lg)]"
+          className="absolute left-0 right-0 z-40 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-elevated)] p-1.5 shadow-[var(--shadow-lg)]"
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
@@ -89,8 +89,8 @@ export function CustomSelect<T extends string>({
                 }}
                 className={`flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors ${
                   isSelected
-                    ? 'bg-[var(--brand-primary)] text-[#111111] font-bold border-[1.5px] border-[var(--border-strong)]'
-                    : 'text-[var(--text-primary)] font-medium hover:bg-[var(--bg-subtle)]'
+                    ? 'bg-[var(--state-active)] text-[var(--text-primary)] font-medium'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--state-hover)]'
                 }`}
               >
                 <div className="min-w-0">
@@ -98,14 +98,14 @@ export function CustomSelect<T extends string>({
                   {opt.description && (
                     <div
                       className={`text-[12px] leading-snug mt-0.5 ${
-                        isSelected ? 'text-[#111111]/80' : 'text-[var(--text-tertiary)]'
+                        isSelected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
                       }`}
                     >
                       {opt.description}
                     </div>
                   )}
                 </div>
-                {isSelected && <Check size={15} strokeWidth={3} className="mt-0.5 shrink-0" />}
+                {isSelected && <Check size={15} strokeWidth={2} className="mt-0.5 shrink-0" />}
               </button>
             );
           })}
@@ -132,25 +132,25 @@ export function CustomSearchBar({
 }) {
   return (
     <div
-      className={`flex h-11 items-center gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 shadow-[var(--shadow-xs)] focus-within:shadow-[var(--focus-ring)] ${className}`}
+      className={`flex h-11 items-center gap-2 rounded-full bg-[var(--bg-subtle)] px-4 focus-within:shadow-[var(--focus-ring)] ${className}`}
     >
-      <Search size={16} strokeWidth={2.5} className="shrink-0 text-[var(--text-primary)]" />
+      <Search size={17} strokeWidth={2} className="shrink-0 text-[var(--text-secondary)]" />
       <input
         type="text"
         value={value}
         autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full bg-transparent text-[14px] font-medium text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
+        className="w-full bg-transparent text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="Bersihkan pencarian"
-          className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-0.5 text-[var(--text-primary)]"
+          className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]"
         >
-          <X size={14} strokeWidth={2.5} />
+          <X size={14} strokeWidth={2} />
         </button>
       ) : (
         shortcutHint && <Kbd>{shortcutHint}</Kbd>
@@ -189,7 +189,7 @@ export function CustomModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -198,11 +198,11 @@ export function CustomModal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`w-full ${maxWidth} rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-lg)]`}
+        className={`w-full ${maxWidth} rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-elevated)] p-6 shadow-[var(--shadow-lg)]`}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-[19px] font-bold tracking-tight text-[var(--text-primary)]">
+            <h2 className="text-[20px] font-normal text-[var(--text-primary)]">
               {title}
             </h2>
             {description && (
@@ -215,9 +215,9 @@ export function CustomModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="neo-btn rounded-lg bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)]"
+            className="rounded-full p-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]"
           >
-            <X size={17} strokeWidth={2.5} />
+            <X size={18} strokeWidth={2} />
           </button>
         </div>
 

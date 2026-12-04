@@ -55,7 +55,7 @@ export function ProjectsPage() {
   return (
     <AppShell
       actions={
-        <Button size="sm" icon={<Plus size={15} strokeWidth={2.5} />} onClick={() => navigate('/buat')}>
+        <Button size="sm" icon={<Plus size={15} strokeWidth={2} />} onClick={() => navigate('/buat')}>
           Buat Video Baru
         </Button>
       }
@@ -108,8 +108,8 @@ export function ProjectsPage() {
         </div>
 
         {filteredProjects.length === 0 ? (
-          <div className="neo-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
-            <FolderPlus size={28} strokeWidth={2.3} className="text-[var(--accent-purple)]" />
+          <div className="fx-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
+            <FolderPlus size={28} strokeWidth={2} className="text-[var(--accent-fg)]" />
             <h2 className="mt-3 font-display text-[18px] font-bold text-[var(--text-primary)]">
               {projects.length === 0 ? 'Belum ada proyek tersimpan' : 'Tidak ada proyek yang cocok'}
             </h2>
@@ -135,7 +135,7 @@ export function ProjectsPage() {
               return (
                 <div
                   key={p.id}
-                  className="neo-card group relative flex flex-col justify-between gap-4 rounded-2xl p-5 transition-transform hover:-translate-y-[2px]"
+                  className="fx-card group relative flex flex-col justify-between gap-4 rounded-2xl p-5 transition-transform"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -151,13 +151,13 @@ export function ProjectsPage() {
                           onClick={() =>
                             setMenuOpenId((curr) => (curr === p.id ? null : p.id))
                           }
-                          className="neo-btn rounded-lg bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)]"
+                          className="fx-btn rounded-lg bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)]"
                         >
-                          <MoreHorizontal size={16} strokeWidth={2.5} />
+                          <MoreHorizontal size={16} strokeWidth={2} />
                         </button>
 
                         {menuOpenId === p.id && (
-                          <div className="absolute right-0 top-9 z-30 w-44 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-lg)]">
+                          <div className="absolute right-0 top-9 z-30 w-44 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1.5">
                             <button
                               type="button"
                               onClick={() => {
@@ -205,13 +205,13 @@ export function ProjectsPage() {
                     </Link>
 
                     {p.pack?.bible.hookStrategyName && (
-                      <div className="mt-1 text-[12.5px] font-semibold text-[var(--accent-purple)]">
+                      <div className="mt-1 text-[12.5px] font-semibold text-[var(--accent-fg)]">
                         Hook: {p.pack.bible.hookStrategyName}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-3 border-t-2 border-[var(--border-strong)] pt-3.5">
+                  <div className="flex flex-col gap-3 border-t border-[var(--border-strong)] pt-3.5">
                     {p.pack && <ProgressBar fraction={frac} height={10} />}
                     <div className="flex items-center justify-between">
                       <StatusBadge
@@ -226,10 +226,10 @@ export function ProjectsPage() {
                       />
                       <Link
                         to={targetUrl}
-                        className="neo-btn inline-flex h-8.5 items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 text-[12.5px] font-bold text-[#111111]"
+                        className="fx-btn inline-flex h-8.5 items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 text-[12.5px] font-bold text-[#111111]"
                       >
                         <span>Buka</span>
-                        <ArrowRight size={13} strokeWidth={2.6} />
+                        <ArrowRight size={13} strokeWidth={2} />
                       </Link>
                     </div>
                   </div>
@@ -262,7 +262,7 @@ export function ProjectsPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') handleRenameSubmit();
           }}
-          className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold focus:outline-none focus:shadow-[var(--focus-ring)]"
+          className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] font-semibold focus:outline-none focus:shadow-[var(--focus-ring)]"
         />
       </CustomModal>
 

@@ -120,7 +120,7 @@ export function LibraryBrandPage() {
             {(tab === 'produk' ? products : characters).map((item) => (
               <div
                 key={item.id}
-                className="neo-card flex flex-col justify-between gap-3.5 rounded-2xl p-5"
+                className="fx-card flex flex-col justify-between gap-3.5 rounded-2xl p-5"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -178,7 +178,7 @@ export function LibraryBrandPage() {
         )}
 
         {tab === 'brand' && (
-          <div className="neo-card max-w-2xl rounded-2xl p-6 space-y-5">
+          <div className="fx-card max-w-2xl rounded-2xl p-6 space-y-5">
             <div>
               <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
                 Setelan Awal untuk Setiap Video Baru

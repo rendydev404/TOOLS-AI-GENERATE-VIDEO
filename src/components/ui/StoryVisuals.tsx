@@ -15,11 +15,11 @@ export function TemplateSequenceStrip({
 
   return (
     <div
-      className={`rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-canvas)] ${
+      className={`rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] ${
         compact ? 'p-2.5' : 'p-3'
       }`}
     >
-      <div className="mb-2 flex items-center justify-between font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+      <div className="mb-2 flex items-center justify-between text-[10.5px] font-bold text-[var(--text-secondary)]">
         <span>URUTAN ADEGAN</span>
         <span className="tnum">
           {roles.length} KLIP · {durationKey === '60' ? '1 MENIT' : `${durationKey} DTK`}
@@ -36,13 +36,13 @@ export function TemplateSequenceStrip({
             <div
               key={`${rKey}-${idx}`}
               style={{ flex: dur }}
-              className={`flex min-w-0 flex-col justify-between rounded-lg border-[1.5px] border-[var(--border-strong)] px-2 py-1.5 ${
+              className={`flex min-w-0 flex-col justify-between rounded-lg border border-[var(--border-strong)] px-2 py-1.5 ${
                 isFirst
                   ? 'bg-[var(--brand-primary)] text-[#111111]'
                   : 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
               }`}
             >
-              <span className="font-mono text-[10px] font-bold opacity-80 tnum">
+              <span className=" text-[10px] font-bold opacity-80 tnum">
                 0{idx + 1} · {dur}s
               </span>
               <span className="mt-1 truncate text-[11.5px] font-bold leading-tight">
@@ -90,12 +90,12 @@ export function VibePalettePreview({ vibeId }: { vibeId: VibeId }) {
   const spec = VIBE_SPECS[vibeId];
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex h-9 w-full overflow-hidden rounded-lg border-2 border-[var(--border-strong)]">
+      <div className="flex h-9 w-full overflow-hidden rounded-lg border border-[var(--border-strong)]">
         {spec.swatches.map((hex) => (
           <div key={hex} style={{ backgroundColor: hex }} className="flex-1 h-full" />
         ))}
       </div>
-      <div className="font-mono text-[10.5px] font-bold text-[var(--text-secondary)]">
+      <div className=" text-[10.5px] font-bold text-[var(--text-secondary)]">
         {spec.temp}
       </div>
     </div>

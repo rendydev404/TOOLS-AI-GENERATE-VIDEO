@@ -123,20 +123,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveStoredState({ projects, library, brand, settings });
   }, [ready, projects, library, brand, settings]);
 
-  // Apply theme class (Light / Dark / System)
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const isDark = settings.theme === 'dark' || (settings.theme === 'system' && prefersDark);
-      root.classList.toggle('dark', isDark);
-    };
-    apply();
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
-  }, [settings.theme]);
-
   // Global keyboard shortcuts: Ctrl/Cmd+K for Command Palette
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

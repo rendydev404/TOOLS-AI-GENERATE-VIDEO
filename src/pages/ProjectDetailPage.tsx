@@ -103,7 +103,7 @@ export function ProjectDetailPage() {
   if (!project || !project.pack) {
     return (
       <AppShell>
-        <div className="neo-card mx-auto max-w-md rounded-2xl p-8 text-center">
+        <div className="fx-card mx-auto max-w-md rounded-2xl p-8 text-center">
           <h1 className="font-display text-[19px] font-bold text-[var(--text-primary)]">
             Proyek tidak ditemukan
           </h1>
@@ -352,14 +352,14 @@ export function ProjectDetailPage() {
     <AppShell>
       <div className="mx-auto flex max-w-[700px] flex-col gap-5">
         {/* Neo-Brutalist Project Header Card */}
-        <div className="neo-card rounded-2xl p-5">
+        <div className="fx-card rounded-2xl p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                {episode && <Tag tone="purple">Seri · Part {episode.number}</Tag>}
+                {episode && <Tag tone="accent">Seri · Part {episode.number}</Tag>}
                 <Tag tone="brand">{pack.bible.videoStyleName || 'Realistis'}</Tag>
                 {pack.bible.hookStrategyName && (
-                  <Tag tone="purple">Hook: {pack.bible.hookStrategyName}</Tag>
+                  <Tag tone="accent">Hook: {pack.bible.hookStrategyName}</Tag>
                 )}
                 {pack.bible.characterLock ? (
                   <Tag tone="success">Karakter: {pack.bible.characterName || 'Terkunci'}</Tag>
@@ -381,7 +381,7 @@ export function ProjectDetailPage() {
                 <Button
                   variant="secondary"
                   size="md"
-                  icon={<UserCheck size={15} strokeWidth={2.5} />}
+                  icon={<UserCheck size={15} strokeWidth={2} />}
                   onClick={openCharacterModal}
                 >
                   {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
@@ -391,10 +391,10 @@ export function ProjectDetailPage() {
                 href="https://flow.google.com/?hl=en"
                 target="_blank"
                 rel="noreferrer"
-                className="neo-btn inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 text-[13.5px] font-bold text-[#111111]"
+                className="fx-btn inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 text-[13.5px] font-bold text-[#111111]"
               >
                 <span>Buka Google Flow</span>
-                <ExternalLink size={15} strokeWidth={2.5} />
+                <ExternalLink size={15} strokeWidth={2} />
               </a>
             </div>
           </div>
@@ -402,14 +402,14 @@ export function ProjectDetailPage() {
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-[12.5px]">
               <span className="font-bold text-[var(--text-secondary)]">Progres Panduan</span>
-              <span className="font-mono font-bold text-[var(--text-primary)] tnum">
+              <span className=" font-bold text-[var(--text-primary)] tnum">
                 {completedCount}/{totalSteps} selesai
               </span>
             </div>
             <ProgressBar fraction={progressFraction} height={11} />
           </div>
 
-          <div className="mt-4 pt-4 border-t-2 border-[var(--border-strong)] flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-4 pt-4 border-t border-[var(--border-strong)] flex flex-wrap items-center justify-between gap-2">
             <SegmentedControl<WorkspaceTab>
               value={activeTab}
               onChange={switchTab}
@@ -451,11 +451,11 @@ export function ProjectDetailPage() {
 
         {/* ==================== SERIES: EPISODE LIST & NEXT PART ==================== */}
         {episode && (
-          <div className="neo-card rounded-2xl p-5">
+          <div className="fx-card rounded-2xl p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--accent-purple)]">
-                  <BookOpen size={14} strokeWidth={2.5} />
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[var(--accent-fg)]">
+                  <BookOpen size={14} strokeWidth={2} />
                   Video berseri
                 </div>
                 <h2 className="mt-1 font-display text-[18px] font-bold text-[var(--text-primary)]">
@@ -464,7 +464,7 @@ export function ProjectDetailPage() {
               </div>
               {isLatestEpisode ? (
                 <Button
-                  icon={<Plus size={15} strokeWidth={2.6} />}
+                  icon={<Plus size={15} strokeWidth={2} />}
                   onClick={() => setNextEpOpen(true)}
                 >
                   Buat Part {nextNumber}
@@ -472,7 +472,7 @@ export function ProjectDetailPage() {
               ) : (
                 <Button
                   variant="secondary"
-                  icon={<ArrowRight size={15} strokeWidth={2.6} />}
+                  icon={<ArrowRight size={15} strokeWidth={2} />}
                   onClick={() => navigate(`/proyek/${latestEpisode.id}`)}
                 >
                   Ke Part {latestEpisode.episodeNumber}
@@ -489,9 +489,9 @@ export function ProjectDetailPage() {
                       key={ep.id}
                       to={`/proyek/${ep.id}`}
                       aria-current={current ? 'page' : undefined}
-                      className={`rounded-lg border-2 border-[var(--border-strong)] px-3 py-1.5 text-[13px] font-bold ${
+                      className={`rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-[13px] font-bold ${
                         current
-                          ? 'bg-[var(--brand-primary)] text-[#111111] shadow-[var(--shadow-xs)]'
+                          ? 'bg-[var(--state-active)] text-[var(--text-primary)]'
                           : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -504,13 +504,13 @@ export function ProjectDetailPage() {
 
             <div className="mt-3 grid gap-2 text-[13.5px] sm:grid-cols-2">
               {episode.previouslyId && (
-                <div className="rounded-xl border-2 border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3">
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3">
                   <div className="text-[12px] font-bold text-[var(--text-tertiary)]">Pembuka (rekap)</div>
                   <p className="mt-1 leading-snug text-[var(--text-primary)]">{episode.previouslyId}</p>
                 </div>
               )}
               <div
-                className={`rounded-xl border-2 border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3 ${
+                className={`rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3 ${
                   episode.previouslyId ? '' : 'sm:col-span-2'
                 }`}
               >
@@ -525,7 +525,7 @@ export function ProjectDetailPage() {
         {activeTab === 'panduan' && activeStep && (
           <div className="flex flex-col gap-4">
             {/* Clickable Neo-Brutalist Numbered Step Rail */}
-            <div className="neo-card flex items-center gap-2 overflow-x-auto rounded-2xl p-3">
+            <div className="fx-card flex items-center gap-2 overflow-x-auto rounded-2xl p-3">
               {pack.steps.map((st, idx) => {
                 const done = project.completedStepIds.includes(st.id);
                 const active = idx === safeStepIdx;
@@ -537,11 +537,11 @@ export function ProjectDetailPage() {
                       setCurrentStepIdx(idx);
                       setTipsOpen(false);
                     }}
-                    className={`flex h-10 min-w-[42px] flex-1 items-center justify-center rounded-xl border-2 border-[var(--border-strong)] font-mono text-[13px] font-bold transition-all ${
+                    className={`flex h-10 min-w-[42px] flex-1 items-center justify-center rounded-xl border border-[var(--border-strong)] text-[13px] font-bold transition-all ${
                       active
-                        ? 'bg-[var(--brand-primary)] text-[#111111] shadow-[2px_2px_0_var(--border-strong)] -translate-y-[1px]'
+                        ? 'bg-[var(--brand-primary)] text-[#111111]'
                         : done
-                          ? 'bg-[var(--accent-purple)] text-white'
+                          ? 'bg-[var(--accent)] text-white'
                           : 'bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
                     }`}
                   >
@@ -552,12 +552,12 @@ export function ProjectDetailPage() {
             </div>
 
             {/* Active Step Hero Card */}
-            <div className="neo-card rounded-2xl p-6 space-y-5">
+            <div className="fx-card rounded-2xl p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Tag tone="purple">
+                <Tag tone="accent">
                   LANGKAH {safeStepIdx + 1} DARI {totalSteps}
                 </Tag>
-                <span className="rounded-md border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-0.5 font-mono text-[11.5px] font-bold text-[var(--text-primary)] tnum">
+                <span className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--text-primary)] tnum">
                   {activeStep.credits === 0
                     ? '0 CREDIT (GRATIS)'
                     : `±${activeStep.credits} CREDIT FLOW`}
@@ -574,17 +574,17 @@ export function ProjectDetailPage() {
               </div>
 
               {activeStep.buttons.length > 0 && (
-                <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
-                  <div className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+                  <div className="mb-2 text-[11px] font-bold text-[var(--text-secondary)]">
                     TOMBOL YANG DIKLIK DI GOOGLE FLOW:
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {activeStep.buttons.map((b, bIdx) => (
                       <React.Fragment key={`${b.label}-${bIdx}`}>
                         {bIdx > 0 && (
-                          <ArrowRight size={14} strokeWidth={2.5} className="text-[var(--text-primary)]" />
+                          <ArrowRight size={14} strokeWidth={2} className="text-[var(--text-primary)]" />
                         )}
-                        <span className="rounded-lg border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[12px] font-bold text-[var(--text-primary)] shadow-[2px_2px_0_var(--border-strong)]">
+                        <span className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-bold text-[var(--text-primary)]">
                           {b.label}
                         </span>
                       </React.Fragment>
@@ -594,7 +594,7 @@ export function ProjectDetailPage() {
               )}
 
               <div className="space-y-2.5">
-                <div className="text-[13px] font-bold uppercase tracking-wide text-[var(--text-primary)]">
+                <div className="text-[13px] font-bold text-[var(--text-primary)]">
                   Ikuti urutan ini:
                 </div>
                 <ol className="space-y-2.5">
@@ -603,7 +603,7 @@ export function ProjectDetailPage() {
                       key={sIdx}
                       className="flex items-start gap-3 text-[14px] font-medium text-[var(--text-primary)] leading-relaxed"
                     >
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-[1.5px] border-[var(--border-strong)] bg-[var(--brand-primary)] font-mono text-[11.5px] font-bold text-[#111111]">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--brand-primary)] text-[11.5px] font-bold text-[#111111]">
                         {sIdx + 1}
                       </span>
                       <span>{sub}</span>
@@ -613,9 +613,9 @@ export function ProjectDetailPage() {
               </div>
 
               {activeStep.prompt && (
-                <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 space-y-3">
+                <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[12px] font-bold uppercase text-[var(--text-primary)]">
+                    <span className=" text-[12px] font-bold text-[var(--text-primary)]">
                       {activeStep.promptLabel || 'PROMPT SIAP TEMPEL'}
                     </span>
                     <CopyButton
@@ -627,7 +627,7 @@ export function ProjectDetailPage() {
                       copiedLabel="Tersalin! Tempel di Flow"
                     />
                   </div>
-                  <p className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 font-mono text-[12px] font-medium text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words select-all">
+                  <p className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 font-mono text-[12px] font-medium text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words select-all">
                     {activeStep.prompt}
                   </p>
                 </div>
@@ -638,15 +638,15 @@ export function ProjectDetailPage() {
                   <button
                     type="button"
                     onClick={() => setTipsOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent-purple)] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent-fg)] hover:underline"
                   >
-                    <HelpCircle size={15} strokeWidth={2.5} />
+                    <HelpCircle size={15} strokeWidth={2} />
                     <span>Kendala / ditolak Flow? Buka tips solusi</span>
                     {tipsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </button>
 
                   {tipsOpen && (
-                    <div className="mt-2.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-purple-soft)] p-3.5 text-[13px] font-medium text-[var(--text-primary)] space-y-1.5">
+                    <div className="mt-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--accent-soft)] p-3.5 text-[13px] font-medium text-[var(--text-primary)] space-y-1.5">
                       {activeStep.tips.map((tip, tIdx) => (
                         <p key={tIdx}>• {tip}</p>
                       ))}
@@ -655,12 +655,12 @@ export function ProjectDetailPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--border-strong)] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-strong)] pt-5">
                 <Button
                   variant="secondary"
                   size="lg"
                   disabled={safeStepIdx === 0}
-                  icon={<ArrowLeft size={16} strokeWidth={2.5} />}
+                  icon={<ArrowLeft size={16} strokeWidth={2} />}
                   onClick={() => {
                     setCurrentStepIdx(Math.max(0, safeStepIdx - 1));
                     setTipsOpen(false);
@@ -672,10 +672,10 @@ export function ProjectDetailPage() {
                 <Button
                   variant="primary"
                   size="lg"
-                  icon={<CheckCircle2 size={18} strokeWidth={2.5} />}
+                  icon={<CheckCircle2 size={18} strokeWidth={2} />}
                   iconRight={
                     safeStepIdx < totalSteps - 1 ? (
-                      <ArrowRight size={17} strokeWidth={2.6} />
+                      <ArrowRight size={17} strokeWidth={2} />
                     ) : undefined
                   }
                   onClick={handleMarkAndNext}
@@ -694,7 +694,7 @@ export function ProjectDetailPage() {
         {/* ==================== TAB 2: SEMUA PROMPT & EDIT ==================== */}
         {activeTab === 'adegan' && (
           <div className="flex flex-col gap-4">
-            <div className="neo-card rounded-2xl px-4 py-3.5 space-y-3">
+            <div className="fx-card rounded-2xl px-4 py-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-[var(--text-primary)]">
                   Cukup <strong>1x Salin & Tempel</strong> per adegan — {pack.bible.sellingStyle === 'sinematik' ? 'kunci foto produk' : 'kunci karakter'} sudah otomatis menyatu di dalam setiap prompt.
@@ -704,7 +704,7 @@ export function ProjectDetailPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      icon={<UserCheck size={13} strokeWidth={2.4} />}
+                      icon={<UserCheck size={13} strokeWidth={2} />}
                       onClick={openCharacterModal}
                     >
                       {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
@@ -720,7 +720,7 @@ export function ProjectDetailPage() {
                   <Button
                     variant="primary"
                     size="sm"
-                    icon={<Plus size={14} strokeWidth={2.5} />}
+                    icon={<Plus size={14} strokeWidth={2} />}
                     onClick={handleAddScene}
                   >
                     Adegan Baru
@@ -732,14 +732,14 @@ export function ProjectDetailPage() {
             {pack.scenes.map((sc, idx) => {
               const isEditing = editingSceneId === sc.id;
               return (
-                <div key={sc.id} className="neo-card rounded-2xl p-5 space-y-3">
+                <div key={sc.id} className="fx-card rounded-2xl p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Tag tone={idx === 0 ? 'purple' : 'brand'}>ADEGAN 0{idx + 1}</Tag>
+                      <Tag tone={idx === 0 ? 'accent' : 'brand'}>ADEGAN 0{idx + 1}</Tag>
                       <span className="font-display text-[16px] font-bold text-[var(--text-primary)]">
                         {sc.label}
                       </span>
-                      <span className="font-mono text-[12px] font-bold text-[var(--text-tertiary)]">
+                      <span className=" text-[12px] font-bold text-[var(--text-tertiary)]">
                         ({sc.durationS}s · {sc.cameraId})
                       </span>
                     </div>
@@ -749,15 +749,15 @@ export function ProjectDetailPage() {
                         variant="secondary"
                         size="sm"
                         loading={varyingSceneId === sc.id}
-                        icon={<RefreshCw size={13} strokeWidth={2.4} />}
+                        icon={<RefreshCw size={13} strokeWidth={2} />}
                         onClick={() => handleVariateScene(sc, idx)}
                       >
                         Variasi
                       </Button>
                       <Button
-                        variant={isEditing ? 'purple' : 'secondary'}
+                        variant={isEditing ? 'accent' : 'secondary'}
                         size="sm"
-                        icon={<Edit3 size={13} strokeWidth={2.4} />}
+                        icon={<Edit3 size={13} strokeWidth={2} />}
                         onClick={() =>
                           setEditingSceneId((curr) => (curr === sc.id ? null : sc.id))
                         }
@@ -773,7 +773,7 @@ export function ProjectDetailPage() {
                   </p>
 
                   {isEditing && (
-                    <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 space-y-3.5">
+                    <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 space-y-3.5">
                       <div className="flex flex-col gap-1">
                         <label className="text-[12.5px] font-bold text-[var(--text-primary)]">
                           Catatan alur (Bahasa Indonesia)
@@ -782,7 +782,7 @@ export function ProjectDetailPage() {
                           type="text"
                           value={sc.description}
                           onChange={(e) => updateScene(idx, { description: e.target.value })}
-                          className="h-10.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium focus:outline-none"
+                          className="h-10.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium focus:outline-none"
                         />
                       </div>
 
@@ -830,7 +830,7 @@ export function ProjectDetailPage() {
                             value={sc.dialogue || ''}
                             onChange={(e) => updateScene(idx, { dialogue: e.target.value })}
                             placeholder="Tanpa suara bicara..."
-                            className="h-10.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium focus:outline-none"
+                            className="h-10.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium focus:outline-none"
                           />
                         </div>
                       </div>
@@ -863,7 +863,7 @@ export function ProjectDetailPage() {
                     </div>
                   )}
 
-                  <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5 font-mono text-[11.5px] font-medium text-[var(--text-primary)] leading-relaxed">
+                  <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5 font-mono text-[11.5px] font-medium text-[var(--text-primary)] leading-relaxed">
                     {sc.prompt}
                   </div>
                 </div>
@@ -885,7 +885,7 @@ export function ProjectDetailPage() {
               Batal
             </Button>
             <Button
-              icon={<ArrowRight size={15} strokeWidth={2.6} />}
+              icon={<ArrowRight size={15} strokeWidth={2} />}
               disabled={nextEpBusy}
               onClick={handleCreateNextEpisode}
             >
@@ -896,7 +896,7 @@ export function ProjectDetailPage() {
       >
         <div className="flex flex-col gap-3">
           {episode?.cliffhangerId && (
-            <div className="rounded-xl border-2 border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
+            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3 text-[13.5px]">
               <div className="text-[12px] font-bold text-[var(--text-tertiary)]">
                 Part {episode.number} berakhir di
               </div>
@@ -912,7 +912,7 @@ export function ProjectDetailPage() {
             value={nextEpGoal}
             onChange={(e) => setNextEpGoal(e.target.value)}
             placeholder="Contoh: Ternyata tetangga kos sebelah orang yang dulu aku kenal"
-            className="w-full resize-none rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-3 text-[14px] font-medium text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
+            className="w-full resize-none rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-3 text-[14px] font-medium text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
           />
           <p className="text-[12.5px] leading-snug text-[var(--text-secondary)]">
             Kosongkan kalau mau ceritanya dilanjutkan otomatis. Isi satu kalimat kejadian utama supaya
@@ -937,7 +937,7 @@ export function ProjectDetailPage() {
               Batal
             </Button>
             <Button
-              icon={<Check size={15} strokeWidth={2.8} />}
+              icon={<Check size={15} strokeWidth={2} />}
               onClick={handleApplyCharacterSwap}
             >
               Terapkan ke Semua Adegan
@@ -946,7 +946,7 @@ export function ProjectDetailPage() {
         }
       >
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-purple-soft)] px-3.5 py-2.5 text-[12.5px] font-bold text-[var(--text-primary)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--accent-soft)] px-3.5 py-2.5 text-[12.5px] font-bold text-[var(--text-primary)]">
             <span>
               Style Terkunci:{' '}
               <strong>
@@ -954,7 +954,7 @@ export function ProjectDetailPage() {
                   pack.bible.videoStyleName}
               </strong>
             </span>
-            <Tag tone="purple">{pack.scenes.length} Adegan Tetap Sama</Tag>
+            <Tag tone="accent">{pack.scenes.length} Adegan Tetap Sama</Tag>
           </div>
 
           <SegmentedControl<'preset' | 'custom' | 'none'>
@@ -980,20 +980,20 @@ export function ProjectDetailPage() {
                     key={ch.id}
                     type="button"
                     onClick={() => setSelectedPresetKey(ch.id)}
-                    className={`flex flex-col justify-between gap-1.5 rounded-xl border-2 border-[var(--border-strong)] p-3 text-left transition-all ${
+                    className={`flex flex-col justify-between gap-1.5 rounded-xl border border-[var(--border-strong)] p-3 text-left transition-all ${
                       selected
-                        ? 'bg-[var(--brand-primary)] text-[#111111] shadow-[3px_3px_0_var(--border-strong)] -translate-y-[1px]'
+                        ? 'fx-selected'
                         : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="font-display text-[14.5px] font-bold">{ch.name}</span>
-                        {isCurrent && <Tag tone="purple">Aktif</Tag>}
+                        {isCurrent && <Tag tone="accent">Aktif</Tag>}
                       </div>
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] border-[#111111] ${
-                          selected ? 'bg-[#111111] text-[var(--brand-primary)]' : 'bg-[var(--bg-surface)]'
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] ${
+                          selected ? 'bg-white text-[#111111]' : 'bg-[var(--bg-surface)]'
                         }`}
                       >
                         {selected && <Check size={12} strokeWidth={3} />}
@@ -1002,7 +1002,7 @@ export function ProjectDetailPage() {
                     <p
                       className={`text-[12px] leading-snug ${
                         selected
-                          ? 'text-[#111111]/85 font-medium'
+                          ? 'text-[var(--text-secondary)]'
                           : 'text-[var(--text-secondary)]'
                       }`}
                     >
@@ -1022,9 +1022,9 @@ export function ProjectDetailPage() {
                       key={key}
                       type="button"
                       onClick={() => setSelectedPresetKey(key)}
-                      className={`flex flex-col justify-between gap-1.5 rounded-xl border-2 border-[var(--border-strong)] p-3 text-left transition-all ${
+                      className={`flex flex-col justify-between gap-1.5 rounded-xl border border-[var(--border-strong)] p-3 text-left transition-all ${
                         selected
-                          ? 'bg-[var(--brand-primary)] text-[#111111] shadow-[3px_3px_0_var(--border-strong)] -translate-y-[1px]'
+                          ? 'fx-selected'
                           : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -1036,9 +1036,9 @@ export function ProjectDetailPage() {
                           <Tag>Pustaka</Tag>
                         </div>
                         <span
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-[1.5px] border-[#111111] ${
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] ${
                             selected
-                              ? 'bg-[#111111] text-[var(--brand-primary)]'
+                              ? 'bg-white text-[#111111]'
                               : 'bg-[var(--bg-surface)]'
                           }`}
                         >
@@ -1048,7 +1048,7 @@ export function ProjectDetailPage() {
                       <p
                         className={`text-[12px] leading-snug ${
                           selected
-                            ? 'text-[#111111]/85 font-medium'
+                            ? 'text-[var(--text-secondary)]'
                             : 'text-[var(--text-secondary)]'
                         }`}
                       >
@@ -1071,7 +1071,7 @@ export function ProjectDetailPage() {
                   value={customCharName}
                   onChange={(e) => setCustomCharName(e.target.value)}
                   placeholder="Contoh: Riko, Maya, atau Pak Budi"
-                  className="h-10.5 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-semibold focus:outline-none"
+                  className="h-10.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-semibold focus:outline-none"
                 />
               </div>
 
@@ -1084,14 +1084,14 @@ export function ProjectDetailPage() {
                   value={customCharTraits}
                   onChange={(e) => setCustomCharTraits(e.target.value)}
                   placeholder="Contoh: Laki-laki 25 thn rambut ikal pendek, kacamata bulat tipis, pakai jaket hoodie biru tua & kaos putih..."
-                  className="w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 text-[13px] font-medium focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 text-[13px] font-medium focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           {charModalTab === 'none' && (
-            <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-[13px] font-medium text-[var(--text-secondary)] leading-relaxed">
+            <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-[13px] font-medium text-[var(--text-secondary)] leading-relaxed">
               Kunci karakter manusia akan dilepas dari proyek ini. Semua topik, latar lokasi, pencahayaan, dan urutan adegan tetap terjaga utuh dengan fokus visual objek/suasana.
             </div>
           )}
