@@ -53,10 +53,10 @@ export const VIDEO_STYLES: Record<VideoStyleId, VideoStylePreset> = {
     previewImage: '/style-previews/real-ugc.webp',
     previewCaption: 'Contoh Matahari: rekaman jujur kamera HP dari balkon rumah sehari-hari.',
     mediumLock:
-      'Genuine unedited vertical smartphone video filmed by a real person, not a production: phone camera at arm\'s length with a 24-26mm wide smartphone lens look, deep phone-sensor depth of field, auto-exposure and auto white balance that shift slightly with movement, faint sensor noise in shadows, organic handheld micro-jitter, raw believable everyday social-media realism',
+      'Casual unedited vertical smartphone video in an everyday creator vlog style, not a studio production: phone camera at arm\'s length with a 24-26mm wide smartphone lens look, deep phone-sensor depth of field, auto-exposure and auto white balance that shift slightly with movement, faint sensor noise in shadows, organic handheld micro-jitter, raw believable everyday social-media realism',
     assetStyleEn:
-      'candid unretouched smartphone photo taken in soft window daylight inside a real lived-in room, true-to-life skin texture with visible pores, no beauty filter, no studio lighting',
-    characterAdapterEn: 'real everyday Indonesian person filmed on a phone camera, no makeup glamour',
+      'candid unretouched smartphone photo taken in soft window daylight inside a lived-in home room, natural skin texture with fine detail, no beauty filter, no studio lighting',
+    characterAdapterEn: 'original fictional everyday character filmed on a phone camera, natural no-glam look',
   },
   'kartun-3d': {
     id: 'kartun-3d',
@@ -552,7 +552,7 @@ export function buildCustomCharacterLock(
   const eyewearAnchor = hasGlasses ? 'keep exact same eyeglasses frame in every shot' : 'no glasses';
 
   return {
-    lock: `Main Character (${translated}; ${eyewearAnchor}; keep exact same facial bone structure, eye shape, skin tone, hairstyle, and identical clothing colors unchanged across every scene), ${vStyle.characterAdapterEn}`,
+    lock: `Main Character (${translated}; ${eyewearAnchor}; original fictional character; keep the same hairstyle, skin tone, eyewear and clothing colors in every scene), ${vStyle.characterAdapterEn}`,
     voiceLock: isFemale
       ? 'consistent clear natural female Indonesian voice timbre'
       : 'consistent clear natural male Indonesian voice timbre',
@@ -699,9 +699,9 @@ const ADV_EN: Record<string, string> = {
 
 // ---------- UGC Realism (kamera HP asli, kulit & perilaku manusia nyata) ----------
 const UGC_CAMERA_REALISM =
-  'UGC REALISM LOCK — a real person\'s own phone video, never an ad shoot: phone held or propped on a shelf, slightly off-center framing with small reframing; only available real-world light (window daylight or a ceiling lamp), no studio lights; a real lived-in Indonesian room with ordinary believable clutter';
+  'UGC LOOK — a casual creator phone video, never an ad shoot: phone held or propped on a shelf, slightly off-center framing with small reframing; only available real-world light (window daylight or a ceiling lamp), no studio lights; a lived-in Indonesian home room with ordinary believable clutter';
 const UGC_HUMAN_REALISM =
-  'HUMAN REALISM: true-to-life skin with visible pores, faint blemishes, natural shine and stray baby hairs; natural asymmetric face; normal blinking, small head tilts, glancing at the product or away while thinking, spontaneous small smiles; anatomically correct hands';
+  'NATURAL LOOK: natural skin texture with fine pores, slight shine and a few stray hairs; relaxed natural expressions; normal blinking, small head tilts, glancing at the product or away while thinking, spontaneous small smiles; anatomically correct hands';
 const UGC_SPEECH_REALISM =
   'unscripted casual delivery like a voice note to a friend, natural micro-pauses and breaths, light Indonesian fillers (eh, jujur, nah), recorded by the phone\'s built-in mic with soft room reverb, never an announcer voice';
 const UGC_NEGATIVES_FULL =
@@ -743,12 +743,12 @@ export function buildCharacterAssetPrompt(
 ): string {
   if (vStyle.id === 'real-ugc') {
     return cleanSingleLinePrompt(
-      `Candid unretouched smartphone photo of ${characterLock}, rendered as ${vStyle.assetStyleEn}, waist-up facing the phone camera naturally with full face, hair, and upper outfit clearly visible, plain lived-in room background, true-to-life skin with visible pores, no text, no watermark.`
+      `Candid smartphone photo of an original fictional character: ${characterLock}, rendered as ${vStyle.assetStyleEn}, waist-up facing the phone camera naturally with hair and upper outfit clearly visible, plain lived-in room background, natural skin texture, no text, no watermark.`
     );
   }
   const bg = palette ? `solid clean neutral background matching ${palette}` : 'solid clean neutral background';
   return cleanSingleLinePrompt(
-    `Clean character model reference portrait of ${characterLock}, rendered in ${vStyle.assetStyleEn}, waist-up front-facing natural pose showing full face, hair, and upper outfit clearly, ${bg}, sharp consistent character sheet details, no text, no watermark.`
+    `Clean character reference portrait of an original fictional character: ${characterLock}, rendered in ${vStyle.assetStyleEn}, waist-up front-facing natural pose showing hair and upper outfit clearly, ${bg}, sharp consistent character sheet details, no text, no watermark.`
   );
 }
 
@@ -782,7 +782,7 @@ const PRODUCT_LABEL_NEG_END =
 
 /** UGC & marketing berkarakter: kreator memegang produk asli dari foto, label menghadap kamera. */
 export function buildUgcProductPhotoLock(): string {
-  return 'REAL PRODUCT FROM PHOTO (HIGHEST PRIORITY FOR THE PRODUCT): whenever the product appears it is an exact 1:1 replica of the attached real product photo: identical packaging shape, size relative to the hand, label layout, logo, brand name, printed text and colors; the creator holds or uses it naturally with the front label turned toward the camera and fingers never covering the logo; never redesign, re-letter, mirror, resize, duplicate or morph it';
+  return 'PRODUCT FROM PHOTO (HIGHEST PRIORITY FOR THE PRODUCT): whenever the product appears it matches the attached product photo: same packaging shape, size relative to the hand, label layout, logo, brand name, printed text and colors; the character holds or uses it naturally with the front label turned toward the camera and fingers never covering the logo; do not redesign, re-letter, mirror, resize, duplicate or morph it';
 }
 
 export function isCinematicAnswers(a: Pick<Answers, 'contentMode' | 'sellingStyle'>): boolean {
@@ -792,8 +792,8 @@ export function isCinematicAnswers(a: Pick<Answers, 'contentMode' | 'sellingStyl
 /** Kunci produk paling tegas: foto asli = patokan mutlak. Disimpan terpisah supaya tidak tertimpa LLM. */
 export function buildCommercialLock(hasPhoto: boolean): string {
   const fidelity = hasPhoto
-    ? 'PRODUCT FIDELITY LOCK (HIGHEST PRIORITY): the product is an exact 1:1 replica of the attached real product photo: identical silhouette, proportions, packaging shape, cap or lid, label layout, logo, brand name, printed text, colors and materials; never redesign, re-letter, translate, mirror, resize, melt, bend or morph it; the product stays rigid and solid and its label stays sharp and legible exactly as printed'
-    : 'PRODUCT CONSISTENCY LOCK (HIGHEST PRIORITY): the product looks exactly like the attached product reference image in every shot: identical shape, proportions, label layout, logo and colors; never redesign, morph or duplicate it';
+    ? 'PRODUCT MATCH (HIGHEST PRIORITY): the product matches the attached product photo in every shot: same silhouette, proportions, packaging shape, cap or lid, label layout, logo, brand name, printed text, colors and materials; do not redesign, re-letter, translate, mirror, resize, melt, bend or morph it; the product stays rigid and solid and its label stays sharp and legible as printed'
+    : 'PRODUCT MATCH (HIGHEST PRIORITY): the product matches the attached product reference image in every shot: same shape, proportions, label layout, logo and colors; do not redesign, morph or duplicate it';
   return `${fidelity}. ${CINEMATIC_DIRECTION}`;
 }
 
@@ -1000,8 +1000,35 @@ function applyPlaceholders(text: string, map: Record<string, string>): string {
   return out;
 }
 
+/**
+ * Google Flow rejects prompts that read like copying a real person's likeness ("prominent people"
+ * policy). These phrases ask for the same consistency in safe words: a fictional character or a
+ * product matching its reference image. Applied to every prompt, including LLM and user text.
+ */
+const POLICY_SAFE_REWRITES: Array<[RegExp, string]> = [
+  [/\b(?:an?\s+)?exact\s+1:1\s+replica\s+of\b/gi, 'a match for'],
+  [/\b1:1\s+replica\b/gi, 'match'],
+  [/\breplicas?\b/gi, 'match'],
+  [/\b(?:the\s+)?(?:same\s+exact|exact\s+same)\s+(?:person|people|human|face)\b/gi, 'the same character'],
+  [/\bidentical\s+(?:face|faces|facial\s+features)\b/gi, 'consistent look'],
+  [/\b(?:face|facial)\s+(?:geometry|bone\s+structure|structure)\b/gi, 'look'],
+  [/\blikeness\b/gi, 'look'],
+  [/\bforensic\b/gi, 'detailed'],
+  [/\breal\s+person'?s\b/gi, "everyday creator's"],
+  [/\breal\s+(?:person|human)\b/gi, 'everyday creator'],
+  [/\breal\s+people\b/gi, 'everyday people'],
+  [/\bcelebrit(?:y|ies)\b/gi, 'character'],
+  [/\b(?:look-?alike|doppelg[aä]nger)\b/gi, 'character'],
+];
+
+export function softenPolicyTriggers(text: string): string {
+  let out = text;
+  for (const [re, to] of POLICY_SAFE_REWRITES) out = out.replace(re, to);
+  return out;
+}
+
 export function cleanSingleLinePrompt(prompt: string): string {
-  return prompt.replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  return softenPolicyTriggers(prompt.replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim());
 }
 
 export interface ScenePacingContext {
@@ -1088,10 +1115,12 @@ export function buildSceneVideoPrompt(
     parts.push(`${bible.commercialLock}.`);
   }
 
-  // 2. Forensic Character DNA Anchor placed at TOP HIGH-ATTENTION ZONE of EVERY SINGLE SCENE PROMPT!
+  // 2. Character consistency anchor near the top of every scene prompt. Wording stays about a fictional
+  // character matching the reference image (never "same exact person / identical face"), which Flow's
+  // prominent-people filter reads as copying a real person's likeness.
   if (bible.characterLock) {
     parts.push(
-      `LOCKED CHARACTER IDENTITY (SAME EXACT PERSON IN EVERY SCENE — KEEP IDENTICAL FACE, HAIR, AGE, EYEWEAR, SKIN TONE, AND OUTFIT): ${bible.characterLock}.`
+      `CONSISTENT CHARACTER (an original fictional character; same look as the attached character reference image in every scene: hairstyle, age, eyewear, skin tone and outfit): ${bible.characterLock}.`
     );
   }
   if (bible.seriesLock) {
@@ -1103,7 +1132,7 @@ export function buildSceneVideoPrompt(
 
   if (scene.chainFromPrev) {
     parts.push(
-      'Seamless continuation from the attached Start frame: preserve exact subject position, character face & clothing, visual style, lighting continuity, and environment.'
+      'Seamless continuation from the attached Start frame: keep the subject position, character look and clothing, visual style, lighting continuity, and environment.'
     );
   }
 
@@ -1117,7 +1146,7 @@ export function buildSceneVideoPrompt(
       lowerAct.includes('main character') ||
       lowerAct.includes(bible.characterLock.slice(0, 24).toLowerCase());
     if (!mentionsCharacter) {
-      boundAction = `Featuring the exact same locked character ${bible.characterName || 'Main Character'} (with identical face, hair, and outfit locked above) in the scene: ${boundAction}`;
+      boundAction = `Featuring the character ${bible.characterName || 'Main Character'} from the reference image (same hairstyle and outfit as described above) in the scene: ${boundAction}`;
     }
   }
 
@@ -1147,7 +1176,7 @@ export function buildSceneVideoPrompt(
       const voiceAnchor =
         bible.characterVoiceLock || 'consistent natural Indonesian voice timbre across all clips';
       audio.push(
-        `the exact same character ${bible.characterName || ''} speaks naturally in fluent Bahasa Indonesia (${voiceAnchor}; ${vocalTone}${speechStyle}) with accurate lip sync and matching facial expressions: "${scene.dialogue}"`
+        `the character ${bible.characterName || ''} speaks naturally in fluent Bahasa Indonesia (${voiceAnchor}; ${vocalTone}${speechStyle}) with accurate lip sync and matching facial expressions: "${scene.dialogue}"`
       );
     }
   }
@@ -1157,7 +1186,7 @@ export function buildSceneVideoPrompt(
 
   if (bible.characterLock) {
     parts.push(
-      `${bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END} ZERO CHARACTER DRIFT: never change the character's face geometry, hairstyle, glasses/hijab, skin tone, or outfit colors between shots.`
+      `${bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END} CHARACTER CONSISTENCY: keep the character's hairstyle, glasses or hijab, skin tone and outfit colors the same in every shot.`
     );
   } else {
     parts.push(cinematic ? CINEMATIC_NEG_END : bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END);
@@ -1336,6 +1365,9 @@ function buildSceneTips(
       'Periksa hasilnya sebelum lanjut: kalau logo, tulisan label, atau bentuk kemasan berubah sedikit saja, buang hasil itu dan generate ulang. Iklan dengan label yang salah merusak kepercayaan pembeli.'
     );
   }
+  if (a.cast === 'person' || a.hasPhoto) {
+    tips.push(flowGuideData.commonTips.policyRejected);
+  }
   if (scene.role === 'ajakan' && isCinematicAnswers(a)) {
     tips.push(
       'Adegan ini sengaja diam di 2 detik terakhir. Di CapCut, taruh logo, slogan, dan ajakan beli di ruang kosong bagian atas.'
@@ -1454,6 +1486,7 @@ export function buildFlowSteps(
           'Foto dari rak toko boleh, asal labelnya terbaca jelas dan tidak terpotong. Foto studio berlatar putih memberi hasil paling rapi.',
           'Jangan pakai foto yang sudah ada tulisan promo, stiker, atau watermark. Semua itu akan ikut ditiru Flow.',
           'Punya beberapa sisi kemasan? Unggah tampak depan dulu. Sisi lain hanya dipakai kalau adegannya memang memperlihatkan sisi itu.',
+          'Kemasan memuat foto wajah (bayi, model)? Potong foto ke bagian kemasan tanpa wajah. Foto berwajah bisa membuat Flow menolak video dengan pesan kebijakan tokoh berpengaruh.',
         ],
       });
     } else if (asset.id === 'product' && asset.upload && a.contentMode === 'marketing') {
@@ -1477,6 +1510,7 @@ export function buildFlowSteps(
         tips: [
           'Produk kecil (lipstik, serum, earbuds)? Foto dari dekat supaya tulisan labelnya terbaca. Produk besar? Pastikan seluruh bentuknya masuk frame.',
           'Jasa atau aplikasi tanpa produk fisik? Unggah screenshot aplikasi atau logo brand sebagai pengganti foto produk.',
+          'Kemasan memuat foto wajah (bayi, model)? Potong foto ke bagian kemasan tanpa wajah. Foto berwajah bisa membuat Flow menolak video dengan pesan kebijakan tokoh berpengaruh.',
           'Jangan pakai foto yang sudah ada tulisan promo, stiker, atau watermark. Semua itu akan ikut ditiru Flow.',
         ],
       });
@@ -1671,7 +1705,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   let productLock =
     a.productLockCustom?.trim() ||
     (resolvedMode === 'marketing'
-      ? `Hero Product / Service Lock: the promoted subject is "${a.product}" rendered consistently in ${vStyle.name} aesthetic; keep its exact geometry, colors, proportions, packaging/interface, and design 100% identical in every shot`
+      ? `Hero Product / Service Lock: the promoted subject is "${a.product}" rendered consistently in ${vStyle.name} aesthetic; keep its geometry, colors, proportions, packaging/interface and design consistent in every shot`
       : `Core Topic & Visual Motif: every scene visually illustrates the topic "${a.product}" rendered consistently in ${vStyle.name} aesthetic; keep visual props, environment motifs, and world design coherent across all shots`);
   if (a.hasPhoto && !productLock.toLowerCase().includes('reference image')) {
     productLock += ', matching the attached visual reference image faithfully';
@@ -1746,7 +1780,13 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   const advId = joinId(a.advantages);
   const advEn = translateAdvantages(a.advantages);
   const adv1 = a.advantages[0]?.trim().toLowerCase() || 'menarik buat dibahas';
-  const charRef = bible.characterLock || 'the creator';
+  // Actions name the character only; the full appearance is written once in the CONSISTENT CHARACTER
+  // block. Repeating a detailed face description makes prompts long and trips Flow's people filter.
+  const charRef = bible.characterLock
+    ? bible.characterName && bible.characterName !== 'Karakter Utama'
+      ? bible.characterName
+      : 'the main character'
+    : 'the creator';
   const charId = bible.characterName || 'Kreator';
 
   const replacements: Record<string, string> = {

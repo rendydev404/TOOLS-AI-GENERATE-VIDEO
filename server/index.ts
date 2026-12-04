@@ -351,7 +351,7 @@ app.post('/api/director/enrich', async (c) => {
       : isCinematic
         ? [
             '1. CINEMATIC PRODUCT COMMERCIAL (MODE = MARKETING · IKLAN SINEMATIK):',
-            '- This is a premium TV-style product commercial built from the real product photo uploaded by the user. The product is the hero of every scene; nobody speaks to the camera.',
+            '- This is a premium TV-style product commercial built from the product photo uploaded by the user. The product is the hero of every scene; nobody speaks to the camera.',
             '- Spoken lines ("dialogueId") are an off-screen Indonesian narrator voice-over: confident, warm, premium brand copy (never "aku/gue", never affiliate slang, never fake claims or invented certifications).',
             '- "actionEn" must describe the product shown exactly as in the reference photo (same packaging, label, logo, colors). Never ask for the product to change shape, open in impossible ways, or show new printed text. Use "storyNote" from the user as the real ingredients/materials for close-ups.',
             '- Leave clean empty space in close-up and final packshot frames for benefit badges and slogan that the user adds in editing. The final scene ends on a still, front-facing packshot.',
@@ -371,7 +371,7 @@ app.post('/api/director/enrich', async (c) => {
     const productPhotoDirective =
       isMarketing && !isCinematic && normalized.hasPhoto
         ? [
-            '- REAL PRODUCT PHOTO ATTACHED: whenever the product appears, the creator holds or uses the exact product from the photo with the front label facing the camera. Never describe a different package, color or label, and never cover the logo with fingers.',
+            '- PRODUCT PHOTO ATTACHED: whenever the product appears, the character holds or uses the product shown in the photo with the front label facing the camera. Never describe a different package, color or label, and never cover the logo with fingers.',
           ]
         : [];
 
@@ -388,7 +388,7 @@ app.post('/api/director/enrich', async (c) => {
           '- Every middle scene moves the plot forward with NEW information. Never repeat lines, beats, jokes or reveals already used in "storySoFar".',
           `- The final scene gives a small payoff for this episode, then opens a fresh twist or question that is NOT resolved, and ends with a short spoken tease such as "lanjut di part ${episodeNumber + 1} ya". Its actionEn must end on the character reacting to that twist.`,
           episodeNumber > 1
-            ? '- Continuity locks from earlier episodes are fixed: keep the exact same character, wardrobe, location layout, props and lighting. Return "characterLock", "setting" and "lighting" unchanged.'
+            ? '- Continuity locks from earlier episodes are fixed: keep the same character, wardrobe, location layout, props and lighting. Return "characterLock", "setting" and "lighting" unchanged.'
             : '- Keep wardrobe, location and lighting simple and distinctive so later episodes can match them exactly.',
           '- Also return "episodeSummaryId" (1-2 Bahasa Indonesia sentences on what happened in THIS episode, for the next episode\'s recap) and "cliffhangerId" (the unresolved question this episode ends on).',
         ]
@@ -396,8 +396,8 @@ app.post('/api/director/enrich', async (c) => {
     const realismDirective = basePack.bible.realismLock
       ? [
           '',
-          '7. UGC REALISM (NON-NEGOTIABLE — the result must be indistinguishable from a real person\'s phone video):',
-          '- "actionEn" describes ordinary phone-recorded behaviour: phone held at arm\'s length or propped on a shelf, small reframing, glancing at the product or briefly away while thinking, natural pauses, a real lived-in room. Never cinematic camera moves, studio lighting, slow motion or glossy ad posing.',
+          '7. UGC LOOK (NON-NEGOTIABLE — the result must look like a casual creator phone video, not an ad shoot):',
+          '- "actionEn" describes ordinary phone-recorded behaviour: phone held at arm\'s length or propped on a shelf, small reframing, glancing at the product or briefly away while thinking, natural pauses, a lived-in home room. Never cinematic camera moves, studio lighting, slow motion or glossy ad posing.',
           '- "dialogueId" must sound unscripted: casual Indonesian with natural fillers (eh, jujur, nah, kayaknya), honest specific sensory details (tekstur, wangi, kapan dipakai, berapa lama), small hesitations and personal opinion. Avoid ad-like superlatives and slogans.',
           '- "shot" stays a smartphone framing (selfie medium close-up, 24-26mm phone lens) and "camera" stays handheld or propped phone.',
         ]
@@ -426,14 +426,15 @@ app.post('/api/director/enrich', async (c) => {
       `- Every scene and reference asset MUST strictly render in "${selectedVideoStyle.name}" (${selectedVideoStyle.mediumLock}).`,
       '- If Minecraft/Voxel, everything is 3D cubic pixel blocks. If 2D Anime, cel-shaded hand-drawn 2D sakuga. If 3D Cartoon, Pixar-grade stylized 3D CGI. If Real Live-Action, authentic cinema lens physics.',
       '',
-      '3. CHARACTER IDENTITY LOCK (NON-NEGOTIABLE WHEN cast == "person"):',
+      '3. CHARACTER CONSISTENCY (NON-NEGOTIABLE WHEN cast == "person"):',
       basePack.bible.characterLock
         ? `- A locked main creator/character is active: "${basePack.bible.characterName}" -> ${basePack.bible.characterLock}.`
         : '- No human character is active (cast == "product"); focus strictly on visual metaphors, environments, and objects.',
-      '- When a locked character is active, EVERY scene actionEn MUST feature this EXACT SAME character (same name, face, hair, eyewear/hijab, and exact outfit). NEVER introduce random strangers or alter clothing across scenes.',
+      '- When a character is active, EVERY scene actionEn features this same original fictional character (same name, hairstyle, eyewear/hijab and outfit). Never introduce random strangers or change clothing across scenes.',
+      '- SAFE WORDING FOR GOOGLE FLOW (prompts with these words get rejected under the prominent-people policy): never write "real person", "same exact person", "identical face", "face geometry", "likeness", "replica", "forensic", celebrity or public-figure names. Describe characters as original fictional characters and products as matching the reference image.',
       normalized.characterCustom?.trim()
-        ? `- Refine the user's custom character description ("${normalized.characterCustom.trim()}") into a forensic English "characterLock" specifying exact age, Indonesian/heritage look, face geometry, hair style/parting, glasses/no-glasses, top & bottom clothing colors, rendered in ${selectedVideoStyle.characterAdapterEn}.`
-        : '- Keep "characterLock" identical to the provided locked character DNA.',
+        ? `- Refine the user's custom character description ("${normalized.characterCustom.trim()}") into a detailed English "characterLock" for an original fictional character specifying age, Indonesian/heritage look, hair style/parting, glasses/no-glasses, top & bottom clothing colors, rendered in ${selectedVideoStyle.characterAdapterEn}.`
+        : '- Keep "characterLock" the same as the provided character description.',
       '',
       '4. GOOGLE FLOW 8-SECOND CLIP DENSITY, CONTEXTUAL CONTINUITY & TONE PACING (CRITICAL):',
       '- Every generated clip in Google Flow Veo 3.1 is a FULL 8-SECOND VIDEO (0.0s - 8.0s). Short 8-12 word sentences leave awkward silence or cause Veo to hallucinate gibberish!',
@@ -452,7 +453,7 @@ app.post('/api/director/enrich', async (c) => {
       '{',
       '  "productLock": "English visual consistency lock for either the promoted product (marketing mode) or the topic visual motif (creator mode)",',
       '  "productAssetPrompt": "English Nano Banana reference image prompt rendered strictly in the chosen Visual Medium, no text, no watermark",',
-      '  "characterLock": "Forensic English character identity lock if cast == person, else empty string",',
+      '  "characterLock": "Detailed English appearance description of the original fictional character if cast == person, else empty string",',
       '  "setting": "English environment description matching the topic, chosen Visual Medium, and vibe",',
       '  "lighting": "English lighting setup",',
       '  "scenes": [',

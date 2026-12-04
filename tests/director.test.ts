@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildNextEpisodeAnswers,
+  cleanSingleLinePrompt,
   createOfflineSceneVariation,
   exportBatchPacksAsCsv,
   exportPackAsMarkdown,
@@ -149,7 +150,7 @@ describe('Rangkai Director Engine', () => {
     expect(updated.settings.creditsTotal).toBe(pack.scenes.length * 100);
   });
 
-  it('embeds identical forensic Character DNA lock inside EVERY single scene prompt when character is enabled', () => {
+  it('embeds the consistent character description inside EVERY single scene prompt when character is enabled', () => {
     for (const tplId of ['iklan-produk', 'ugc-testimoni', 'edukasi-singkat', 'cerita-pendek']) {
       const tpl = getTemplateById(tplId)!;
       const pack = generateOfflinePack(tpl, {
@@ -164,9 +165,9 @@ describe('Rangkai Director Engine', () => {
       expect(pack.assets.some((a) => a.id === 'character')).toBe(true);
 
       for (const sc of pack.scenes) {
-        expect(sc.prompt).toContain('LOCKED CHARACTER IDENTITY');
+        expect(sc.prompt).toContain('CONSISTENT CHARACTER');
         expect(sc.prompt).toContain(pack.bible.characterLock!);
-        expect(sc.prompt).toContain('ZERO CHARACTER DRIFT');
+        expect(sc.prompt).toContain('CHARACTER CONSISTENCY');
       }
     }
   });
@@ -284,25 +285,25 @@ describe('UGC realism', () => {
   it('locks phone-camera, skin and speech realism into every scene for the UGC phone style', () => {
     const pack = generateOfflinePack(ugcTpl, { ...ugcAnswers, videoStyle: 'real-ugc' });
     for (const sc of pack.scenes) {
-      expect(sc.prompt).toContain('UGC REALISM LOCK');
-      expect(sc.prompt).toContain('HUMAN REALISM');
+      expect(sc.prompt).toContain('UGC LOOK');
+      expect(sc.prompt).toContain('NATURAL LOOK');
       expect(sc.prompt).toContain('AVOID: CGI or 3D-render look');
       expect(sc.prompt).toContain('voice note to a friend');
       expect(sc.prompt).toContain('kept barely audible under the voice');
     }
     const charAsset = pack.assets.find((x) => x.id === 'character');
-    expect(charAsset?.prompt).toContain('Candid unretouched smartphone photo');
+    expect(charAsset?.prompt).toContain('Candid smartphone photo of an original fictional character');
   });
 
   it('adds human realism only (not the phone camera look) to the UGC template in another photoreal style', () => {
     const pack = generateOfflinePack(ugcTpl, { ...ugcAnswers, videoStyle: 'real-live' });
-    expect(pack.scenes[0].prompt).toContain('HUMAN REALISM');
-    expect(pack.scenes[0].prompt).not.toContain('UGC REALISM LOCK');
+    expect(pack.scenes[0].prompt).toContain('NATURAL LOOK');
+    expect(pack.scenes[0].prompt).not.toContain('UGC LOOK');
   });
 
   it('leaves stylized and non-UGC videos untouched', () => {
     const cartoon = generateOfflinePack(ugcTpl, { ...ugcAnswers, videoStyle: 'kartun-3d' });
-    expect(cartoon.scenes[0].prompt).not.toContain('HUMAN REALISM');
+    expect(cartoon.scenes[0].prompt).not.toContain('NATURAL LOOK');
     const story = generateOfflinePack(getTemplateById('storytelling-konten')!, {
       ...BASE_ANSWERS,
       contentMode: 'creator',
@@ -420,15 +421,15 @@ describe('Iklan Produk Sinematik', () => {
     const pack = generateOfflinePack(tvc, cinematicAnswers);
     expect(pack.bible.sellingStyle).toBe('sinematik');
     expect(pack.bible.characterLock).toBeUndefined();
-    expect(pack.bible.commercialLock).toContain('PRODUCT FIDELITY LOCK');
+    expect(pack.bible.commercialLock).toContain('PRODUCT MATCH');
     expect(pack.assets.map((x) => x.id)).toEqual(['product']);
     expect(pack.assets[0].upload).toBe(true);
     for (const sc of pack.scenes) {
-      expect(sc.prompt).toContain('exact 1:1 replica of the attached real product photo');
+      expect(sc.prompt).toContain('matches the attached product photo');
       expect(sc.prompt).toContain("the ONLY lettering allowed is the product's own printed label");
       expect(sc.prompt).toContain('off-screen narrator only');
       expect(sc.prompt).not.toContain('NO TEXT OF ANY KIND');
-      expect(sc.prompt).not.toContain('LOCKED CHARACTER IDENTITY');
+      expect(sc.prompt).not.toContain('CONSISTENT CHARACTER');
     }
     // The ingredients the user typed drive the close-ups.
     expect(pack.scenes[1].prompt).toContain('"salmon segar dan labu madu"');
@@ -457,7 +458,7 @@ describe('Iklan Produk Sinematik', () => {
     const pack = generateOfflinePack(tvc, { ...cinematicAnswers, hasPhoto: false });
     expect(pack.assets[0].upload).toBe(false);
     expect(pack.assets[0].prompt).toContain('studio packshot');
-    expect(pack.bible.commercialLock).toContain('PRODUCT CONSISTENCY LOCK');
+    expect(pack.bible.commercialLock).toContain('matches the attached product reference image');
   });
 });
 
@@ -477,12 +478,12 @@ describe('UGC dengan foto produk asli', () => {
   it('makes the creator hold the exact product from the photo and lets its label show', () => {
     const pack = generateOfflinePack(ugc, ugcAnswers);
     expect(pack.bible.characterLock).toBeTruthy();
-    expect(pack.bible.productPhotoLock).toContain('exact 1:1 replica of the attached real product photo');
+    expect(pack.bible.productPhotoLock).toContain('matches the attached product photo');
     for (const sc of pack.scenes) {
       expect(sc.prompt).toContain('front label turned toward the camera');
       expect(sc.prompt).toContain("the ONLY lettering allowed is the product's own printed label");
       expect(sc.prompt).not.toContain('NO TEXT OF ANY KIND');
-      expect(sc.prompt).toContain('LOCKED CHARACTER IDENTITY');
+      expect(sc.prompt).toContain('CONSISTENT CHARACTER');
     }
     const upload = pack.steps.find((s) => s.id === 'step-asset-product-upload');
     expect(upload?.title).toContain('Foto Produk Asli');
@@ -522,3 +523,46 @@ describe('Iklan produk tidak berseri', () => {
     expect(story.episode?.number).toBe(1);
   });
 });
+
+describe('Prompt aman dari filter kebijakan Google Flow', () => {
+  // Phrases that make Flow reject a prompt under its prominent-people policy.
+  const BANNED = /real person|real people|same exact person|exact same (person|face)|identical face|face geometry|facial bone structure|likeness|replica|forensic|celebrit/i;
+
+  it('keeps every scene and asset prompt free of prominent-people trigger words', () => {
+    const styles = Object.keys(VIDEO_STYLES) as VideoStyleId[];
+    let checked = 0;
+    for (const tpl of getAllTemplates()) {
+      for (const videoStyle of styles) {
+        for (const hasPhoto of [false, true]) {
+          const pack = generateOfflinePack(tpl, {
+            ...BASE_ANSWERS,
+            contentMode: tpl.mode,
+            sellingStyle: tpl.sellingStyle,
+            videoStyle,
+            hasPhoto,
+            cast: 'person',
+            voice: 'dialog',
+            characterId: 'sinta',
+            characterCustom: hasPhoto ? 'Cowok 24 thn rambut ikal, kacamata bulat, hoodie hitam' : '',
+          });
+          const prompts = [...pack.scenes.map((s) => s.prompt), ...pack.assets.map((x) => x.prompt)];
+          for (const text of prompts) {
+            expect(text).not.toMatch(BANNED);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it('softens trigger words that arrive from the LLM or from user text', () => {
+    const out = cleanSingleLinePrompt(
+      'A real person with the same exact person identical face and face geometry, an exact 1:1 replica of the photo, forensic likeness of a celebrity'
+    );
+    expect(out).not.toMatch(BANNED);
+    expect(out).toContain('everyday creator');
+    expect(out).toContain('a match for the photo');
+  });
+});
+
