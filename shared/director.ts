@@ -1300,11 +1300,11 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
   if (bible.sellingStyle === 'sinematik') {
     out.push({
       id: 'product',
-      name: a.hasPhoto ? 'Foto Produk Asli (Wajib di Setiap Adegan)' : 'Gambar Patokan Produk',
+      name: a.hasPhoto ? 'Foto Produk Asli' : 'Gambar Produk',
       upload: a.hasPhoto,
       purpose: a.hasPhoto
-        ? 'Foto produk aslimu adalah patokan utama iklan ini. Unggah ke Google Flow, lalu lampirkan di SETIAP adegan supaya kemasan, logo, dan tulisan labelnya sama persis dengan aslinya.'
-        : `Buat 1 gambar packshot "${bible.product}" (gratis 0 credit), lalu lampirkan di setiap adegan. Hasil paling mirip tetap didapat dari foto produk asli.`,
+        ? 'Foto produk aslimu, dipakai di setiap adegan supaya kemasannya sama persis.'
+        : `Gambar produk "${bible.product}" buatan AI, dipakai di setiap adegan. Hasil paling mirip tetap dari foto asli.`,
       prompt: cleanSingleLinePrompt(
         `Professional studio packshot of "${bible.product}", front-facing, perfectly upright and centered on ${vibe.surface}, rendered in ${vStyle.assetStyleEn}, ${vibe.lighting}, color palette of ${vibe.palette}, label and logo sharp and legible, exact consistent shape and colors, no extra text, no watermark.`
       ),
@@ -1315,9 +1315,9 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
   if (bible.characterLock) {
     out.push({
       id: 'character',
-      name: `Gambar Patokan Karakter (${bible.characterName || 'Kreator'})`,
+      name: `Gambar Karakter ${bible.characterName || 'Kreator'}`,
       upload: false,
-      purpose: `Buat 1 potret patokan karakter "${bible.characterName || 'Kreator'}" bergaya "${vStyle.name}" (gratis 0 credit), lalu lampirkan terus sebagai Ingredients di setiap adegan agar wajah & pakaian 100% konsisten.`,
+      purpose: `Gambar ini jadi acuan ${bible.characterName || 'karakter'} supaya penampilan dan bajunya sama di semua adegan.`,
       prompt: buildCharacterAssetPrompt(bible.characterLock, vStyle, vibe.palette),
     });
   }
@@ -1327,16 +1327,16 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
     name: isMarketing
       ? a.hasPhoto
         ? 'Foto Produk Asli (Dipegang Kreator)'
-        : 'Gambar Patokan Produk / Layanan'
-      : 'Gambar Patokan Visual Topik / Latar',
+        : 'Gambar Produk'
+      : 'Gambar Referensi',
     upload: a.hasPhoto,
     purpose: a.hasPhoto
       ? isMarketing
-        ? 'Unggah foto produk aslimu ke Google Flow, lalu lampirkan bersama gambar karakter di setiap adegan supaya produk yang dipegang kreator sama persis dengan aslinya.'
-        : 'Unggah gambar referensi topikmu ke Google Flow supaya nuansa visualnya dipakai konsisten di setiap klip.'
+        ? 'Foto produk aslimu, dipakai bersama gambar karakter di setiap adegan.'
+        : 'Gambar referensimu, dipakai supaya suasana video sama di semua adegan.'
       : isMarketing
-        ? `Buat 1 gambar patokan produk "${bible.product}" bergaya "${vStyle.name}" (gratis 0 credit) supaya wujud produk konsisten di semua adegan.`
-        : `Buat 1 gambar patokan visual topik "${bible.product}" bergaya "${vStyle.name}" (gratis 0 credit) agar suasana & elemen visual konsisten di semua adegan.`,
+        ? `Gambar produk "${bible.product}" buatan AI supaya bentuk produknya sama di semua adegan.`
+        : `Gambar referensi untuk "${bible.product}" supaya suasana video sama di semua adegan.`,
     prompt: isMarketing
       ? cleanSingleLinePrompt(
           `Hero commercial reference sheet of "${bible.product}", rendered in ${vStyle.assetStyleEn}, centered composition on ${vibe.surface}, ${vibe.lighting}, color palette of ${vibe.palette}, exact consistent shape, colors, and clean details, no text overlays, no watermark.`
@@ -1353,66 +1353,34 @@ function buildSceneTips(
   scene: Pick<Scene, 'idx' | 'role' | 'dialogue' | 'chainFromPrev'>,
   a: Answers
 ): string[] {
+  // Tips dibuat singkat dan sedikit: hanya hal yang benar-benar sering bikin hasil gagal.
   const tips: string[] = [];
   const ep = a.seriesMode === 'series' ? (a.episodeNumber ?? 1) : 0;
+  const marketingPhoto = a.hasPhoto && a.contentMode === 'marketing';
   if (scene.idx === 0 && ep > 1) {
     tips.push(
-      `Biar sambungannya mulus dari Part ${ep - 1}: buka klip terakhir Part ${ep - 1}, simpan frame paling akhirnya (Save frame), lalu pakai sebagai gambar Start di mode Frames untuk adegan ini.`
+      `Supaya nyambung dengan Part ${ep - 1}: buka video terakhir Part ${ep - 1}, klik "Save frame", lalu pakai gambar itu di tombol "Start".`
     );
   }
-  if (scene.idx === 0) {
-    tips.push(
-      'Ini adalah Adegan Hook (3 detik penentu). Pilih hasil video yang gerakannya paling langsung menangkap mata sejak detik pertama.'
-    );
-  }
-  tips.push(
-    'Kalau hasil pertama kurang sreg, cukup klik "Start generation" sekali lagi tanpa perlu mengubah prompt.'
-  );
   if (scene.chainFromPrev) {
-    tips.push(
-      'Karena memakai sambung mulus (Frames), pastikan kamu melampirkan potongan gambar paling akhir dari adegan sebelumnya di tombol Start.'
-    );
-  } else if (a.hasPhoto && isCinematicAnswers(a)) {
-    tips.push(
-      'WAJIB: lampirkan foto produk asli lewat "Add ingredients to the prompt box" sebelum generate. Tanpa foto ini, Flow akan mengarang kemasan sendiri.'
-    );
-  } else if (a.hasPhoto && a.contentMode === 'marketing') {
-    tips.push(
-      'WAJIB lampirkan 2 gambar lewat "Add ingredients to the prompt box": gambar patokan karakter DAN foto produk asli. Kalau foto produk lupa dilampirkan, Flow akan mengarang kemasan sendiri.'
-    );
-    tips.push(
-      'Cek produk yang dipegang kreator: logo dan tulisan label harus sama dengan foto. Kalau berubah atau tertutup jari, generate ulang.'
-    );
-  } else if (a.hasPhoto) {
-    tips.push(
-      'Pastikan foto produk sudah dipilih lewat tombol "Add ingredients to the prompt box" sebelum generate.'
-    );
+    tips.push('Jangan lupa pasang gambar terakhir dari adegan sebelumnya di tombol "Start".');
+  } else if (marketingPhoto) {
+    tips.push('Jangan lupa lampirkan foto produk. Kalau logo atau tulisan di kemasan berubah, buat ulang videonya.');
   }
-  if (isCinematicAnswers(a)) {
-    tips.push(
-      'Periksa hasilnya sebelum lanjut: kalau logo, tulisan label, atau bentuk kemasan berubah sedikit saja, buang hasil itu dan generate ulang. Iklan dengan label yang salah merusak kepercayaan pembeli.'
-    );
-  }
-  if (a.cast === 'person' || a.hasPhoto) {
-    tips.push(flowGuideData.commonTips.policyRejected);
-  }
-  if (scene.role === 'ajakan' && isCinematicAnswers(a)) {
-    tips.push(
-      'Adegan ini sengaja diam di 2 detik terakhir. Di CapCut, taruh logo, slogan, dan ajakan beli di ruang kosong bagian atas.'
-    );
-  } else if (scene.role === 'ajakan') {
-    tips.push(flowGuideData.commonTips.textInVideo);
-  }
+  tips.push('Hasil kurang bagus atau ucapannya kurang pas? Klik "Start generation" lagi, prompt tidak perlu diubah.');
   const words = scriptWordCount(scene.dialogue);
   if (words > 28) {
     tips.push(
-      `Naskah adegan ini ${words} kata, kemungkinan terpotong di klip 8 detik. Idealnya 15–25 kata; pendekkan di bagian "Ubah" kalau ucapannya kepotong.`
+      `Naskah adegan ini ${words} kata, bisa terpotong di video 8 detik. Pendekkan jadi 15–25 kata lewat tombol "Ubah".`
     );
   }
-  if (scene.dialogue) {
-    tips.push(
-      'Jika pengucapan Bahasa Indonesia kurang pas di percobaan pertama, ulangi generate sekali lagi di Veo 3.1 Fast/Quality.'
-    );
+  if (scene.role === 'ajakan' && isCinematicAnswers(a)) {
+    tips.push('Detik terakhir sengaja diam. Tambahkan logo dan ajakan beli saat edit di CapCut.');
+  } else if (scene.role === 'ajakan') {
+    tips.push(flowGuideData.commonTips.textInVideo);
+  }
+  if (a.cast === 'person' || a.hasPhoto) {
+    tips.push(flowGuideData.commonTips.policyRejected);
   }
   return tips;
 }
@@ -1449,27 +1417,33 @@ export function buildFlowSteps(
   pack: Omit<Pack, 'steps' | 'guideUpdatedAt'>,
   a: Answers
 ): GuideStep[] {
+  // Panduan untuk orang awam: satu baris = satu aksi, kalimat pendek, nama tombol Flow ditulis persis.
   const L = flowGuideData.labels;
   const steps: GuideStep[] = [];
   const ep = pack.episode;
   const isNextEpisode = Boolean(ep && ep.number > 1);
+  const cinematic = isCinematicAnswers(a);
+  const marketing = a.contentMode === 'marketing';
+  const aspect = pack.settings.aspect;
+  const model = pack.settings.model;
+  const copyPaste = `Klik "Salin Prompt Ini" di bawah, tempel di kotak ketik Flow, lalu klik "${L.startGeneration}".`;
 
-  // 1. Persiapan proyek di Google Flow (episode lanjutan memakai proyek seri yang sama)
+  // 1. Buka Google Flow
   if (ep && isNextEpisode) {
     steps.push({
       id: 'step-prep-project',
       phase: 'persiapan',
-      title: `Buka Proyek Seri "${ep.seriesTitle}" di Google Flow`,
-      instruction: `Part ${ep.number} dibuat di proyek Flow yang sama dengan part sebelumnya, supaya gambar patokan karakter & latar bisa dipakai ulang dan hasilnya tetap konsisten.`,
+      title: `Buka Proyek "${ep.seriesTitle}"`,
+      instruction: 'Part baru dibuat di proyek yang sama supaya hasilnya tetap nyambung.',
       substeps: [
-        `Klik tombol "Buka Google Flow" di atas untuk membuka halaman Flow dalam Bahasa Inggris.`,
-        `Buka proyek "${ep.seriesTitle}" yang dulu dipakai untuk Part 1. Jangan buat proyek baru.`,
-        `Di kotak ketik bawah, pastikan tombol "${L.agentToggle}" posisi MATI (tidak biru).`,
+        'Klik tombol "Buka Google Flow" di atas.',
+        `Buka proyek "${ep.seriesTitle}" yang dulu dipakai. Jangan buat proyek baru.`,
+        `Pastikan tombol "${L.agentToggle}" di bawah dalam keadaan mati (tidak biru).`,
       ],
       buttons: [{ label: L.agentToggle, kind: 'button' }],
       credits: 0,
       tips: [
-        'Kalau proyek lama sudah terhapus, buat proyek baru bernama sama lalu buat ulang gambar patokan di langkah berikutnya.',
+        'Proyek lama sudah terhapus? Buat proyek baru dengan nama yang sama, lalu buat ulang gambarnya.',
         flowGuideData.commonTips.agentOff,
       ],
     });
@@ -1477,15 +1451,15 @@ export function buildFlowSteps(
     steps.push({
       id: 'step-prep-project',
       phase: 'persiapan',
-      title: 'Buka Google Flow & Buat Proyek Baru',
+      title: 'Buka Google Flow',
       instruction: ep
-        ? 'Langkah pertama: buat satu proyek khusus untuk seri ini. Semua part berikutnya akan dibuat di proyek yang sama.'
-        : 'Langkah pertama: siapkan ruang kerja kosong di Google Flow supaya semua gambar patokan dan video terkumpul rapi.',
+        ? 'Siapkan satu proyek untuk seri ini. Part berikutnya dibuat di proyek yang sama.'
+        : 'Siapkan tempat kerja baru di Google Flow.',
       substeps: [
-        `Klik tombol "Buka Google Flow" di atas untuk membuka halaman Flow dalam Bahasa Inggris.`,
-        `Klik tombol "${L.newProject}".`,
-        `Klik judul proyek di pojok kiri atas (${L.projectTitle}), ketik "${ep ? ep.seriesTitle : pack.title}", lalu tekan Enter.`,
-        `Di kotak ketik bawah, pastikan tombol "${L.agentToggle}" posisi MATI (tidak biru).`,
+        'Klik tombol "Buka Google Flow" di atas.',
+        `Klik "${L.newProject}".`,
+        `Klik judul di pojok kiri atas, ganti jadi "${ep ? ep.seriesTitle : pack.title}", lalu tekan Enter.`,
+        `Pastikan tombol "${L.agentToggle}" di bawah dalam keadaan mati (tidak biru).`,
       ],
       buttons: [
         { label: L.newProject, kind: 'button' },
@@ -1496,196 +1470,153 @@ export function buildFlowSteps(
     });
   }
 
-  // 2. Aset konsistensi (Produk & Karakter)
+  // 2. Foto produk / gambar acuan
   for (const asset of pack.assets) {
-    if (asset.id === 'product' && asset.upload && isCinematicAnswers(a)) {
+    if (asset.id === 'product' && asset.upload) {
+      const isProduct = marketing;
       steps.push({
         id: 'step-asset-product-upload',
         phase: 'aset',
-        title: 'Unggah Foto Produk Asli (Patokan Utama Iklan)',
-        instruction:
-          'Kualitas iklan sinematik ditentukan oleh foto ini. Google Flow meniru kemasan, logo, dan tulisan label dari foto yang kamu unggah, jadi pakai foto terbaik yang kamu punya.',
-        substeps: [
-          `Siapkan 1 foto ${a.product}: tampak depan lurus, label menghadap kamera, cahaya terang merata, latar polos, tanpa tangan atau jari, tidak buram.`,
-          `Klik tombol tanda tambah "+" (${L.addMediaMenu}) di layar proyek Flow.`,
-          `Pilih "${L.menuUpload}", lalu pilih foto ${a.product} tadi dari HP atau laptopmu.`,
-          'Tunggu sampai foto muncul di layar proyek. Foto inilah yang dilampirkan di setiap adegan nanti.',
-        ],
+        title: isProduct ? 'Unggah Foto Produk Asli' : 'Unggah Gambar Referensi',
+        instruction: cinematic
+          ? 'Google Flow akan meniru kemasan produk dari foto ini. Pakai foto yang paling jelas.'
+          : isProduct
+            ? 'Karakter di video akan memegang produk dari foto ini. Pakai foto yang paling jelas.'
+            : 'Gambar ini dipakai supaya suasana video sama di semua adegan.',
+        substeps: isProduct
+          ? [
+              `Siapkan 1 foto ${a.product}: tampak depan, label menghadap kamera, terang, dan tidak buram.`,
+              `Klik tombol "+" di layar Flow, lalu pilih "${L.menuUpload}".`,
+              `Pilih foto ${a.product} dari HP atau laptop, lalu tunggu sampai muncul.`,
+            ]
+          : [
+              `Klik tombol "+" di layar Flow, lalu pilih "${L.menuUpload}".`,
+              'Pilih gambarnya dari HP atau laptop, lalu tunggu sampai muncul.',
+            ],
         buttons: [
           { label: L.addMediaMenu, kind: 'button' },
           { label: L.menuUpload, kind: 'menu' },
         ],
         credits: 0,
-        tips: [
-          'Foto dari rak toko boleh, asal labelnya terbaca jelas dan tidak terpotong. Foto studio berlatar putih memberi hasil paling rapi.',
-          'Jangan pakai foto yang sudah ada tulisan promo, stiker, atau watermark. Semua itu akan ikut ditiru Flow.',
-          'Punya beberapa sisi kemasan? Unggah tampak depan dulu. Sisi lain hanya dipakai kalau adegannya memang memperlihatkan sisi itu.',
-          'Kemasan memuat foto wajah (bayi, model)? Potong foto ke bagian kemasan tanpa wajah. Foto berwajah bisa membuat Flow menolak video dengan pesan kebijakan tokoh berpengaruh.',
-        ],
-      });
-    } else if (asset.id === 'product' && asset.upload && a.contentMode === 'marketing') {
-      steps.push({
-        id: 'step-asset-product-upload',
-        phase: 'aset',
-        title: 'Unggah Foto Produk Asli (Supaya Produk Tampil Sama Persis)',
-        instruction:
-          'Kreator AI akan memegang dan memakai produk dari foto ini. Google Flow meniru kemasan, logo, dan tulisan labelnya, jadi pakai foto produk yang paling jelas.',
-        substeps: [
-          `Siapkan 1 foto ${a.product}: tampak depan lurus, label menghadap kamera, cahaya terang, latar polos, tidak buram, tanpa tangan menutupi label.`,
-          `Klik tombol tanda tambah "+" (${L.addMediaMenu}) di layar proyek Flow.`,
-          `Pilih "${L.menuUpload}", lalu pilih foto ${a.product} tadi dari HP atau laptopmu.`,
-          'Tunggu sampai foto muncul di layar proyek. Foto ini dilampirkan bersama gambar karakter di setiap adegan.',
-        ],
-        buttons: [
-          { label: L.addMediaMenu, kind: 'button' },
-          { label: L.menuUpload, kind: 'menu' },
-        ],
-        credits: 0,
-        tips: [
-          'Produk kecil (lipstik, serum, earbuds)? Foto dari dekat supaya tulisan labelnya terbaca. Produk besar? Pastikan seluruh bentuknya masuk frame.',
-          'Jasa atau aplikasi tanpa produk fisik? Unggah screenshot aplikasi atau logo brand sebagai pengganti foto produk.',
-          'Kemasan memuat foto wajah (bayi, model)? Potong foto ke bagian kemasan tanpa wajah. Foto berwajah bisa membuat Flow menolak video dengan pesan kebijakan tokoh berpengaruh.',
-          'Jangan pakai foto yang sudah ada tulisan promo, stiker, atau watermark. Semua itu akan ikut ditiru Flow.',
-        ],
-      });
-    } else if (asset.id === 'product' && asset.upload) {
-      steps.push({
-        id: 'step-asset-product-upload',
-        phase: 'aset',
-        title: 'Unggah Foto Produk Asli ke Proyek Flow',
-        instruction:
-          'Foto ini dipakai Google Flow sebagai patokan supaya bentuk produkmu tidak berubah-ubah di setiap adegan.',
-        substeps: [
-          `Klik tombol tanda tambah "+" (${L.addMediaMenu}) di layar proyek Flow.`,
-          `Pilih "${L.menuUpload}", lalu pilih foto ${a.product} dari HP atau laptopmu.`,
-          'Tunggu sebentar sampai foto selesai muncul di layar proyek.',
-        ],
-        buttons: [
-          { label: L.addMediaMenu, kind: 'button' },
-          { label: L.menuUpload, kind: 'menu' },
-        ],
-        credits: 0,
-        tips: [
-          'Gunakan foto produk yang terang dan jelas tanpa stiker tulisan ramai agar hasil video bersih.',
-        ],
+        tips: isProduct
+          ? [
+              'Hindari foto yang ada stiker promo, tulisan tambahan, atau watermark.',
+              'Kemasan ada foto wajah (bayi, model)? Potong fotonya supaya wajahnya tidak ikut.',
+              ...(cinematic ? [] : ['Jualan jasa atau aplikasi? Pakai screenshot aplikasi atau logo.']),
+            ]
+          : ['Pakai gambar yang terang dan jelas.'],
       });
     } else {
       steps.push({
         id: `step-asset-${asset.id}`,
         phase: 'aset',
-        title: `Buat ${asset.name} (Gratis · 0 Credit)`,
+        title: `Buat ${asset.name} (Gratis)`,
         instruction: asset.purpose,
         substeps: [
-          `Klik ikon pengaturan "${L.settingsTrigger}" di dekat kotak ketik bawah.`,
-          `Pilih "${L.radioImage}" → pilih ukuran "${pack.settings.aspect}" → pastikan model "${pack.settings.imageModel}" dan variasi "x1".`,
-          'Klik tombol hijau "Salin Prompt Ini" di bawah, lalu tempel (Ctrl+V / Tempel) ke kotak ketik Google Flow.',
-          `Klik "${L.startGeneration}" dan tunggu sekitar 20 detik sampai gambarnya jadi.`,
+          `Klik "${L.settingsTrigger}" di dekat kotak ketik, pilih "${L.radioImage}", ukuran "${aspect}", jumlah "x1".`,
+          'Klik "Salin Prompt Ini" di bawah, lalu tempel di kotak ketik Flow.',
+          `Klik "${L.startGeneration}". Gambarnya jadi dalam ±20 detik.`,
         ],
         buttons: [
           { label: L.settingsTrigger, kind: 'button' },
           { label: L.radioImage, kind: 'radio' },
-          { label: pack.settings.aspect, kind: 'radio' },
+          { label: aspect, kind: 'radio' },
           { label: L.startGeneration, kind: 'button' },
         ],
         prompt: asset.prompt,
-        promptLabel: `Prompt ${asset.name} (${pack.bible.videoStyleName})`,
+        promptLabel: `Prompt ${asset.name}`,
         credits: 0,
         tips: isNextEpisode
           ? [
-              'Kalau gambar patokan ini sudah ada di proyek seri dari part sebelumnya, LEWATI langkah ini dan pakai gambar yang sama. Gambar baru bisa membuat wajah atau latar sedikit berbeda.',
+              'Gambar ini sudah ada dari part sebelumnya? Lewati langkah ini dan pakai gambar yang sama.',
               flowGuideData.commonTips.policyRejected,
             ]
           : [
-              'Pembuatan gambar ini 0 credit (gratis). Kalau belum sreg, klik Start generation sekali lagi sampai pas.',
+              'Gratis. Kalau kurang pas, klik "Start generation" lagi.',
               flowGuideData.commonTips.policyRejected,
             ],
       });
     }
   }
 
-  // 3. Langkah per Scene
+  // 3. Video per adegan
+  const hasCharacter = pack.assets.some((x) => x.id === 'character');
+  const refList = cinematic
+    ? a.hasPhoto
+      ? 'foto produk tadi'
+      : 'gambar produk tadi'
+    : hasCharacter
+      ? marketing
+        ? 'gambar karakter dan foto produk'
+        : 'gambar karakter dan gambar referensi'
+      : marketing
+        ? 'foto produk tadi'
+        : 'gambar referensi tadi';
   for (const sc of pack.scenes) {
     const n = sc.idx + 1;
-    const isHook = sc.idx === 0;
     const isFrames = sc.chainFromPrev && sc.idx > 0;
-    const substeps: string[] = [];
-    const buttons: GuideStep['buttons'] = [{ label: L.settingsTrigger, kind: 'button' }];
-
-    if (isFrames) {
-      substeps.push(
-        `Simpan potongan gambar paling akhir dari klip Adegan ${n - 1} (buka klip Adegan ${n - 1} → geser ke ujung akhir → klik Save frame).`,
-        `Klik "${L.settingsTrigger}" → pilih "${L.radioVideo}" → pilih "${L.radioFrames}" → ukuran "${pack.settings.aspect}" → model "${pack.settings.model}".`,
-        `Klik tombol "${L.frameStart}" lalu pilih gambar ujung Adegan ${n - 1} tadi.`,
-        `Salin prompt di bawah, tempel ke kotak ketik Flow, lalu klik "${L.startGeneration}".`
-      );
-      buttons.push(
-        { label: L.radioVideo, kind: 'radio' },
-        { label: L.radioFrames, kind: 'radio' },
-        { label: L.frameStart, kind: 'button' },
-        { label: L.startGeneration, kind: 'button' }
-      );
-    } else {
-      const refList = isCinematicAnswers(a)
-        ? a.hasPhoto
-          ? 'FOTO PRODUK ASLI yang tadi diunggah (wajib, jangan dilewati)'
-          : 'gambar packshot produk tadi (wajib, jangan dilewati)'
-        : pack.assets.length > 1
-          ? a.hasPhoto && a.contentMode === 'marketing'
-            ? 'gambar patokan karakter DAN FOTO PRODUK ASLI (keduanya wajib)'
-            : 'gambar patokan karakter DAN gambar patokan visual topik'
-          : a.hasPhoto && a.contentMode === 'marketing'
-            ? 'FOTO PRODUK ASLI yang tadi diunggah (wajib)'
-            : 'gambar patokan visual tadi';
-      substeps.push(
-        `Klik "${L.settingsTrigger}" → pilih "${L.radioVideo}" → pilih "${L.radioIngredients}" → ukuran "${pack.settings.aspect}" → pada "${L.selectModel}" pilih "${pack.settings.model}" → jumlah "x1".`,
-        `Klik tombol "${L.addIngredients}" di kotak bawah, lalu pilih ${refList} (klik "${L.addToPrompt}" bila muncul konfirmasi).`,
-        `Klik tombol hijau "Salin Prompt Ini" di bawah, tempel ke kotak ketik Flow, lalu klik "${L.startGeneration}".`,
-        'Tunggu 1–3 menit sampai klip video selesai dibuat.'
-      );
-      buttons.push(
-        { label: L.radioVideo, kind: 'radio' },
-        { label: L.radioIngredients, kind: 'radio' },
-        { label: pack.settings.model, kind: 'menu' },
-        { label: L.addIngredients, kind: 'button' },
-        { label: L.startGeneration, kind: 'button' }
-      );
-    }
+    const substeps = isFrames
+      ? [
+          `Buka video Adegan ${n - 1}, geser ke paling akhir, lalu klik "Save frame".`,
+          `Klik "${L.settingsTrigger}", pilih "${L.radioVideo}" lalu "${L.radioFrames}". Pilih ukuran "${aspect}" dan model "${model}".`,
+          `Klik "${L.frameStart}", lalu pilih gambar yang tadi disimpan.`,
+          copyPaste,
+          'Tunggu 1–3 menit sampai videonya jadi.',
+        ]
+      : [
+          `Klik "${L.settingsTrigger}", pilih "${L.radioVideo}" lalu "${L.radioIngredients}". Pilih ukuran "${aspect}" dan model "${model}".`,
+          `Klik "${L.addIngredients}", lalu pilih ${refList}.`,
+          copyPaste,
+          'Tunggu 1–3 menit sampai videonya jadi.',
+        ];
+    const buttons: GuideStep['buttons'] = isFrames
+      ? [
+          { label: L.settingsTrigger, kind: 'button' },
+          { label: L.radioVideo, kind: 'radio' },
+          { label: L.radioFrames, kind: 'radio' },
+          { label: L.frameStart, kind: 'button' },
+          { label: L.startGeneration, kind: 'button' },
+        ]
+      : [
+          { label: L.settingsTrigger, kind: 'button' },
+          { label: L.radioVideo, kind: 'radio' },
+          { label: L.radioIngredients, kind: 'radio' },
+          { label: model, kind: 'menu' },
+          { label: L.addIngredients, kind: 'button' },
+          { label: L.startGeneration, kind: 'button' },
+        ];
 
     steps.push({
       id: `step-scene-${sc.id}`,
       phase: 'scene',
       sceneIdx: sc.idx,
-      title: isHook
-        ? `Buat Adegan 1 (HOOK PEMBUKA · ${pack.bible.hookStrategyName})`
-        : `Buat Adegan ${n}: ${sc.label} (${sc.durationS} detik)`,
+      title: sc.idx === 0 ? 'Buat Adegan 1 (Pembuka)' : `Buat Adegan ${n}: ${sc.label}`,
       instruction: sc.description,
       substeps,
       buttons,
       prompt: sc.prompt,
-      promptLabel: isHook
-        ? `Prompt Video HOOK Adegan 1 · Gaya ${pack.bible.videoStyleName}`
-        : `Prompt Video Adegan ${n} (${sc.label})`,
+      promptLabel: `Prompt Video Adegan ${n}`,
       credits: sc.credits,
       tips: sc.tips,
     });
   }
 
-  // 4. Rakit & Unduh
+  // 4. Unduh & gabungkan
+  const finishing = ep
+    ? `Tambahkan tulisan "Part ${ep.number}" di awal dan "Bersambung ke Part ${ep.number + 1}" di akhir.`
+    : cinematic
+      ? `Tambahkan tulisan manfaat (${a.advantages.slice(0, 3).join(', ') || 'keunggulan produk'}), logo, dan "${pack.cta}" di adegan terakhir.`
+      : `Tambahkan tulisan "${pack.cta}" di adegan terakhir.`;
   steps.push({
     id: 'step-assemble-download',
     phase: 'rakit',
-    title: 'Unduh Semua Klip Video & Gabungkan',
-    instruction:
-      'Semua klip adegan sudah jadi! Terakhir, unduh file videonya dari Google Flow dan gabungkan berurutan.',
+    title: 'Unduh & Gabungkan Video',
+    instruction: 'Semua adegan sudah jadi. Tinggal unduh dan gabungkan.',
     substeps: [
-      `Arahkan kursor ke setiap klip video yang sudah selesai di layar proyek Flow.`,
-      `Klik titik tiga "${L.moreOptions}" → pilih "${L.menuDownload}" → pilih "${L.download720p}" (langsung cepat terunduh).`,
-      'Masukkan semua klip secara berurutan (Adegan 1 sampai akhir) ke CapCut, Canva, atau fitur Scenebuilder Flow.',
-      ep
-        ? `Tambahkan tulisan "Part ${ep.number}" di awal dan "Bersambung ke Part ${ep.number + 1}" di akhir, lalu posting dengan caption di bawah.`
-        : isCinematicAnswers(a)
-          ? `Di CapCut: tambahkan badge manfaat (${a.advantages.slice(0, 3).join(', ') || 'keunggulan produk'}) di ruang kosong adegan close-up, lalu logo, slogan, dan "${pack.cta}" di packshot penutup. Posting dengan caption di bawah.`
-          : `Tambahkan tulisan penutup "${pack.cta}" pada klip terakhir, lalu posting dengan caption di bawah.`,
+      `Di setiap video, klik titik tiga, pilih "${L.menuDownload}", lalu "${L.download720p}".`,
+      'Gabungkan semua video sesuai urutan adegan di CapCut atau Canva.',
+      finishing,
+      'Posting dengan caption di bawah.',
     ],
     buttons: [
       { label: L.moreOptions, kind: 'button' },
@@ -2350,9 +2281,9 @@ export function swapPackCharacter(
 
   const charAsset: Asset = {
     id: 'character',
-    name: `Gambar Patokan Karakter (${newName})`,
+    name: `Gambar Karakter ${newName}`,
     upload: false,
-    purpose: `Buat 1 potret patokan karakter "${newName}" bergaya "${vStyle.name}" (gratis 0 credit di Nano Banana) agar wajah & pakaian 100% konsisten di semua adegan.`,
+    purpose: `Gambar ini jadi acuan ${newName} supaya penampilan dan bajunya sama di semua adegan.`,
     prompt: buildCharacterAssetPrompt(newLock, vStyle, vibe.palette),
   };
 

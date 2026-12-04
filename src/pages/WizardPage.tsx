@@ -14,6 +14,7 @@ import {
   Film,
   Flame,
   HelpCircle,
+  Info,
   Layers,
   Maximize2,
   Monitor,
@@ -1033,7 +1034,21 @@ export function WizardPage() {
                 </p>
               </div>
 
-              {savedProducts.length > 0 && (
+              {/* Iklan produk: cukup info singkat cara pakainya di Google Flow (tanpa daftar topik Pustaka). */}
+              {isMarketing && (
+                <div className="flex items-start gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[var(--border-strong)] bg-[var(--brand-primary)] text-[#111111]">
+                    <Info size={16} strokeWidth={2.5} />
+                  </span>
+                  <div className="text-[13px] font-medium leading-relaxed text-[var(--text-secondary)]">
+                    <span className="font-bold text-[var(--text-primary)]">Cara pakainya gampang.</span> Isi data
+                    produkmu di bawah. Setelah selesai, kamu tinggal salin prompt dari StudioFlow lalu tempel di
+                    Google Flow. Foto produk juga diunggah langsung di Google Flow, nanti dipandu langkah demi langkah.
+                  </div>
+                </div>
+              )}
+
+              {!isMarketing && savedProducts.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[13px] font-bold text-[var(--text-secondary)]">
                     Ambil cepat dari Pustaka (opsional)
@@ -1193,7 +1208,7 @@ export function WizardPage() {
                     ? 'Foto produk untuk Google Flow'
                     : isMarketing
                       ? 'Produk mau tampil di video? Pakai foto produk asli'
-                      : 'Gambar patokan visual di Google Flow'}
+                      : 'Gambar referensi di Google Flow'}
                 </label>
                 <SegmentedControl<'buatkan' | 'punya'>
                   fullWidth
@@ -1224,13 +1239,13 @@ export function WizardPage() {
                             {
                               value: 'buatkan',
                               label: 'Tanpa Foto Produk',
-                              sub: 'AI buatkan patokan · hanya mirip',
+                              sub: 'AI buatkan gambarnya · hanya mirip',
                             },
                           ]
                         : [
                           {
                             value: 'buatkan',
-                            label: 'Buatkan Gambar Patokan',
+                            label: 'Buatkan Gambar Referensi',
                             sub: `Gaya ${currentVideoStyle.name} · Gratis`,
                           },
                           {

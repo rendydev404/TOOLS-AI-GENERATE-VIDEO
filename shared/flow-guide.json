@@ -27,9 +27,9 @@
     "downloadImage1k": "1K Original size"
   },
   "commonTips": {
-    "policyRejected": "Ditolak dengan pesan kebijakan 'tokoh berpengaruh' (prominent people)? Penyebabnya hampir selalu gambar yang dilampirkan: jangan pakai foto wajah orang sungguhan atau selebritas sebagai referensi karakter, pakai gambar patokan karakter buatan Langkah Aset. Kalau kemasan produk memuat foto wajah (mis. bayi atau model), potong fotonya ke bagian kemasan tanpa wajah. Kreditnya dikembalikan, jadi aman dicoba lagi.",
-    "textInVideo": "Prompt sengaja melarang teks di dalam video karena Veo sering salah mengeja huruf. Tambahkan tulisan harga/CTA saat merakit di CapCut, Canva, atau editor favoritmu.",
-    "upscaleSlow": "Unduhan '1080p Upscaled' di Flow kadang memakan waktu 5-7 menit. Pilih '720p Original size' jika ingin langsung selesai dalam hitungan detik.",
-    "agentOff": "Pastikan tombol 'Flow Agent' di kotak prompt dalam keadaan mati (tidak menyala biru) supaya kita memegang kendali penuh atas model dan pengaturan per scene."
+    "policyRejected": "Ditolak Flow (pesan 'tokoh berpengaruh')? Jangan pakai foto wajah orang sungguhan. Pakai gambar karakter dari langkah sebelumnya. Kalau kemasan ada foto wajah, potong fotonya. Kredit dikembalikan, jadi aman dicoba lagi.",
+    "textInVideo": "Tulisan harga atau ajakan beli ditambahkan saat edit (CapCut/Canva), bukan di Flow, supaya hurufnya tidak salah eja.",
+    "upscaleSlow": "Pilih '720p Original size' supaya unduhan langsung jadi. Pilihan 1080p bisa makan waktu 5–7 menit.",
+    "agentOff": "Tombol 'Flow Agent' harus mati (tidak biru) supaya pengaturan tidak diubah otomatis."
   }
 }

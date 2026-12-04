@@ -348,7 +348,7 @@ describe('Video berseri (episode)', () => {
     expect(last.prompt).toContain('suspenseful rising cliffhanger cadence');
     expect(last.actionEn).toContain('open cliffhanger');
     expect(pack.hashtags).toContain('#part1');
-    expect(pack.steps[0].title).toBe('Buka Google Flow & Buat Proyek Baru');
+    expect(pack.steps[0].title).toBe('Buka Google Flow');
   });
 
   it('continues Part 2 in the same locked world with a recap cold open and new middle beats', () => {
@@ -375,7 +375,7 @@ describe('Video berseri (episode)', () => {
     expect(middle2).not.toEqual(middle1);
     expect(part2.scenes.length).toBe(part1.scenes.length);
 
-    expect(part2.steps[0].title).toContain('Buka Proyek Seri');
+    expect(part2.steps[0].title).toContain('Buka Proyek "Diary Anak Kos"');
     expect(part2.steps[0].substeps.join(' ')).toContain('Jangan buat proyek baru');
     expect(part2.scenes[part2.scenes.length - 1].dialogue).toContain('part 3');
   });
@@ -449,7 +449,7 @@ describe('Iklan Produk Sinematik', () => {
     const sceneSteps = pack.steps.filter((s) => s.phase === 'scene');
     expect(sceneSteps).toHaveLength(pack.scenes.length);
     for (const st of sceneSteps) {
-      expect(st.substeps.join(' ')).toContain('FOTO PRODUK ASLI');
+      expect(st.substeps.join(' ')).toContain('pilih foto produk tadi');
     }
     expect(pack.summary).toContain('Iklan Sinematik');
   });
@@ -489,7 +489,7 @@ describe('UGC dengan foto produk asli', () => {
     expect(upload?.title).toContain('Foto Produk Asli');
     const sceneSteps = pack.steps.filter((s) => s.phase === 'scene');
     for (const st of sceneSteps) {
-      expect(st.substeps.join(' ')).toContain('gambar patokan karakter DAN FOTO PRODUK ASLI');
+      expect(st.substeps.join(' ')).toContain('pilih gambar karakter dan foto produk');
     }
   });
 
@@ -610,5 +610,32 @@ describe('Naskah per adegan dari pengguna', () => {
     const long = Array.from({ length: 34 }, (_, i) => `kata${i}`).join(' ');
     const pack = generateOfflinePack(ugc, { ...base, sceneScripts: [{ mode: 'custom', text: long }] });
     expect(pack.scenes[0].tips.join(' ')).toContain('34 kata');
+  });
+});
+
+describe('Panduan Google Flow sederhana untuk orang awam', () => {
+  it('keeps every guide line short, one action per line, and few tips per scene', () => {
+    for (const tpl of getAllTemplates()) {
+      for (const hasPhoto of [false, true]) {
+        const pack = generateOfflinePack(tpl, {
+          ...BASE_ANSWERS,
+          contentMode: tpl.mode,
+          sellingStyle: tpl.sellingStyle,
+          hasPhoto,
+          cast: 'person',
+          voice: 'dialog',
+          characterId: 'sinta',
+          durationS: 60,
+        });
+        for (const st of pack.steps) {
+          expect(st.substeps.length).toBeLessThanOrEqual(5);
+          for (const line of st.substeps) {
+            expect(line).not.toContain('→');
+            expect(line.length).toBeLessThanOrEqual(170);
+          }
+        }
+        for (const sc of pack.scenes) expect(sc.tips.length).toBeLessThanOrEqual(5);
+      }
+    }
   });
 });

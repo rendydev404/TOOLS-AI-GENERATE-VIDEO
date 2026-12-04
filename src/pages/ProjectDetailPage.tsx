@@ -290,7 +290,7 @@ export function ProjectDetailPage() {
       pushToast('Karakter dilepas — alur cerita & adegan tetap konsisten', 'info');
     } else {
       pushToast(
-        `Karakter "${res.pack.bible.characterName}" diterapkan! Gambar patokan & semua ${res.pack.scenes.length} adegan tetap konsisten.`,
+        `Karakter "${res.pack.bible.characterName}" diterapkan! Gambar karakter & semua ${res.pack.scenes.length} adegan tetap konsisten.`,
         'success'
       );
     }
