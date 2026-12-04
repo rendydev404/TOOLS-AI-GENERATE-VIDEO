@@ -228,9 +228,9 @@ export function WizardPage() {
   });
 
   const contentMode: ContentMode = answers.contentMode ?? 'creator';
-  const seriesMode: SeriesMode = answers.seriesMode === 'series' ? 'series' : 'single';
-  const isSeries = seriesMode === 'series';
   const isMarketing = contentMode === 'marketing';
+  const seriesMode: SeriesMode = !isMarketing && answers.seriesMode === 'series' ? 'series' : 'single';
+  const isSeries = seriesMode === 'series';
   const sellingStyle: SellingStyle = answers.sellingStyle ?? 'soft';
   const modeTemplates = useMemo(
     () => getTemplatesByMode(contentMode, isMarketing ? sellingStyle : undefined),
@@ -254,6 +254,7 @@ export function WizardPage() {
         : ['Fakta jarang diketahui', 'Penjelasan simpel'],
       cta: nextIsMkt ? defaultCtaFor(nextSelling) : 'Menurut kamu gimana? Tulis di kolom komentar',
       hasPhoto: nextIsMkt,
+      ...(nextIsMkt ? { seriesMode: 'single' as const } : {}),
       ...(nextIsMkt && nextSelling === 'sinematik' ? CINEMATIC_DEFAULTS : {}),
       ...(!nextIsMkt && prev.sellingStyle === 'sinematik' ? { voice: 'dialog' as const, cast: 'person' as const } : {}),
     }));
@@ -637,6 +638,8 @@ export function WizardPage() {
                 </div>
               )}
 
+              {/* Video berseri hanya untuk Konten Biasa; iklan produk selalu sekali jadi. */}
+              {!isMarketing && (
               <div className="flex flex-col gap-2 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-[var(--text-primary)]">
@@ -705,6 +708,7 @@ export function WizardPage() {
                   </div>
                 )}
               </div>
+              )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {modeTemplates.map((tpl) => {

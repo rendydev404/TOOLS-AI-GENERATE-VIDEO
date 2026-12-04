@@ -498,3 +498,27 @@ describe('UGC dengan foto produk asli', () => {
     expect(pack.scenes[0].prompt).toContain('NO TEXT OF ANY KIND');
   });
 });
+
+describe('Iklan produk tidak berseri', () => {
+  it('ignores series mode for marketing templates and keeps it for creator content', () => {
+    const ad = generateOfflinePack(getTemplateById('ugc-affiliate')!, {
+      ...BASE_ANSWERS,
+      contentMode: 'marketing',
+      sellingStyle: 'soft',
+      seriesMode: 'series',
+      seriesTitle: 'Seri Iklan',
+      episodeNumber: 2,
+    });
+    expect(ad.episode).toBeUndefined();
+    expect(ad.bible.seriesLock).toBeUndefined();
+    expect(ad.summary).not.toContain('Seri Part');
+
+    const story = generateOfflinePack(getTemplateById('storytelling-konten')!, {
+      ...BASE_ANSWERS,
+      contentMode: 'creator',
+      seriesMode: 'series',
+      seriesTitle: 'Cerita Anak Kos',
+    });
+    expect(story.episode?.number).toBe(1);
+  });
+});

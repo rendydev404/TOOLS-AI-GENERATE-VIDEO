@@ -914,7 +914,8 @@ export function normalizeAnswers(input: Answers): Answers {
     a.cta = a.cta.trim();
   }
   a.advantages = (a.advantages || []).map((x) => x.trim()).filter(Boolean);
-  if (a.seriesMode === 'series') {
+  // Iklan produk selalu sekali jadi; video berseri hanya untuk Konten Biasa.
+  if (a.seriesMode === 'series' && a.contentMode !== 'marketing') {
     a.seriesTitle = (a.seriesTitle || '').trim() || a.product;
     const n = Math.floor(Number(a.episodeNumber) || 1);
     a.episodeNumber = Math.min(Math.max(n, 1), 99);
