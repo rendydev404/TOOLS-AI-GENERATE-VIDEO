@@ -101,7 +101,7 @@ export function AppShell({
               <span>Buka Google Flow</span>
             </a>
             {IS_MEMBER_EMBED && (
-              <a href="/member" className={`${navItemClass(false)} text-[var(--text-secondary)]`}>
+              <a href="/member" className={`${navItemClass(false)} whitespace-nowrap !text-[14px] text-[var(--text-secondary)]`}>
                 <ArrowLeft size={19} strokeWidth={1.75} />
                 <span>Kembali ke Member Area</span>
               </a>
