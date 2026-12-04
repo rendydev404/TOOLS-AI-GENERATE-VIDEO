@@ -566,3 +566,49 @@ describe('Prompt aman dari filter kebijakan Google Flow', () => {
   });
 });
 
+
+describe('Naskah per adegan dari pengguna', () => {
+  const ugc = getTemplateById('ugc-affiliate')!;
+  const base: Answers = {
+    ...BASE_ANSWERS,
+    contentMode: 'marketing',
+    sellingStyle: 'soft',
+    cast: 'person',
+    voice: 'dialog',
+    characterId: 'sinta',
+    durationS: 20,
+  };
+
+  it('uses the user line verbatim, mutes scenes on request and keeps auto lines elsewhere', () => {
+    const auto = generateOfflinePack(ugc, base);
+    const line = 'Jujur aku kaget, serum ini cepat banget meresap dan kulitku jadi lebih cerah dalam seminggu.';
+    const pack = generateOfflinePack(ugc, {
+      ...base,
+      sceneScripts: [{ mode: 'custom', text: line }, { mode: 'mute' }],
+    });
+    expect(pack.scenes[0].dialogue).toBe(line);
+    expect(pack.scenes[0].prompt).toContain(`"${line}"`);
+    expect(pack.scenes[1].dialogue).toBeUndefined();
+    expect(pack.scenes[1].prompt).not.toContain('speaks naturally');
+    // Scenes without a user choice keep the automatic script.
+    expect(pack.scenes[2].dialogue).toBe(auto.scenes[2].dialogue);
+  });
+
+  it('turns speech on when the user writes a line with voice off, and cleans quotes', () => {
+    const pack = generateOfflinePack(getTemplateById('iklan-sinematik-produk')!, {
+      ...BASE_ANSWERS,
+      contentMode: 'marketing',
+      sellingStyle: 'sinematik',
+      voice: 'none',
+      sceneScripts: [{ mode: 'custom', text: 'Rasakan "kesegaran" alami di setiap tegukan.' }],
+    });
+    expect(pack.scenes[0].dialogue).toBe("Rasakan 'kesegaran' alami di setiap tegukan.");
+    expect(pack.scenes[0].prompt).toContain('off-screen narrator only');
+  });
+
+  it('warns when a line is too long for an 8-second clip', () => {
+    const long = Array.from({ length: 34 }, (_, i) => `kata${i}`).join(' ');
+    const pack = generateOfflinePack(ugc, { ...base, sceneScripts: [{ mode: 'custom', text: long }] });
+    expect(pack.scenes[0].tips.join(' ')).toContain('34 kata');
+  });
+});

@@ -446,6 +446,7 @@ app.post('/api/director/enrich', async (c) => {
       '  * Middle Scenes (0 < idx < last): Open smoothly continuing the exact energy and train of thought of the prior scene, deliver rich concrete substance in the middle, and finish the second sentence with a natural forward-leaning handoff toward the next scene (total 20-26 words).',
       '  * Final Scene (idx == last): Open smoothly continuing from the previous scene, deliver a satisfying takeaway/payoff tying back to the topic/product, and land the user\'s "cta" naturally with a warm, decisive, complete closing cadence (total 20-25 words — NEVER just a bare CTA phrase).',
       '- 8-SECOND VISUAL PROGRESSION IN "actionEn": Structure every scene\'s "actionEn" so the visual motion stays alive across all 8 seconds (opening beat 0-2.5s -> core expressive gesture/demonstration 2.5-6.5s -> smooth visual settle/transition beat 6.5-8.0s) with ZERO on-screen text or static freeze.',
+      '- USER SCRIPTS: when sceneStructure[idx].userScript is a sentence, the user wrote that line. Return it as "dialogueId" EXACTLY as written (never rewrite, shorten or translate it) and make "actionEn" match what is being said. When userScript is "MUTE", "dialogueId" must be an empty string and the scene has no speech.',
       ...seriesDirective,
       ...realismDirective,
       '',
@@ -526,6 +527,12 @@ app.post('/api/director/enrich', async (c) => {
         nextBeat: idx < totalScenes - 1 ? basePack.scenes[idx + 1].label : null,
         durationS: s.durationS,
         fallbackActionEn: s.actionEn,
+        userScript:
+          normalized.sceneScripts?.[idx]?.mode === 'custom'
+            ? s.dialogue || null
+            : normalized.sceneScripts?.[idx]?.mode === 'mute'
+              ? 'MUTE'
+              : null,
       })),
     });
 
@@ -606,8 +613,12 @@ app.post('/api/director/enrich', async (c) => {
       const shot = match.shot ? cleanSingleLinePrompt(stripEmojis(match.shot)) : sc.shot;
       const camera = match.camera ? cleanSingleLinePrompt(stripEmojis(match.camera)) : sc.camera;
       const sfx = match.sfx ? cleanSingleLinePrompt(stripEmojis(match.sfx)) : sc.sfx;
-      const dialogue =
-        normalized.voice !== 'none' && match.dialogueId
+      const userScripted = Boolean(
+        normalized.sceneScripts?.[idx] && normalized.sceneScripts[idx].mode !== 'auto'
+      );
+      const dialogue = userScripted
+        ? sc.dialogue
+        : normalized.voice !== 'none' && match.dialogueId
           ? stripEmojis(match.dialogueId)
           : sc.dialogue;
 

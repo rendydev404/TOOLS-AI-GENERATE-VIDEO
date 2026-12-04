@@ -55,6 +55,15 @@ export type HookStrategyId =
   | 'skala-unik'
   | 'bukti-langsung';
 
+/** Naskah per adegan: 'auto' = disusun otomatis, 'custom' = teks pengguna dipakai apa adanya, 'mute' = tanpa suara bicara. */
+export type SceneScriptMode = 'auto' | 'custom' | 'mute';
+
+export interface SceneScript {
+  mode: SceneScriptMode;
+  /** Kalimat yang diucapkan karakter (lip-sync) atau narator (dubbing). Dipakai bila mode = 'custom'. */
+  text?: string;
+}
+
 export interface Answers {
   contentMode?: ContentMode;
   sellingStyle?: SellingStyle;
@@ -90,6 +99,8 @@ export interface Answers {
   previousEpisodes?: EpisodeRecap[];
   /** Kunci dunia cerita dari episode 1; diisi otomatis saat membuat lanjutan. */
   continuity?: SeriesContinuity;
+  /** Naskah per adegan, urutan sama dengan adegan (indeks 0 = Adegan 1). */
+  sceneScripts?: SceneScript[];
 }
 
 export interface EpisodeInfo {

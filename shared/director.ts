@@ -12,6 +12,7 @@ import type {
   PackSettings,
   QualityTier,
   Scene,
+  SceneScript,
   SellingStyle,
   Template,
   VibeId,
@@ -886,6 +887,11 @@ export function normalizeAnswers(input: Answers): Answers {
   if (a.voice !== 'dialog' && a.voice !== 'narasi') {
     a.voice = 'none';
   }
+  a.sceneScripts = normalizeSceneScripts(a.sceneScripts);
+  // Naskah sendiri butuh suara: kalau suara bicara mati, nyalakan (karakter bicara, atau narator tanpa karakter).
+  if (a.voice === 'none' && a.sceneScripts?.some((s) => s.mode === 'custom' && s.text)) {
+    a.voice = a.cast === 'person' ? 'dialog' : 'narasi';
+  }
   if (a.sellingStyle === 'sinematik') {
     // Iklan sinematik: produk jadi bintang, tanpa presenter; suara hanya narator.
     if (a.voice === 'dialog') a.voice = 'narasi';
@@ -933,6 +939,28 @@ export function normalizeAnswers(input: Answers): Answers {
 }
 
 const MAX_RECAPS = 3;
+const MAX_SCENE_SCRIPTS = 12;
+const MAX_SCRIPT_CHARS = 400;
+
+/** Rapikan naskah pengguna: satu baris, tanpa tanda kutip ganda (memutus kutipan di prompt), panjang dibatasi. */
+export function normalizeSceneScripts(input?: SceneScript[]): SceneScript[] | undefined {
+  if (!Array.isArray(input) || input.length === 0) return undefined;
+  const out = input.slice(0, MAX_SCENE_SCRIPTS).map((s): SceneScript => {
+    const mode = s?.mode === 'custom' || s?.mode === 'mute' ? s.mode : 'auto';
+    const text = (s?.text || '')
+      .replace(/[“”"]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_SCRIPT_CHARS);
+    return mode === 'custom' ? (text ? { mode, text } : { mode: 'auto' }) : { mode };
+  });
+  return out.some((s) => s.mode !== 'auto') ? out : undefined;
+}
+
+/** Klip Veo 8 detik muat sekitar 15–25 kata Bahasa Indonesia. */
+export function scriptWordCount(text?: string): number {
+  return (text || '').trim().split(/\s+/).filter(Boolean).length;
+}
 
 function limitWords(text: string, max: number): string {
   const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
@@ -1374,6 +1402,12 @@ function buildSceneTips(
     );
   } else if (scene.role === 'ajakan') {
     tips.push(flowGuideData.commonTips.textInVideo);
+  }
+  const words = scriptWordCount(scene.dialogue);
+  if (words > 28) {
+    tips.push(
+      `Naskah adegan ini ${words} kata, kemungkinan terpotong di klip 8 detik. Idealnya 15–25 kata; pendekkan di bagian "Ubah" kalau ucapannya kepotong.`
+    );
   }
   if (scene.dialogue) {
     tips.push(
@@ -1900,6 +1934,14 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
             ? `${payoff} Tapi tunggu, ada satu hal yang bikin aku kaget banget. ${tease}`
             : `Tapi tunggu dulu, barusan ada kejadian yang bikin aku kaget banget dan ini penting. ${tease}`;
       }
+    }
+
+    // Naskah per adegan dari pengguna menang atas naskah otomatis (termasuk hook & cliffhanger).
+    const userScript = a.sceneScripts?.[i];
+    if (userScript?.mode === 'mute') {
+      dialogue = undefined;
+    } else if (userScript?.mode === 'custom' && userScript.text && a.voice !== 'none') {
+      dialogue = userScript.text;
     }
 
     const chainFromPrev = Boolean(a.seamlessChain && scenes.length > 0);

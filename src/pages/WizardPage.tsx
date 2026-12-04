@@ -33,11 +33,13 @@ import {
   CREATOR_ANGLE_SUGGESTIONS,
   CREATOR_CTA_SUGGESTIONS,
   CINEMATIC_CTA_SUGGESTIONS,
+  generateOfflinePack,
   HARD_SELLING_CTA_SUGGESTIONS,
   HOOK_STRATEGIES,
   MARKETING_ADVANTAGE_SUGGESTIONS,
   MODELS,
   MUSIC_LABELS,
+  scriptWordCount,
   SOFT_SELLING_CTA_SUGGESTIONS,
   VIBES,
   VIDEO_STYLES,
@@ -58,6 +60,8 @@ import type {
   MusicChoice,
   Project,
   QualityTier,
+  SceneScript,
+  SceneScriptMode,
   SellingStyle,
   SeriesMode,
   VibeId,
@@ -455,6 +459,41 @@ export function WizardPage() {
 
   const currentVideoStyle = VIDEO_STYLES[answers.videoStyle || 'real-live'];
   const currentHook = HOOK_STRATEGIES[answers.hookStyle || 'visual-kejutan'];
+
+  // Naskah otomatis per adegan, dipakai sebagai contoh & titik awal saat pengguna menulis naskah sendiri.
+  const { sceneScripts: _scripts, ...answersWithoutScripts } = answers;
+  const previewKey = step === 5 ? JSON.stringify(answersWithoutScripts) : '';
+  const previewPack = useMemo(() => {
+    if (!previewKey) return null;
+    try {
+      return generateOfflinePack(activeTemplate, JSON.parse(previewKey) as Answers);
+    } catch {
+      return null;
+    }
+  }, [activeTemplate, previewKey]);
+  const hasCustomScripts = Boolean(answers.sceneScripts?.some((x) => x.mode !== 'auto'));
+  const speakerLabel =
+    answers.voice === 'dialog'
+      ? `Diucapkan ${previewPack?.bible.characterName || 'karakter'} (lip-sync)`
+      : answers.voice === 'narasi'
+        ? 'Dubbing narator (voice-over)'
+        : 'Suara bicara mati';
+
+  const setSceneScript = (idx: number, patch: Partial<SceneScript>, autoLine = '') => {
+    setAnswers((prev) => {
+      const list: SceneScript[] = [...(prev.sceneScripts ?? [])];
+      while (list.length <= idx) list.push({ mode: 'auto' });
+      const next: SceneScript = { ...list[idx], ...patch };
+      if (patch.mode === 'custom' && !next.text) next.text = autoLine;
+      list[idx] = next;
+      // Menulis naskah butuh suara: nyalakan karakter bicara, atau narator kalau tanpa karakter / sinematik.
+      const voiceOn =
+        next.mode === 'custom' && prev.voice === 'none'
+          ? { voice: (prev.cast === 'person' && !isCinematic ? 'dialog' : 'narasi') as VoiceChoice }
+          : {};
+      return { ...prev, sceneScripts: list, ...voiceOn };
+    });
+  };
 
   return (
     <AppShell>
@@ -1522,6 +1561,108 @@ export function WizardPage() {
                   />
                 </div>
               </div>
+
+              {/* NASKAH PER ADEGAN: atur ucapan karakter / dubbing sebelum prompt disusun */}
+              {previewPack && (
+                <div className="flex flex-col gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[14px] font-bold text-[var(--text-primary)]">
+                        Naskah per adegan · opsional
+                      </div>
+                      <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[var(--text-secondary)]">
+                        Biarkan otomatis, atau tulis sendiri kalimat yang diucapkan di tiap adegan. Naskahmu dipakai
+                        apa adanya di prompt.
+                      </p>
+                    </div>
+                    <Tag tone={answers.voice === 'none' ? 'neutral' : 'purple'}>{speakerLabel}</Tag>
+                  </div>
+                  {answers.voice === 'none' && (
+                    <p className="text-[12.5px] font-semibold text-[var(--text-secondary)]">
+                      Suara bicara sedang mati. Memilih "Tulis sendiri" otomatis menyalakan suara.
+                    </p>
+                  )}
+                  {previewPack.scenes.map((sc, i) => {
+                    const script = answers.sceneScripts?.[i];
+                    const mode: SceneScriptMode = script?.mode ?? 'auto';
+                    const words = scriptWordCount(script?.text);
+                    const tone =
+                      words > 28
+                        ? 'text-[var(--danger-fg)]'
+                        : words > 25 || (words > 0 && words < 8)
+                          ? 'text-[var(--warning-fg)]'
+                          : 'text-[var(--success-fg)]';
+                    const hint =
+                      words > 28
+                        ? 'terlalu panjang, bisa terpotong di klip 8 detik'
+                        : words > 25
+                          ? 'agak panjang untuk 8 detik'
+                          : words > 0 && words < 8
+                            ? 'agak pendek, klip bisa banyak diam'
+                            : 'pas untuk klip 8 detik';
+                    return (
+                      <div
+                        key={sc.id}
+                        className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
+                            Adegan {i + 1} · {i === 0 ? 'Hook pembuka' : sc.label}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-[var(--text-tertiary)]">
+                            KLIP 8 DTK
+                          </span>
+                        </div>
+                        <div className="mt-2">
+                          <SegmentedControl<SceneScriptMode>
+                            fullWidth
+                            value={mode}
+                            onChange={(val) => setSceneScript(i, { mode: val }, sc.dialogue || '')}
+                            items={[
+                              { value: 'auto', label: 'Otomatis' },
+                              { value: 'custom', label: 'Tulis sendiri' },
+                              { value: 'mute', label: 'Tanpa suara' },
+                            ]}
+                          />
+                        </div>
+                        {mode === 'auto' && (
+                          <p className="mt-2 text-[12.5px] font-medium italic leading-relaxed text-[var(--text-secondary)]">
+                            {sc.dialogue ? `"${sc.dialogue}"` : 'Tanpa suara bicara di adegan ini.'}
+                          </p>
+                        )}
+                        {mode === 'custom' && (
+                          <div className="mt-2 flex flex-col gap-1.5">
+                            <textarea
+                              value={script?.text || ''}
+                              onChange={(e) => setSceneScript(i, { text: e.target.value })}
+                              rows={3}
+                              placeholder="Tulis kalimat yang diucapkan di adegan ini..."
+                              className="w-full resize-y rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-[13.5px] font-medium leading-relaxed focus:outline-none focus:shadow-[var(--focus-ring)]"
+                            />
+                            <span className={`text-[12px] font-bold ${tone}`}>
+                              {words} kata · {hint} (ideal 15–25 kata)
+                            </span>
+                          </div>
+                        )}
+                        {mode === 'mute' && (
+                          <p className="mt-2 text-[12.5px] font-medium text-[var(--text-secondary)]">
+                            Adegan ini tanpa ucapan. Musik dan efek suara tetap ada.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {hasCustomScripts && (
+                    <button
+                      type="button"
+                      onClick={() => updateAnswer('sceneScripts', undefined)}
+                      className="self-start text-[12.5px] font-bold text-[var(--accent-purple)] hover:underline"
+                    >
+                      Kembalikan semua ke naskah otomatis
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Neo-Brutalist Summary Callout with Purple Accent */}
               <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-purple-soft)] p-4 space-y-1 text-[13.5px]">
