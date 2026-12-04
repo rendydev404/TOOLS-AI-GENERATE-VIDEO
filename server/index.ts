@@ -123,7 +123,7 @@ function getGatewayConfig(): GatewayConfig {
 
   return {
     enabled,
-    providerLabel: 'StudioFlow AI',
+    providerLabel: 'UGC Marketing AI',
     endpointUrl,
     apiKey,
     model: model || 'local',
@@ -242,7 +242,7 @@ const TOOL_PAGE_RE = /^\/(buat|proyek|template|pustaka|massal|pengaturan)(\/|$)/
 if (!STANDALONE_TOOL_ALLOWED) {
   app.use('/api/director/*', async (c) =>
     c.json(
-      { ok: false, error: 'StudioFlow hanya bisa dipakai dari Member Area.', memberUrl: MEMBER_TOOL_URL },
+      { ok: false, error: 'UGC Marketing hanya bisa dipakai dari Member Area.', memberUrl: MEMBER_TOOL_URL },
       403
     )
   );
@@ -412,11 +412,11 @@ app.post('/api/director/enrich', async (c) => {
     const systemPrompt = [
       isMarketing
         ? isCinematic
-          ? 'You are StudioFlow Master Product Commercial Director (TV-grade product cinematography) & Veo 3.1 Director.'
+          ? 'You are UGC Marketing Master Product Commercial Director (TV-grade product cinematography) & Veo 3.1 Director.'
           : isHardSelling
-          ? 'You are StudioFlow Master Direct-Response Hard-Selling Commercial & Veo 3.1 Director.'
-          : 'You are StudioFlow Master Organic Soft-Selling Storyteller, UGC Creator & Veo 3.1 Director.'
-        : 'You are StudioFlow Master Content Creator Scriptwriter & Veo 3.1 Director for TikTok, Reels, YouTube Shorts, and YouTube.',
+          ? 'You are UGC Marketing Master Direct-Response Hard-Selling Commercial & Veo 3.1 Director.'
+          : 'You are UGC Marketing Master Organic Soft-Selling Storyteller, UGC Creator & Veo 3.1 Director.'
+        : 'You are UGC Marketing Master Content Creator Scriptwriter & Veo 3.1 Director for TikTok, Reels, YouTube Shorts, and YouTube.',
       'Follow this strict Content Strategy & Prompt Engineering Hierarchy:',
       '',
       ...voiceDirective,

@@ -65,10 +65,10 @@ export function AppShell({
             <StudioFlowLogo size={32} />
             <div className="min-w-0">
               <div className="font-display text-[17px] font-bold tracking-tight text-[var(--text-primary)] leading-none">
-                StudioFlow
+                UGC Marketing
               </div>
               <div className="mt-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent-purple)]">
-                IKLAN UGC AI
+                VIDEO IKLAN AI
               </div>
             </div>
           </Link>
@@ -147,7 +147,7 @@ export function AppShell({
             )}
             <Link to="/" className="flex items-center gap-2.5">
               <StudioFlowLogo size={28} />
-              <span className="font-display text-[16px] font-bold tracking-tight">StudioFlow</span>
+              <span className="font-display text-[16px] font-bold tracking-tight">UGC Marketing</span>
             </Link>
           </div>
 

@@ -13,7 +13,7 @@ export function StudioFlowLogo({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`shrink-0 select-none ${className}`}
-      aria-label="StudioFlow Logo"
+      aria-label="Logo UGC Marketing"
     >
       <rect
         x="1.5"

@@ -187,7 +187,7 @@ export function BatchPage() {
             '"Fakta Unik Waktu di Luar Angkasa","Bikin penasaran, Penjelasan simpel","Save video ini biar gampang dicari lagi nanti","Perbedaan waktu dekat gravitasi besar"',
             '"3 Kebiasaan Pagi Pengubah Mood","Mudah dipraktikkan, Langkah demi langkah","Share ke temanmu yang butuh bahasan ini","5 menit pertama tanpa layar HP"',
           ].join('\n');
-    downloadTextFile('contoh-massal-studioflow.csv', sample, 'text/csv;charset=utf-8');
+    downloadTextFile('contoh-massal-ugc-marketing.csv', sample, 'text/csv;charset=utf-8');
     pushToast('Contoh CSV berhasil diunduh', 'success');
   };
 

@@ -62,7 +62,7 @@ const HERO_FACTS = [
   { value: '15–60', label: 'detik, siap TikTok & Reels' },
 ];
 
-// Anchoring: the usual cost of a hired UGC creator, set against the StudioFlow way.
+// Anchoring: the usual cost of a hired UGC creator, set against the UGC Marketing way.
 const OLD_WAY = [
   'Rate kreator ratusan ribu sampai jutaan rupiah per video',
   'Kirim produk, tunggu syuting, lalu revisi berhari-hari',
@@ -191,8 +191,8 @@ const STYLES = [
 
 const FAQS = [
   {
-    q: 'Apakah StudioFlow langsung membuat videonya?',
-    a: 'Tidak. StudioFlow menyusun naskah dan prompt per adegan beserta panduan langkahnya. Videonya kamu generate sendiri di Google Flow, cukup salin dan tempel prompt yang sudah jadi.',
+    q: 'Apakah UGC Marketing langsung membuat videonya?',
+    a: 'Tidak. UGC Marketing menyusun naskah dan prompt per adegan beserta panduan langkahnya. Videonya kamu generate sendiri di Google Flow, cukup salin dan tempel prompt yang sudah jadi.',
   },
   {
     q: 'Cocok untuk produk apa saja?',
@@ -212,7 +212,7 @@ const FAQS = [
   },
   {
     q: 'Saya perlu akun apa saja?',
-    a: 'Akun Google yang bisa membuka Google Flow. Kuota generate video mengikuti akun Google Flow kamu, StudioFlow tidak menjual kredit atau token.',
+    a: 'Akun Google yang bisa membuka Google Flow. Kuota generate video mengikuti akun Google Flow kamu, UGC Marketing tidak menjual kredit atau token.',
   },
   {
     q: 'Durasi dan ukuran video apa saja yang didukung?',
@@ -348,7 +348,7 @@ export function LandingPage() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = 'StudioFlow — Bikin Video Iklan UGC Produkmu Sendiri Pakai AI';
+    document.title = 'UGC Marketing — Bikin Video Iklan UGC Produkmu Sendiri Pakai AI';
     return () => {
       document.title = prev;
     };
@@ -361,7 +361,7 @@ export function LandingPage() {
         <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
           <a href="#top" className="flex items-center gap-2.5">
             <StudioFlowLogo size={32} />
-            <span className="font-display text-[18px] font-bold tracking-tight">StudioFlow</span>
+            <span className="font-display text-[18px] font-bold tracking-tight">UGC Marketing</span>
           </a>
           <nav aria-label="Navigasi halaman" className="hidden items-center gap-1 lg:flex">
             {NAV_LINKS.map((l) => (
@@ -394,7 +394,7 @@ export function LandingPage() {
               kreator
             </h1>
             <p className="mt-6 max-w-[560px] text-[17px] leading-relaxed text-[var(--text-secondary)] sm:text-[18px]">
-              Orang lebih percaya rekomendasi “orang biasa” daripada iklan yang kelihatan iklan. StudioFlow
+              Orang lebih percaya rekomendasi “orang biasa” daripada iklan yang kelihatan iklan. UGC Marketing
               menyusun naskah, hook 3 detik, dan prompt per adegan supaya kreator AI‑mu membawakan produkmu
               dengan gaya review jujur ala TikTok. Salin ke Google Flow, iklannya jadi.
             </p>
@@ -464,7 +464,7 @@ export function LandingPage() {
               </div>
               <div className="neo-card rounded-2xl !bg-[var(--brand-primary)] p-6 text-[#111111]">
                 <div className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] opacity-70">
-                  Cara StudioFlow
+                  Cara UGC Marketing
                 </div>
                 <h3 className="mt-2 text-[22px] font-bold">Kreator AI milikmu sendiri</h3>
                 <ul className="mt-5 space-y-3">
@@ -487,7 +487,7 @@ export function LandingPage() {
           <SectionHeading
             eyebrow="Contoh hasil"
             title="Terlihat seperti direkam pakai HP, padahal tanpa syuting"
-            desc="Semua video di bawah digenerate di Google Flow dari prompt StudioFlow. Gaya kreator yang natural, dan wajah karakternya tetap sama dari adegan ke adegan."
+            desc="Semua video di bawah digenerate di Google Flow dari prompt UGC Marketing. Gaya kreator yang natural, dan wajah karakternya tetap sama dari adegan ke adegan."
           />
           <div role="group" aria-label="Filter style video" className="mt-10 flex flex-wrap justify-center gap-2">
             {filterOptions.map((o) => {
@@ -528,7 +528,7 @@ export function LandingPage() {
                 Orang membeli dari orang, bukan dari brosur
               </h2>
               <p className="mt-4 text-[16px] leading-relaxed opacity-75 sm:text-[17px]">
-                Iklan gaya UGC bekerja karena mengikuti cara otak penonton memutuskan. StudioFlow menanamkan
+                Iklan gaya UGC bekerja karena mengikuti cara otak penonton memutuskan. UGC Marketing menanamkan
                 empat prinsip ini di setiap naskah, jadi kamu tidak perlu menghafalnya.
               </p>
             </div>
@@ -608,7 +608,7 @@ export function LandingPage() {
             <SectionHeading
               eyebrow="Cara kerja"
               title="Empat langkah, iklan siap digenerate"
-              desc="Kamu cukup kenal produkmu. Naskah jualan, kamera, dan gerakan di setiap adegan disusun StudioFlow."
+              desc="Kamu cukup kenal produkmu. Naskah jualan, kamera, dan gerakan di setiap adegan disusun UGC Marketing."
             />
             <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((s, i) => (
@@ -720,7 +720,7 @@ export function LandingPage() {
       <footer className="mx-auto flex max-w-[1180px] flex-col items-center justify-between gap-3 px-4 py-8 text-[13px] font-semibold text-[var(--text-tertiary)] sm:flex-row sm:px-6">
         <div className="flex items-center gap-2">
           <StudioFlowLogo size={22} />
-          <span>StudioFlow · Video iklan UGC AI untuk Google Flow</span>
+          <span>UGC Marketing · Video iklan AI untuk Google Flow</span>
         </div>
         <span>Google Flow adalah layanan milik Google.</span>
       </footer>

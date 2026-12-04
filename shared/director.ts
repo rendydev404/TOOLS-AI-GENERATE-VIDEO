@@ -2370,7 +2370,7 @@ export function createOfflineSceneVariation(
 
 export function exportPackAsText(pack: Pack): string {
   const lines: string[] = [
-    `PAKET PROMPT STUDIOFLOW — ${pack.title.toUpperCase()}`,
+    `PAKET PROMPT UGC MARKETING — ${pack.title.toUpperCase()}`,
     `${pack.summary}`,
     `Gaya Visual: ${pack.bible.videoStyleName} | Strategi Hook: ${pack.bible.hookStrategyName}`,
     `Diperbarui untuk UI Google Flow: ${pack.guideUpdatedAt}`,
@@ -2421,7 +2421,7 @@ export function exportPackAsText(pack: Pack): string {
 
 export function exportPackAsMarkdown(pack: Pack): string {
   const lines: string[] = [
-    `# Paket Prompt StudioFlow — ${pack.title}`,
+    `# Paket Prompt UGC Marketing — ${pack.title}`,
     '',
     `> ${pack.summary}`,
     '',

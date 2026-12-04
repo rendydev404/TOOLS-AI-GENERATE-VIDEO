@@ -184,9 +184,9 @@ describe('Rangkai Director Engine', () => {
     const md = exportPackAsMarkdown(pack);
     const csv = exportBatchPacksAsCsv([{ product: BASE_ANSWERS.product, pack }]);
 
-    expect(txt).toContain('PAKET PROMPT STUDIOFLOW');
+    expect(txt).toContain('PAKET PROMPT UGC MARKETING');
     expect(txt).toContain('Style Minecraft (Voxel)');
-    expect(md).toContain('# Paket Prompt StudioFlow');
+    expect(md).toContain('# Paket Prompt UGC Marketing');
     expect(csv).toContain('"Kopi Susu Gula Aren Senja"');
   });
 

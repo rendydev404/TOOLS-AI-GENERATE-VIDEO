@@ -26,7 +26,7 @@ export function SettingsPage() {
     const payload = JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        app: 'StudioFlow',
+        app: 'UGC Marketing',
         version: '1.0.0',
         projects,
         library,
@@ -36,7 +36,7 @@ export function SettingsPage() {
       null,
       2
     );
-    downloadTextFile('studioflow-cadangan.json', payload, 'application/json;charset=utf-8');
+    downloadTextFile('ugc-marketing-cadangan.json', payload, 'application/json;charset=utf-8');
     pushToast('File cadangan JSON berhasil diunduh', 'success');
   };
 
@@ -61,7 +61,7 @@ export function SettingsPage() {
       <div className="mx-auto flex max-w-[720px] flex-col gap-6">
         <div>
           <h1 className="font-display text-[25px] font-bold text-[var(--text-primary)]">
-            Pengaturan StudioFlow
+            Pengaturan UGC Marketing
           </h1>
           <p className="mt-1 text-[14px] font-medium text-[var(--text-secondary)]">
             Atur tema tampilan layar dan kelola cadangan data proyek di browser kamu.

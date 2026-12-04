@@ -1042,7 +1042,7 @@ export function WizardPage() {
                   </span>
                   <div className="text-[13px] font-medium leading-relaxed text-[var(--text-secondary)]">
                     <span className="font-bold text-[var(--text-primary)]">Cara pakainya gampang.</span> Isi data
-                    produkmu di bawah. Setelah selesai, kamu tinggal salin prompt dari StudioFlow lalu tempel di
+                    produkmu di bawah. Setelah selesai, kamu tinggal salin prompt dari UGC Marketing lalu tempel di
                     Google Flow. Foto produk juga diunggah langsung di Google Flow, nanti dipandu langkah demi langkah.
                   </div>
                 </div>
@@ -1683,7 +1683,7 @@ export function WizardPage() {
               <div className="rounded-xl border-2 border-[var(--border-strong)] bg-[var(--accent-purple-soft)] p-4 space-y-1 text-[13.5px]">
                 <div className="flex items-center gap-2 font-display font-bold text-[var(--text-primary)]">
                   <Target size={16} strokeWidth={2.5} className="text-[var(--accent-purple-fg)]" />
-                  <span>Ringkasan StudioFlow: {answers.product || 'Produk Kamu'}</span>
+                  <span>Ringkasan UGC Marketing: {answers.product || 'Produk Kamu'}</span>
                 </div>
                 <div className="font-medium text-[var(--text-primary)]">
                   {isSeries && (
