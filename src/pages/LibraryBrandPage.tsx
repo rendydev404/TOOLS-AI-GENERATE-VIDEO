@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Package, Plus, Save, Trash2, User } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { MODELS, MUSIC_LABELS, VIBES } from '@shared/director';
+import { MODEL_CHOICES, MUSIC_LABELS, VIBES } from '@shared/director';
 import type {
   AspectRatio,
   LibraryItem,
@@ -264,7 +264,7 @@ export function LibraryBrandPage() {
                 <CustomSelect<QualityTier>
                   value={brand.defaultQuality}
                   onChange={(val) => updateBrand({ defaultQuality: val })}
-                  options={Object.values(MODELS).map((m) => ({
+                  options={MODEL_CHOICES.map((m) => ({
                     value: m.id,
                     label: `${m.title} (${m.label})`,
                   }))}

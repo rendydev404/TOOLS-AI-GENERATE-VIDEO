@@ -189,7 +189,10 @@ export interface PackSettings {
 }
 
 export interface FlowButtonBadge {
+  /** Teks/bentuk yang terlihat di layar Flow. */
   label: string;
+  /** Keterangan singkat untuk orang awam, mis. "pengaturan" atau "mulai buat". */
+  hint?: string;
   kind?: 'button' | 'radio' | 'menu' | 'tab';
 }
 

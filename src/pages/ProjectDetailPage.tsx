@@ -31,6 +31,7 @@ import {
 } from '@shared/director';
 import type { Project, Scene } from '@shared/types';
 import { downloadTextFile, generatePackSmart, generateVariationSmart } from '@/lib/api';
+import { FlowScreenHint, flowPartsForStep } from '@/components/ui/FlowScreenHint';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   Button,
@@ -81,6 +82,8 @@ export function ProjectDetailPage() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [tipsOpen, setTipsOpen] = useState(false);
+  // Prompt panjang (bahasa Inggris) diringkas dulu: orang awam cukup menekan Salin, tidak perlu membacanya.
+  const [promptOpen, setPromptOpen] = useState(false);
 
   const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
   const [varyingSceneId, setVaryingSceneId] = useState<string | null>(null);
@@ -142,6 +145,7 @@ export function ProjectDetailPage() {
       toggleProjectStep(project.id, activeStep.id);
     }
     setTipsOpen(false);
+    setPromptOpen(false);
     if (safeStepIdx < totalSteps - 1) {
       setCurrentStepIdx(safeStepIdx + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -358,16 +362,13 @@ export function ProjectDetailPage() {
               <div className="flex flex-wrap items-center gap-1.5 mb-2">
                 {episode && <Tag tone="accent">Seri · Part {episode.number}</Tag>}
                 <Tag tone="brand">{pack.bible.videoStyleName || 'Realistis'}</Tag>
-                {pack.bible.hookStrategyName && (
-                  <Tag tone="accent">Hook: {pack.bible.hookStrategyName}</Tag>
-                )}
                 {pack.bible.characterLock ? (
                   <Tag tone="success">Karakter: {pack.bible.characterName || 'Terkunci'}</Tag>
                 ) : (
                   <Tag>Tanpa Karakter</Tag>
                 )}
                 <Tag>
-                  {pack.settings.aspect} · ±{pack.settings.creditsTotal} cr
+                  {pack.settings.aspect === '9:16' ? 'Tegak (HP)' : 'Mendatar'} · ±{pack.settings.creditsTotal} kredit Flow
                 </Tag>
               </div>
               <h1 className="font-display text-[22px] sm:text-[24px] font-bold text-[var(--text-primary)]">
@@ -401,7 +402,7 @@ export function ProjectDetailPage() {
 
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-[12.5px]">
-              <span className="font-bold text-[var(--text-secondary)]">Progres Panduan</span>
+              <span className="font-bold text-[var(--text-secondary)]">Langkah selesai</span>
               <span className=" font-bold text-[var(--text-primary)] tnum">
                 {completedCount}/{totalSteps} selesai
               </span>
@@ -414,8 +415,8 @@ export function ProjectDetailPage() {
               value={activeTab}
               onChange={switchTab}
               items={[
-                { value: 'panduan', label: 'Panduan Urut' },
-                { value: 'adegan', label: `Semua Prompt (${pack.scenes.length})` },
+                { value: 'panduan', label: 'Panduan langkah demi langkah' },
+                { value: 'adegan', label: `Semua prompt (${pack.scenes.length})` },
               ]}
             />
 
@@ -448,6 +449,33 @@ export function ProjectDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Sebelum mulai: untuk orang yang belum pernah memakai Google Flow */}
+        {activeTab === 'panduan' && completedCount === 0 && (
+          <div className="fx-card rounded-2xl p-5">
+            <h2 className="font-display text-[17px] font-medium text-[var(--text-primary)]">Sebelum mulai</h2>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+              Google Flow adalah situs pembuat video AI dari Google. Videonya dibuat di sana, UGC Marketing menyiapkan
+              kalimat perintahnya (prompt). Polanya selalu sama: <strong>salin prompt</strong>, <strong>tempel di Flow</strong>,{' '}
+              <strong>klik tombol panah</strong>.
+            </p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+              {[
+                ['Akun Google', 'Dipakai untuk masuk ke Google Flow.'],
+                [`±${pack.settings.creditsTotal} kredit Flow`, 'Jatah kredit di akun Flow-mu, diisi ulang tiap bulan.'],
+                ['±15–20 menit', `${totalSteps} langkah. Tiap video butuh 1–3 menit untuk jadi.`],
+              ].map(([t, d]) => (
+                <li key={t} className="rounded-xl bg-[var(--bg-subtle)] p-3">
+                  <div className="text-[14px] font-medium text-[var(--text-primary)]">{t}</div>
+                  <div className="mt-0.5 text-[12.5px] leading-snug text-[var(--text-secondary)]">{d}</div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[12.5px] leading-snug text-[var(--text-tertiary)]">
+              Tips: buka Google Flow di tab atau jendela sebelah, jadi kamu bisa bolak-balik dengan halaman ini.
+            </p>
+          </div>
+        )}
 
         {/* ==================== SERIES: EPISODE LIST & NEXT PART ==================== */}
         {episode && (
@@ -536,6 +564,7 @@ export function ProjectDetailPage() {
                     onClick={() => {
                       setCurrentStepIdx(idx);
                       setTipsOpen(false);
+    setPromptOpen(false);
                     }}
                     className={`flex h-10 min-w-[42px] flex-1 items-center justify-center rounded-xl border border-[var(--border-strong)] text-[13px] font-bold transition-all ${
                       active
@@ -555,13 +584,11 @@ export function ProjectDetailPage() {
             <div className="fx-card rounded-2xl p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Tag tone="accent">
-                  LANGKAH {safeStepIdx + 1} DARI {totalSteps}
+                  Langkah {safeStepIdx + 1} dari {totalSteps}
                 </Tag>
-                <span className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--text-primary)] tnum">
-                  {activeStep.credits === 0
-                    ? '0 CREDIT (GRATIS)'
-                    : `±${activeStep.credits} CREDIT FLOW`}
-                </span>
+                <Tag tone={activeStep.credits === 0 ? 'success' : 'neutral'}>
+                  {activeStep.credits === 0 ? 'Gratis' : `Memakai ±${activeStep.credits} kredit Flow`}
+                </Tag>
               </div>
 
               <div>
@@ -569,29 +596,9 @@ export function ProjectDetailPage() {
                   {activeStep.title}
                 </h2>
                 <p className="mt-1.5 text-[14.5px] font-medium text-[var(--text-secondary)] leading-relaxed">
-                  {activeStep.instruction}
+                  {activeStep.instruction.replace(/^\[[^\]]*\]\s*/, '')}
                 </p>
               </div>
-
-              {activeStep.buttons.length > 0 && (
-                <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
-                  <div className="mb-2 text-[11px] font-bold text-[var(--text-secondary)]">
-                    TOMBOL YANG DIKLIK DI GOOGLE FLOW:
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {activeStep.buttons.map((b, bIdx) => (
-                      <React.Fragment key={`${b.label}-${bIdx}`}>
-                        {bIdx > 0 && (
-                          <ArrowRight size={14} strokeWidth={2} className="text-[var(--text-primary)]" />
-                        )}
-                        <span className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-bold text-[var(--text-primary)]">
-                          {b.label}
-                        </span>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               <div className="space-y-2.5">
                 <div className="text-[13px] font-bold text-[var(--text-primary)]">
@@ -612,12 +619,37 @@ export function ProjectDetailPage() {
                 </ol>
               </div>
 
+              <FlowScreenHint parts={flowPartsForStep(activeStep)} />
+
+              {activeStep.buttons.length > 0 &&
+                (flowPartsForStep(activeStep).length === 0 || activeStep.phase === 'persiapan') && (
+                <div className="rounded-2xl bg-[var(--bg-subtle)] p-4">
+                  <div className="mb-2 text-[12.5px] text-[var(--text-secondary)]">Yang diklik di Google Flow, berurutan:</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeStep.buttons.map((b, bIdx) => (
+                      <React.Fragment key={`${b.label}-${bIdx}`}>
+                        {bIdx > 0 && <ArrowRight size={13} strokeWidth={2} className="text-[var(--text-tertiary)]" />}
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 py-1 text-[12.5px] font-medium text-[var(--text-primary)]">
+                          {b.label}
+                          {b.hint && <span className="text-[11.5px] font-normal text-[var(--text-tertiary)]">({b.hint})</span>}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {activeStep.prompt && (
-                <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 space-y-3">
+                <div className="space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className=" text-[12px] font-bold text-[var(--text-primary)]">
-                      {activeStep.promptLabel || 'PROMPT SIAP TEMPEL'}
-                    </span>
+                    <div>
+                      <div className="text-[14px] font-medium text-[var(--text-primary)]">
+                        {activeStep.promptLabel || 'Prompt siap tempel'}
+                      </div>
+                      <div className="text-[12.5px] text-[var(--text-tertiary)]">
+                        Tidak perlu dibaca atau diubah. Cukup salin, lalu tempel di Flow.
+                      </div>
+                    </div>
                     <CopyButton
                       text={activeStep.prompt}
                       onCopy={copyText}
@@ -627,9 +659,26 @@ export function ProjectDetailPage() {
                       copiedLabel="Tersalin! Tempel di Flow"
                     />
                   </div>
-                  <p className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 font-mono text-[12px] font-medium text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap break-words select-all">
-                    {activeStep.prompt}
-                  </p>
+                  <div className="relative">
+                    <p
+                      className={`whitespace-pre-wrap break-words rounded-xl bg-[var(--bg-surface)] p-3.5 font-mono text-[12px] leading-relaxed text-[var(--text-secondary)] ${
+                        promptOpen ? 'select-all' : 'max-h-[88px] overflow-hidden'
+                      }`}
+                    >
+                      {activeStep.prompt}
+                    </p>
+                    {!promptOpen && (
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 rounded-b-xl bg-gradient-to-t from-[var(--bg-surface)] to-transparent" />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPromptOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[12.5px] text-[var(--accent-fg)] hover:underline"
+                  >
+                    {promptOpen ? 'Ringkas prompt' : 'Lihat seluruh prompt'}
+                    {promptOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
                 </div>
               )}
 
@@ -641,7 +690,7 @@ export function ProjectDetailPage() {
                     className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent-fg)] hover:underline"
                   >
                     <HelpCircle size={15} strokeWidth={2} />
-                    <span>Kendala / ditolak Flow? Buka tips solusi</span>
+                    <span>Ada kendala atau ditolak Flow? Lihat solusinya</span>
                     {tipsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </button>
 
@@ -664,6 +713,7 @@ export function ProjectDetailPage() {
                   onClick={() => {
                     setCurrentStepIdx(Math.max(0, safeStepIdx - 1));
                     setTipsOpen(false);
+    setPromptOpen(false);
                   }}
                 >
                   Sebelumnya

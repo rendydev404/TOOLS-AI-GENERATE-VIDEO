@@ -11,6 +11,7 @@ import {
   recalculatePack,
   swapPackCharacter,
   VIDEO_STYLES,
+  MODEL_CHOICES,
 } from '../shared/director';
 import { getAllTemplates, getTemplateById } from '../shared/templates';
 import type { Answers, HookStrategyId, VideoStyleId } from '../shared/types';
@@ -59,7 +60,7 @@ describe('Rangkai Director Engine', () => {
           expect(pack.settings.durationS).toBe(60);
         }
         expect(pack.steps.length).toBeGreaterThanOrEqual(pack.scenes.length + 2);
-        expect(pack.settings.creditsTotal).toBe(pack.scenes.length * 20);
+        expect(pack.settings.creditsTotal).toBe(pack.scenes.length * 5);
 
         for (const sc of pack.scenes) {
           expect(sc.prompt.includes('\n')).toBe(false);
@@ -146,8 +147,18 @@ describe('Rangkai Director Engine', () => {
     expect(variedScene.prompt).not.toEqual(pack.scenes[0].prompt);
 
     const updated = recalculatePack(pack, { ...BASE_ANSWERS, quality: 'terbaik' });
-    expect(updated.settings.creditsScene).toBe(100);
-    expect(updated.settings.creditsTotal).toBe(pack.scenes.length * 100);
+    expect(updated.settings.creditsScene).toBe(24);
+    expect(updated.settings.creditsTotal).toBe(pack.scenes.length * 24);
+  });
+
+  it('only suggests Google Flow models that are still available after 7 Dec 2026', () => {
+    const gone = ['Veo 3.1 - Fast', 'Veo 3.1 - Quality', 'Omni 1.1 Flash'];
+    for (const m of MODEL_CHOICES) expect(gone).not.toContain(m.label);
+    expect(MODEL_CHOICES[0].label).toBe('Veo 3.1 - Lite');
+    const pack = generateOfflinePack(getTemplateById('ugc-affiliate')!, BASE_ANSWERS);
+    const guide = pack.steps.map((st) => st.substeps.join(' ')).join(' ');
+    for (const g of gone) expect(guide).not.toContain(g);
+    expect(guide).toContain('Veo 3.1 - Lite');
   });
 
   it('embeds the consistent character description inside EVERY single scene prompt when character is enabled', () => {

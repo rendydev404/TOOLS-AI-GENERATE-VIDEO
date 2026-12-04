@@ -422,38 +422,51 @@ export const MUSIC_LABELS: Record<string, string> = {
 export interface ModelSpec {
   id: QualityTier;
   title: string;
+  /** Nama model persis seperti di menu pengaturan Google Flow. */
   label: string;
   note: string;
+  /** Kredit Flow per adegan (Video · 720p · 8 detik · x1), dicek langsung di menu Flow. */
   credits: number;
   clipS: number;
+  /** Tidak ditampilkan sebagai pilihan (alias untuk data lama). */
+  hidden?: boolean;
 }
 
+// Model Google Flow per 4 Des 2026. Veo 3.1 - Fast, Veo 3.1 - Quality, dan Omni 1.1 Flash dihapus Flow pada 7 Des 2026,
+// jadi yang dipakai hanya model yang tetap ada. Prompt dirancang untuk Veo 3.1, karena itu Veo 3.1 - Lite jadi bawaan.
+// ID tingkat (hemat/seimbang/terbaik) tidak diubah supaya proyek & setelan lama tetap terbaca.
+const VEO_LITE = {
+  label: 'Veo 3.1 - Lite',
+  credits: 5,
+  clipS: 8,
+} as const;
+
 export const MODELS: Record<QualityTier, ModelSpec> = {
-  hemat: {
-    id: 'hemat',
-    title: 'Hemat',
-    label: 'Veo 3.1 - Lite',
-    note: 'Paling irit credit, cocok untuk coba-coba dulu.',
-    credits: 10,
-    clipS: 8,
-  },
   seimbang: {
     id: 'seimbang',
-    title: 'Seimbang (Disarankan)',
-    label: 'Veo 3.1 - Fast',
-    note: 'Cepat jadi & kualitas gambar tajam untuk konten jualan.',
-    credits: 20,
-    clipS: 8,
+    title: 'Veo 3.1 Lite (Disarankan)',
+    note: 'Paling hemat kredit dan cocok dengan prompt ini, termasuk suara Bahasa Indonesia.',
+    ...VEO_LITE,
   },
   terbaik: {
     id: 'terbaik',
-    title: 'Detail Tertinggi',
-    label: 'Veo 3.1 - Quality',
-    note: 'Kualitas paling halus, memakai kuota credit paling besar.',
-    credits: 100,
+    title: 'Omni 1.2 Flash',
+    label: 'Omni 1.2 Flash',
+    note: 'Model terbaru Google, kreditnya hampir 5x lipat. Belum diuji khusus untuk prompt ini.',
+    credits: 24,
     clipS: 8,
   },
+  hemat: {
+    id: 'hemat',
+    title: 'Veo 3.1 Lite',
+    note: 'Sama dengan pilihan yang disarankan.',
+    ...VEO_LITE,
+    hidden: true,
+  },
 };
+
+/** Model yang ditampilkan sebagai pilihan (urut: disarankan dulu). */
+export const MODEL_CHOICES: ModelSpec[] = Object.values(MODELS).filter((m) => !m.hidden);
 
 export interface CharacterPreset {
   id: string;
@@ -1359,15 +1372,15 @@ function buildSceneTips(
   const marketingPhoto = a.hasPhoto && a.contentMode === 'marketing';
   if (scene.idx === 0 && ep > 1) {
     tips.push(
-      `Supaya nyambung dengan Part ${ep - 1}: buka video terakhir Part ${ep - 1}, klik "Save frame", lalu pakai gambar itu di tombol "Start".`
+      `Supaya nyambung dengan Part ${ep - 1}: buka video terakhir Part ${ep - 1}, klik "Save frame", lalu pakai gambar itu di kotak "Start".`
     );
   }
   if (scene.chainFromPrev) {
-    tips.push('Jangan lupa pasang gambar terakhir dari adegan sebelumnya di tombol "Start".');
+    tips.push('Jangan lupa pasang gambar terakhir dari adegan sebelumnya di kotak "Start".');
   } else if (marketingPhoto) {
     tips.push('Jangan lupa lampirkan foto produk. Kalau logo atau tulisan di kemasan berubah, buat ulang videonya.');
   }
-  tips.push('Hasil kurang bagus atau ucapannya kurang pas? Klik "Start generation" lagi, prompt tidak perlu diubah.');
+  tips.push('Hasil kurang bagus atau ucapannya kurang pas? Klik tombol panah lagi, prompt tidak perlu diubah.');
   const words = scriptWordCount(scene.dialogue);
   if (words > 28) {
     tips.push(
@@ -1417,8 +1430,10 @@ export function buildFlowSteps(
   pack: Omit<Pack, 'steps' | 'guideUpdatedAt'>,
   a: Answers
 ): GuideStep[] {
-  // Panduan untuk orang awam: satu baris = satu aksi, kalimat pendek, nama tombol Flow ditulis persis.
+  // Panduan untuk orang awam: satu baris = satu aksi, kalimat pendek. Tombol Flow disebut seperti yang TERLIHAT
+  // di layar (teks atau bentuknya), bukan nama teknis tersembunyinya ("Settings trigger" dsb. tidak pernah tampil).
   const L = flowGuideData.labels;
+  const V = flowGuideData.visible;
   const steps: GuideStep[] = [];
   const ep = pack.episode;
   const isNextEpisode = Boolean(ep && ep.number > 1);
@@ -1426,7 +1441,10 @@ export function buildFlowSteps(
   const marketing = a.contentMode === 'marketing';
   const aspect = pack.settings.aspect;
   const model = pack.settings.model;
-  const copyPaste = `Klik "Salin Prompt Ini" di bawah, tempel di kotak ketik Flow, lalu klik "${L.startGeneration}".`;
+  const copyPaste = 'Klik "Salin Prompt Ini" di bawah, tempel di kotak ketik Flow, lalu klik tombol panah di kanan.';
+  const settingsBadge = { label: V.settingsShort, hint: 'pengaturan', kind: 'button' as const };
+  const generateBadge = { label: 'Panah', hint: 'mulai buat', kind: 'button' as const };
+  const agentBadge = { label: 'Saklar bintang', hint: 'harus mati', kind: 'button' as const };
 
   // 1. Buka Google Flow
   if (ep && isNextEpisode) {
@@ -1438,9 +1456,9 @@ export function buildFlowSteps(
       substeps: [
         'Klik tombol "Buka Google Flow" di atas.',
         `Buka proyek "${ep.seriesTitle}" yang dulu dipakai. Jangan buat proyek baru.`,
-        `Pastikan tombol "${L.agentToggle}" di bawah dalam keadaan mati (tidak biru).`,
+        `Cek ${V.agent}: harus abu-abu (mati), bukan biru.`,
       ],
-      buttons: [{ label: L.agentToggle, kind: 'button' }],
+      buttons: [agentBadge],
       credits: 0,
       tips: [
         'Proyek lama sudah terhapus? Buat proyek baru dengan nama yang sama, lalu buat ulang gambarnya.',
@@ -1456,15 +1474,12 @@ export function buildFlowSteps(
         ? 'Siapkan satu proyek untuk seri ini. Part berikutnya dibuat di proyek yang sama.'
         : 'Siapkan tempat kerja baru di Google Flow.',
       substeps: [
-        'Klik tombol "Buka Google Flow" di atas.',
-        `Klik "${L.newProject}".`,
-        `Klik judul di pojok kiri atas, ganti jadi "${ep ? ep.seriesTitle : pack.title}", lalu tekan Enter.`,
-        `Pastikan tombol "${L.agentToggle}" di bawah dalam keadaan mati (tidak biru).`,
+        'Klik tombol "Buka Google Flow" di atas, lalu masuk dengan akun Google kamu.',
+        `Klik tombol "${L.newProject}" di bagian bawah halaman.`,
+        `Klik ${V.projectTitle}, ganti jadi "${ep ? ep.seriesTitle : pack.title}", lalu tekan Enter.`,
+        `Cek ${V.agent}: harus abu-abu (mati), bukan biru.`,
       ],
-      buttons: [
-        { label: L.newProject, kind: 'button' },
-        { label: L.agentToggle, kind: 'button' },
-      ],
+      buttons: [{ label: L.newProject, kind: 'button' }, agentBadge],
       credits: 0,
       tips: [flowGuideData.commonTips.agentOff],
     });
@@ -1486,15 +1501,15 @@ export function buildFlowSteps(
         substeps: isProduct
           ? [
               `Siapkan 1 foto ${a.product}: tampak depan, label menghadap kamera, terang, dan tidak buram.`,
-              `Klik tombol "+" di layar Flow, lalu pilih "${L.menuUpload}".`,
+              `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
               `Pilih foto ${a.product} dari HP atau laptop, lalu tunggu sampai muncul.`,
             ]
           : [
-              `Klik tombol "+" di layar Flow, lalu pilih "${L.menuUpload}".`,
+              `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
               'Pilih gambarnya dari HP atau laptop, lalu tunggu sampai muncul.',
             ],
         buttons: [
-          { label: L.addMediaMenu, kind: 'button' },
+          { label: '+', hint: 'kanan atas', kind: 'button' },
           { label: L.menuUpload, kind: 'menu' },
         ],
         credits: 0,
@@ -1513,15 +1528,15 @@ export function buildFlowSteps(
         title: `Buat ${asset.name} (Gratis)`,
         instruction: asset.purpose,
         substeps: [
-          `Klik "${L.settingsTrigger}" di dekat kotak ketik, pilih "${L.radioImage}", ukuran "${aspect}", jumlah "x1".`,
+          `Klik ${V.settings}. Pilih "${L.radioImage}", "${aspect}", dan "x1".`,
           'Klik "Salin Prompt Ini" di bawah, lalu tempel di kotak ketik Flow.',
-          `Klik "${L.startGeneration}". Gambarnya jadi dalam ±20 detik.`,
+          `Klik ${V.generate}. Gambarnya jadi dalam ±20 detik.`,
         ],
         buttons: [
-          { label: L.settingsTrigger, kind: 'button' },
+          settingsBadge,
           { label: L.radioImage, kind: 'radio' },
           { label: aspect, kind: 'radio' },
-          { label: L.startGeneration, kind: 'button' },
+          generateBadge,
         ],
         prompt: asset.prompt,
         promptLabel: `Prompt ${asset.name}`,
@@ -1532,7 +1547,7 @@ export function buildFlowSteps(
               flowGuideData.commonTips.policyRejected,
             ]
           : [
-              'Gratis. Kalau kurang pas, klik "Start generation" lagi.',
+              'Gratis. Kalau kurang pas, klik tombol panah lagi.',
               flowGuideData.commonTips.policyRejected,
             ],
       });
@@ -1558,32 +1573,32 @@ export function buildFlowSteps(
     const substeps = isFrames
       ? [
           `Buka video Adegan ${n - 1}, geser ke paling akhir, lalu klik "Save frame".`,
-          `Klik "${L.settingsTrigger}", pilih "${L.radioVideo}" lalu "${L.radioFrames}". Pilih ukuran "${aspect}" dan model "${model}".`,
-          `Klik "${L.frameStart}", lalu pilih gambar yang tadi disimpan.`,
+          `Klik tombol pengaturan di kanan bawah kotak ketik. Pilih "${L.radioVideo}", "${L.radioFrames}", "${aspect}", lalu model "${model}".`,
+          `Klik kotak "${L.frameStart}" di kiri kotak ketik, lalu pilih gambar yang tadi disimpan.`,
           copyPaste,
           'Tunggu 1–3 menit sampai videonya jadi.',
         ]
       : [
-          `Klik "${L.settingsTrigger}", pilih "${L.radioVideo}" lalu "${L.radioIngredients}". Pilih ukuran "${aspect}" dan model "${model}".`,
-          `Klik "${L.addIngredients}", lalu pilih ${refList}.`,
+          `Klik tombol pengaturan di kanan bawah kotak ketik. Pilih "${L.radioVideo}", "${L.radioIngredients}", "${aspect}", lalu model "${model}".`,
+          `Klik ${V.addIngredients}, lalu pilih ${refList}.`,
           copyPaste,
           'Tunggu 1–3 menit sampai videonya jadi.',
         ];
     const buttons: GuideStep['buttons'] = isFrames
       ? [
-          { label: L.settingsTrigger, kind: 'button' },
+          settingsBadge,
           { label: L.radioVideo, kind: 'radio' },
           { label: L.radioFrames, kind: 'radio' },
           { label: L.frameStart, kind: 'button' },
-          { label: L.startGeneration, kind: 'button' },
+          generateBadge,
         ]
       : [
-          { label: L.settingsTrigger, kind: 'button' },
+          settingsBadge,
           { label: L.radioVideo, kind: 'radio' },
           { label: L.radioIngredients, kind: 'radio' },
           { label: model, kind: 'menu' },
-          { label: L.addIngredients, kind: 'button' },
-          { label: L.startGeneration, kind: 'button' },
+          { label: '+', hint: 'kiri kotak ketik', kind: 'button' },
+          generateBadge,
         ];
 
     steps.push({
@@ -1613,13 +1628,13 @@ export function buildFlowSteps(
     title: 'Unduh & Gabungkan Video',
     instruction: 'Semua adegan sudah jadi. Tinggal unduh dan gabungkan.',
     substeps: [
-      `Di setiap video, klik titik tiga, pilih "${L.menuDownload}", lalu "${L.download720p}".`,
+      `Di setiap video, klik ${V.more}, pilih "${L.menuDownload}", lalu "${L.download720p}".`,
       'Gabungkan semua video sesuai urutan adegan di CapCut atau Canva.',
       finishing,
       'Posting dengan caption di bawah.',
     ],
     buttons: [
-      { label: L.moreOptions, kind: 'button' },
+      { label: 'Titik tiga', hint: 'pojok video', kind: 'button' },
       { label: L.menuDownload, kind: 'menu' },
       { label: L.download720p, kind: 'menu' },
     ],

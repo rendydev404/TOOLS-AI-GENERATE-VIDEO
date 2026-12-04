@@ -1,5 +1,5 @@
 {
-  "updatedAt": "21 Nov 2026",
+  "updatedAt": "4 Des 2026",
   "flowUrl": "https://flow.google.com/?hl=en",
   "labels": {
     "newProject": "New project",
@@ -30,6 +30,16 @@
     "policyRejected": "Ditolak Flow (pesan 'tokoh berpengaruh')? Jangan pakai foto wajah orang sungguhan. Pakai gambar karakter dari langkah sebelumnya. Kalau kemasan ada foto wajah, potong fotonya. Kredit dikembalikan, jadi aman dicoba lagi.",
     "textInVideo": "Tulisan harga atau ajakan beli ditambahkan saat edit (CapCut/Canva), bukan di Flow, supaya hurufnya tidak salah eja.",
     "upscaleSlow": "Pilih '720p Original size' supaya unduhan langsung jadi. Pilihan 1080p bisa makan waktu 5–7 menit.",
-    "agentOff": "Tombol 'Flow Agent' harus mati (tidak biru) supaya pengaturan tidak diubah otomatis."
+    "agentOff": "Saklar bintang (Flow Agent) harus mati, warnanya abu-abu. Kalau biru, Flow bisa mengubah pengaturanmu sendiri."
+  },
+  "visible": {
+    "settings": "tombol pengaturan di kanan bawah kotak ketik (tulisannya seperti \"Video · 720p · 8s\")",
+    "settingsShort": "Video · 720p · 8s",
+    "generate": "tombol panah di ujung kanan kotak ketik",
+    "agent": "saklar bergambar bintang di sebelah tombol panah",
+    "addIngredients": "tombol + bulat di kiri kotak ketik",
+    "addMedia": "tombol + di kanan atas layar",
+    "projectTitle": "judul proyek di kiri atas",
+    "more": "tombol titik tiga di pojok video"
   }
 }
