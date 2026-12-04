@@ -406,6 +406,7 @@ export const MUSIC_EN: Record<string, string> = {
   santai: 'soft relaxed lo-fi acoustic background music',
   upbeat: 'upbeat modern rhythmic pop background music',
   akustik: 'warm acoustic guitar background music',
+  sinematik: 'premium cinematic commercial score with soft swelling strings and gentle percussion',
   none: '',
 };
 
@@ -413,6 +414,7 @@ export const MUSIC_LABELS: Record<string, string> = {
   santai: 'Santai',
   upbeat: 'Ceria',
   akustik: 'Akustik',
+  sinematik: 'Sinematik',
   none: 'Tanpa Musik',
 };
 
@@ -630,6 +632,13 @@ export const HARD_SELLING_CTA_SUGGESTIONS = [
 
 export const MARKETING_CTA_SUGGESTIONS = HARD_SELLING_CTA_SUGGESTIONS;
 
+export const CINEMATIC_CTA_SUGGESTIONS = [
+  'Dapatkan sekarang di toko resmi kami',
+  'Cek keranjang kuning dan rasakan bedanya',
+  'Tersedia sekarang di marketplace favoritmu',
+  'Pesan sekarang lewat link di bio',
+];
+
 export const ADVANTAGE_SUGGESTIONS = CREATOR_ANGLE_SUGGESTIONS;
 export const CTA_SUGGESTIONS = CREATOR_CTA_SUGGESTIONS;
 
@@ -743,6 +752,73 @@ export function buildCharacterAssetPrompt(
   );
 }
 
+// ---------- Iklan Produk Sinematik (dari foto produk asli, tanpa presenter) ----------
+/** Pembuka adegan 1 versi produk: tiap jurus Hook diterjemahkan jadi gerak kamera & cahaya, bukan gestur orang. */
+const CINEMATIC_PRODUCT_HOOKS: Record<HookStrategyId, string> = {
+  'rahasia-pov':
+    'SCROLL-STOPPING 0.0s CURIOSITY REVEAL: the frame opens in near darkness and a single sliver of light slowly uncovers the product label piece by piece',
+  'masalah-relatable':
+    'SCROLL-STOPPING 0.0s PROBLEM-TO-SOLUTION: a split-second glimpse of the everyday problem the product solves, then a clean whip transition lands on the product hero',
+  'visual-kejutan':
+    'SCROLL-STOPPING 0.0s PATTERN INTERRUPT: the product appears through a burst of its own key elements in slow motion and lands perfectly upright in razor-sharp focus',
+  'transformasi-instan':
+    'SCROLL-STOPPING 0.0s INSTANT UPGRADE: dull flat grey light snaps into rich premium commercial light the moment the product is revealed',
+  'skala-unik':
+    'SCROLL-STOPPING 0.0s SCALE SURPRISE: an extreme macro detail of the product surface pulls back in one smooth move to reveal the whole product',
+  'bukti-langsung':
+    'SCROLL-STOPPING 0.0s DIRECT PROOF: the product key benefit happens visibly in macro right in front of the lens (a pour, a texture, a fizz, a snap)',
+};
+
+const CINEMATIC_DIRECTION =
+  'COMMERCIAL DIRECTION: premium broadcast TV commercial where the product is the hero and stays in sharp focus; no presenter speaks to the camera; no hands unless the shot explicitly asks for them; clean uncluttered frames; true-to-life food, liquid and material textures';
+const CINEMATIC_NEG_START =
+  "NO SUBTITLES, NO CAPTIONS, NO ADDED TEXT ON SCREEN; the ONLY lettering allowed is the product's own printed label, reproduced exactly from the reference.";
+const CINEMATIC_NEG_END =
+  'NO ADDED TEXT: never add subtitles, captions, titles, watermarks or graphics; keep the product label exactly as printed. AVOID: warped, melted or bent packaging, misspelled or invented label text, extra or duplicated products, floating logos, distorted proportions, cartoonish or plastic CGI look, people talking to the camera.';
+
+// Label kemasan boleh tampil kalau ada foto produk asli; teks tambahan tetap dilarang.
+const PRODUCT_LABEL_NEG_END =
+  'NO ADDED TEXT: never add subtitles, captions, titles, watermarks or graphics; the product label stays exactly as printed on the real product, never misspelled, invented or morphed.';
+
+/** UGC & marketing berkarakter: kreator memegang produk asli dari foto, label menghadap kamera. */
+export function buildUgcProductPhotoLock(): string {
+  return 'REAL PRODUCT FROM PHOTO (HIGHEST PRIORITY FOR THE PRODUCT): whenever the product appears it is an exact 1:1 replica of the attached real product photo: identical packaging shape, size relative to the hand, label layout, logo, brand name, printed text and colors; the creator holds or uses it naturally with the front label turned toward the camera and fingers never covering the logo; never redesign, re-letter, mirror, resize, duplicate or morph it';
+}
+
+export function isCinematicAnswers(a: Pick<Answers, 'contentMode' | 'sellingStyle'>): boolean {
+  return a.contentMode === 'marketing' && a.sellingStyle === 'sinematik';
+}
+
+/** Kunci produk paling tegas: foto asli = patokan mutlak. Disimpan terpisah supaya tidak tertimpa LLM. */
+export function buildCommercialLock(hasPhoto: boolean): string {
+  const fidelity = hasPhoto
+    ? 'PRODUCT FIDELITY LOCK (HIGHEST PRIORITY): the product is an exact 1:1 replica of the attached real product photo: identical silhouette, proportions, packaging shape, cap or lid, label layout, logo, brand name, printed text, colors and materials; never redesign, re-letter, translate, mirror, resize, melt, bend or morph it; the product stays rigid and solid and its label stays sharp and legible exactly as printed'
+    : 'PRODUCT CONSISTENCY LOCK (HIGHEST PRIORITY): the product looks exactly like the attached product reference image in every shot: identical shape, proportions, label layout, logo and colors; never redesign, morph or duplicate it';
+  return `${fidelity}. ${CINEMATIC_DIRECTION}`;
+}
+
+function buildCinematicPacing(ctx?: ScenePacingContext): { visualPacing: string; vocalTone: string } {
+  const idx = ctx?.sceneIdx ?? 0;
+  const total = Math.max(ctx?.totalScenes ?? 1, 1);
+  const isFirst = idx === 0;
+  const isLast = total > 1 && idx >= total - 1;
+  const prevNote = ctx?.prevLabel ? ` from "${ctx.prevLabel}"` : '';
+  const nextNote = ctx?.nextLabel ? ` into "${ctx.nextLabel}"` : '';
+  const head = `8-Second Product Commercial Pacing (Scene ${idx + 1} of ${total}`;
+  const visualPacing = isFirst
+    ? `${head}, Opening Hook): 0.0s-2.0s scroll-stopping product reveal with bold light and motion; 2.0s-6.5s the camera glides to show the product clearly and beautifully; 6.5s-8.0s graceful settle${nextNote} with no abrupt freeze.`
+    : isLast
+      ? `${head}, Final Packshot): 0.0s-2.0s seamless continuation${prevNote}; 2.0s-6.0s the camera eases into the final packshot composition; 6.0s-8.0s locked-off still hold on the packshot with the label fully legible so a slogan can be added in editing.`
+      : `${head}): 0.0s-2.0s seamless continuation${prevNote}; 2.0s-6.5s one clear hero action that shows the product detail; 6.5s-8.0s smooth handoff${nextNote}.`;
+  const closing = isLast
+    ? 'CLOSING TONE: confident resolved downward cadence on the final phrase'
+    : `CLOSING TONE: open connective cadence${nextNote}`;
+  const vocalTone = `premium Indonesian TV-commercial voice-over, warm, confident and unhurried, starts at 0.5s and lands the final word by 7.3s with breathing room; OPENING TONE: ${
+    isFirst ? 'intriguing hook voice from the first syllable' : `seamless continuation${prevNote} in the exact same narrator voice`
+  }; ${closing}`;
+  return { visualPacing, vocalTone };
+}
+
 const NEGATIVES_START = 'NO SUBTITLES, NO CAPTIONS, NO TEXT OF ANY KIND ON SCREEN.';
 const NEGATIVES_END =
   'NO TEXT ON SCREEN: never add subtitles, captions, titles, watermarks, words or letters anywhere in the frame; keep product geometry, style consistency, and proportions locked.';
@@ -780,7 +856,8 @@ export function normalizeAnswers(input: Answers): Answers {
   const a: Answers = { ...input };
   a.contentMode = a.contentMode === 'marketing' ? 'marketing' : 'creator';
   if (a.contentMode === 'marketing') {
-    a.sellingStyle = a.sellingStyle === 'hard' ? 'hard' : 'soft';
+    a.sellingStyle =
+      a.sellingStyle === 'hard' || a.sellingStyle === 'sinematik' ? a.sellingStyle : 'soft';
   } else {
     a.sellingStyle = undefined;
   }
@@ -809,6 +886,13 @@ export function normalizeAnswers(input: Answers): Answers {
   if (a.voice !== 'dialog' && a.voice !== 'narasi') {
     a.voice = 'none';
   }
+  if (a.sellingStyle === 'sinematik') {
+    // Iklan sinematik: produk jadi bintang, tanpa presenter; suara hanya narator.
+    if (a.voice === 'dialog') a.voice = 'narasi';
+    a.cast = 'product';
+    a.characterId = undefined;
+    a.characterCustom = undefined;
+  }
   if (a.voice === 'dialog') {
     a.cast = 'person';
   }
@@ -818,9 +902,11 @@ export function normalizeAnswers(input: Answers): Answers {
   if (!a.cta || !a.cta.trim()) {
     if (a.contentMode === 'marketing') {
       a.cta =
-        a.sellingStyle === 'hard'
-          ? 'Klik keranjang kuning sekarang mumpung masih promo'
-          : 'Yang penasaran sama yang aku pakai, infonya aku taruh di bio ya';
+        a.sellingStyle === 'sinematik'
+          ? CINEMATIC_CTA_SUGGESTIONS[0]
+          : a.sellingStyle === 'hard'
+            ? 'Klik keranjang kuning sekarang mumpung masih promo'
+            : 'Yang penasaran sama yang aku pakai, infonya aku taruh di bio ya';
     } else {
       a.cta = 'Menurut kamu gimana? Tulis di kolom komentar';
     }
@@ -979,18 +1065,26 @@ export function buildSceneVideoPrompt(
   voice: Answers['voice'],
   pacingCtx?: ScenePacingContext
 ): string {
-  const parts: string[] = [NEGATIVES_START];
+  const cinematic = bible.sellingStyle === 'sinematik';
+  const labelAllowed = cinematic || Boolean(bible.productPhotoLock);
+  const parts: string[] = [labelAllowed ? CINEMATIC_NEG_START : NEGATIVES_START];
   const resolvedPacingCtx: ScenePacingContext | undefined =
     pacingCtx ??
     (typeof scene.idx === 'number'
       ? { sceneIdx: scene.idx, totalScenes: Math.max(scene.idx + 2, 3) }
       : undefined);
-  const { visualPacing, vocalTone } = buildPacingAndToneDirectives(resolvedPacingCtx);
+  const { visualPacing, vocalTone } = cinematic
+    ? buildCinematicPacing(resolvedPacingCtx)
+    : buildPacingAndToneDirectives(resolvedPacingCtx);
 
   // 1. Medium / Video Style Lock comes FIRST so Veo 3.1 immediately locks 2D/3D/Minecraft/Live-Action medium
   parts.push(`Visual Medium & Render Style: ${bible.videoStyleLock}.`);
   if (bible.realismLock) {
     parts.push(`${bible.realismLock}.`);
+  }
+  // Iklan sinematik: kunci kemiripan produk ditaruh di zona perhatian tertinggi, sebelum aksi.
+  if (bible.commercialLock) {
+    parts.push(`${bible.commercialLock}.`);
   }
 
   // 2. Forensic Character DNA Anchor placed at TOP HIGH-ATTENTION ZONE of EVERY SINGLE SCENE PROMPT!
@@ -1001,6 +1095,9 @@ export function buildSceneVideoPrompt(
   }
   if (bible.seriesLock) {
     parts.push(`${bible.seriesLock}.`);
+  }
+  if (bible.productPhotoLock) {
+    parts.push(`${bible.productPhotoLock}.`);
   }
 
   if (scene.chainFromPrev) {
@@ -1037,7 +1134,11 @@ export function buildSceneVideoPrompt(
   }
   const speechStyle = bible.speechRealism ? `; ${bible.speechRealism}` : '';
   if (scene.dialogue) {
-    if (voice === 'narasi') {
+    if (voice === 'narasi' && cinematic) {
+      audio.push(
+        `off-screen narrator only, nobody on screen speaks or moves their lips (${vocalTone}) says in natural Bahasa Indonesia: "${scene.dialogue}"`
+      );
+    } else if (voice === 'narasi') {
       audio.push(
         `a consistent clear engaging Indonesian narrator voice-over (${vocalTone}${speechStyle}) says in natural Bahasa Indonesia: "${scene.dialogue}"`
       );
@@ -1055,10 +1156,10 @@ export function buildSceneVideoPrompt(
 
   if (bible.characterLock) {
     parts.push(
-      `${NEGATIVES_END} ZERO CHARACTER DRIFT: never change the character's face geometry, hairstyle, glasses/hijab, skin tone, or outfit colors between shots.`
+      `${bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END} ZERO CHARACTER DRIFT: never change the character's face geometry, hairstyle, glasses/hijab, skin tone, or outfit colors between shots.`
     );
   } else {
-    parts.push(NEGATIVES_END);
+    parts.push(cinematic ? CINEMATIC_NEG_END : bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END);
   }
   if (bible.negativeExtra) {
     parts.push(bible.negativeExtra);
@@ -1138,6 +1239,21 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
   const out: Asset[] = [];
   const isMarketing = bible.contentMode === 'marketing';
 
+  if (bible.sellingStyle === 'sinematik') {
+    out.push({
+      id: 'product',
+      name: a.hasPhoto ? 'Foto Produk Asli (Wajib di Setiap Adegan)' : 'Gambar Patokan Produk',
+      upload: a.hasPhoto,
+      purpose: a.hasPhoto
+        ? 'Foto produk aslimu adalah patokan utama iklan ini. Unggah ke Google Flow, lalu lampirkan di SETIAP adegan supaya kemasan, logo, dan tulisan labelnya sama persis dengan aslinya.'
+        : `Buat 1 gambar packshot "${bible.product}" (gratis 0 credit), lalu lampirkan di setiap adegan. Hasil paling mirip tetap didapat dari foto produk asli.`,
+      prompt: cleanSingleLinePrompt(
+        `Professional studio packshot of "${bible.product}", front-facing, perfectly upright and centered on ${vibe.surface}, rendered in ${vStyle.assetStyleEn}, ${vibe.lighting}, color palette of ${vibe.palette}, label and logo sharp and legible, exact consistent shape and colors, no extra text, no watermark.`
+      ),
+    });
+    return out;
+  }
+
   if (bible.characterLock) {
     out.push({
       id: 'character',
@@ -1150,11 +1266,15 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
 
   out.push({
     id: 'product',
-    name: isMarketing ? 'Gambar Patokan Produk / Layanan' : 'Gambar Patokan Visual Topik / Latar',
+    name: isMarketing
+      ? a.hasPhoto
+        ? 'Foto Produk Asli (Dipegang Kreator)'
+        : 'Gambar Patokan Produk / Layanan'
+      : 'Gambar Patokan Visual Topik / Latar',
     upload: a.hasPhoto,
     purpose: a.hasPhoto
       ? isMarketing
-        ? 'Unggah foto produk/layanan aslimu ke Google Flow supaya bentuk dan warnanya dipakai konsisten di setiap klip.'
+        ? 'Unggah foto produk aslimu ke Google Flow, lalu lampirkan bersama gambar karakter di setiap adegan supaya produk yang dipegang kreator sama persis dengan aslinya.'
         : 'Unggah gambar referensi topikmu ke Google Flow supaya nuansa visualnya dipakai konsisten di setiap klip.'
       : isMarketing
         ? `Buat 1 gambar patokan produk "${bible.product}" bergaya "${vStyle.name}" (gratis 0 credit) supaya wujud produk konsisten di semua adegan.`
@@ -1194,12 +1314,32 @@ function buildSceneTips(
     tips.push(
       'Karena memakai sambung mulus (Frames), pastikan kamu melampirkan potongan gambar paling akhir dari adegan sebelumnya di tombol Start.'
     );
+  } else if (a.hasPhoto && isCinematicAnswers(a)) {
+    tips.push(
+      'WAJIB: lampirkan foto produk asli lewat "Add ingredients to the prompt box" sebelum generate. Tanpa foto ini, Flow akan mengarang kemasan sendiri.'
+    );
+  } else if (a.hasPhoto && a.contentMode === 'marketing') {
+    tips.push(
+      'WAJIB lampirkan 2 gambar lewat "Add ingredients to the prompt box": gambar patokan karakter DAN foto produk asli. Kalau foto produk lupa dilampirkan, Flow akan mengarang kemasan sendiri.'
+    );
+    tips.push(
+      'Cek produk yang dipegang kreator: logo dan tulisan label harus sama dengan foto. Kalau berubah atau tertutup jari, generate ulang.'
+    );
   } else if (a.hasPhoto) {
     tips.push(
       'Pastikan foto produk sudah dipilih lewat tombol "Add ingredients to the prompt box" sebelum generate.'
     );
   }
-  if (scene.role === 'ajakan') {
+  if (isCinematicAnswers(a)) {
+    tips.push(
+      'Periksa hasilnya sebelum lanjut: kalau logo, tulisan label, atau bentuk kemasan berubah sedikit saja, buang hasil itu dan generate ulang. Iklan dengan label yang salah merusak kepercayaan pembeli.'
+    );
+  }
+  if (scene.role === 'ajakan' && isCinematicAnswers(a)) {
+    tips.push(
+      'Adegan ini sengaja diam di 2 detik terakhir. Di CapCut, taruh logo, slogan, dan ajakan beli di ruang kosong bagian atas.'
+    );
+  } else if (scene.role === 'ajakan') {
     tips.push(flowGuideData.commonTips.textInVideo);
   }
   if (scene.dialogue) {
@@ -1220,6 +1360,12 @@ function buildCaption(
   const slug = a.product.toLowerCase().replace(/[^a-z0-9]/g, '');
   const hashtags: string[] = [];
   if (slug) hashtags.push(`#${slug.slice(0, 24)}`);
+
+  if (isCinematicAnswers(a)) {
+    const caption = `${a.product} — ${advId}.${extraContext} ${cleanCta}!`;
+    hashtags.push('#iklanproduk', '#produklokal', '#rekomendasi', '#belanjaonline');
+    return { caption, hashtags };
+  }
 
   if (mode === 'marketing') {
     const caption = `Kenalin ${a.product} — solusi dengan ${advId}.${extraContext} ${cleanCta}!`;
@@ -1285,7 +1431,55 @@ export function buildFlowSteps(
 
   // 2. Aset konsistensi (Produk & Karakter)
   for (const asset of pack.assets) {
-    if (asset.id === 'product' && asset.upload) {
+    if (asset.id === 'product' && asset.upload && isCinematicAnswers(a)) {
+      steps.push({
+        id: 'step-asset-product-upload',
+        phase: 'aset',
+        title: 'Unggah Foto Produk Asli (Patokan Utama Iklan)',
+        instruction:
+          'Kualitas iklan sinematik ditentukan oleh foto ini. Google Flow meniru kemasan, logo, dan tulisan label dari foto yang kamu unggah, jadi pakai foto terbaik yang kamu punya.',
+        substeps: [
+          `Siapkan 1 foto ${a.product}: tampak depan lurus, label menghadap kamera, cahaya terang merata, latar polos, tanpa tangan atau jari, tidak buram.`,
+          `Klik tombol tanda tambah "+" (${L.addMediaMenu}) di layar proyek Flow.`,
+          `Pilih "${L.menuUpload}", lalu pilih foto ${a.product} tadi dari HP atau laptopmu.`,
+          'Tunggu sampai foto muncul di layar proyek. Foto inilah yang dilampirkan di setiap adegan nanti.',
+        ],
+        buttons: [
+          { label: L.addMediaMenu, kind: 'button' },
+          { label: L.menuUpload, kind: 'menu' },
+        ],
+        credits: 0,
+        tips: [
+          'Foto dari rak toko boleh, asal labelnya terbaca jelas dan tidak terpotong. Foto studio berlatar putih memberi hasil paling rapi.',
+          'Jangan pakai foto yang sudah ada tulisan promo, stiker, atau watermark. Semua itu akan ikut ditiru Flow.',
+          'Punya beberapa sisi kemasan? Unggah tampak depan dulu. Sisi lain hanya dipakai kalau adegannya memang memperlihatkan sisi itu.',
+        ],
+      });
+    } else if (asset.id === 'product' && asset.upload && a.contentMode === 'marketing') {
+      steps.push({
+        id: 'step-asset-product-upload',
+        phase: 'aset',
+        title: 'Unggah Foto Produk Asli (Supaya Produk Tampil Sama Persis)',
+        instruction:
+          'Kreator AI akan memegang dan memakai produk dari foto ini. Google Flow meniru kemasan, logo, dan tulisan labelnya, jadi pakai foto produk yang paling jelas.',
+        substeps: [
+          `Siapkan 1 foto ${a.product}: tampak depan lurus, label menghadap kamera, cahaya terang, latar polos, tidak buram, tanpa tangan menutupi label.`,
+          `Klik tombol tanda tambah "+" (${L.addMediaMenu}) di layar proyek Flow.`,
+          `Pilih "${L.menuUpload}", lalu pilih foto ${a.product} tadi dari HP atau laptopmu.`,
+          'Tunggu sampai foto muncul di layar proyek. Foto ini dilampirkan bersama gambar karakter di setiap adegan.',
+        ],
+        buttons: [
+          { label: L.addMediaMenu, kind: 'button' },
+          { label: L.menuUpload, kind: 'menu' },
+        ],
+        credits: 0,
+        tips: [
+          'Produk kecil (lipstik, serum, earbuds)? Foto dari dekat supaya tulisan labelnya terbaca. Produk besar? Pastikan seluruh bentuknya masuk frame.',
+          'Jasa atau aplikasi tanpa produk fisik? Unggah screenshot aplikasi atau logo brand sebagai pengganti foto produk.',
+          'Jangan pakai foto yang sudah ada tulisan promo, stiker, atau watermark. Semua itu akan ikut ditiru Flow.',
+        ],
+      });
+    } else if (asset.id === 'product' && asset.upload) {
       steps.push({
         id: 'step-asset-product-upload',
         phase: 'aset',
@@ -1362,10 +1556,17 @@ export function buildFlowSteps(
         { label: L.startGeneration, kind: 'button' }
       );
     } else {
-      const refList =
-        pack.assets.length > 1
-          ? 'gambar patokan karakter DAN gambar patokan visual topik'
-          : 'gambar patokan visual tadi';
+      const refList = isCinematicAnswers(a)
+        ? a.hasPhoto
+          ? 'FOTO PRODUK ASLI yang tadi diunggah (wajib, jangan dilewati)'
+          : 'gambar packshot produk tadi (wajib, jangan dilewati)'
+        : pack.assets.length > 1
+          ? a.hasPhoto && a.contentMode === 'marketing'
+            ? 'gambar patokan karakter DAN FOTO PRODUK ASLI (keduanya wajib)'
+            : 'gambar patokan karakter DAN gambar patokan visual topik'
+          : a.hasPhoto && a.contentMode === 'marketing'
+            ? 'FOTO PRODUK ASLI yang tadi diunggah (wajib)'
+            : 'gambar patokan visual tadi';
       substeps.push(
         `Klik "${L.settingsTrigger}" → pilih "${L.radioVideo}" → pilih "${L.radioIngredients}" → ukuran "${pack.settings.aspect}" → pada "${L.selectModel}" pilih "${pack.settings.model}" → jumlah "x1".`,
         `Klik tombol "${L.addIngredients}" di kotak bawah, lalu pilih ${refList} (klik "${L.addToPrompt}" bila muncul konfirmasi).`,
@@ -1413,7 +1614,9 @@ export function buildFlowSteps(
       'Masukkan semua klip secara berurutan (Adegan 1 sampai akhir) ke CapCut, Canva, atau fitur Scenebuilder Flow.',
       ep
         ? `Tambahkan tulisan "Part ${ep.number}" di awal dan "Bersambung ke Part ${ep.number + 1}" di akhir, lalu posting dengan caption di bawah.`
-        : `Tambahkan tulisan penutup "${pack.cta}" pada klip terakhir, lalu posting dengan caption di bawah.`,
+        : isCinematicAnswers(a)
+          ? `Di CapCut: tambahkan badge manfaat (${a.advantages.slice(0, 3).join(', ') || 'keunggulan produk'}) di ruang kosong adegan close-up, lalu logo, slogan, dan "${pack.cta}" di packshot penutup. Posting dengan caption di bawah.`
+          : `Tambahkan tulisan penutup "${pack.cta}" pada klip terakhir, lalu posting dengan caption di bawah.`,
     ],
     buttons: [
       { label: L.moreOptions, kind: 'button' },
@@ -1451,6 +1654,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       a.voice = 'dialog';
     }
   }
+  const cinematic = isCinematicAnswers(a);
 
   const vStyle = VIDEO_STYLES[a.videoStyle || 'real-live'];
   const hookPreset = HOOK_STRATEGIES[a.hookStyle || 'rahasia-pov'];
@@ -1458,9 +1662,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   const model = MODELS[a.quality];
   const activeHookTitle =
     resolvedMode === 'marketing'
-      ? resolvedSelling === 'hard'
-        ? hookPreset.marketingName
-        : hookPreset.softSellingName
+      ? resolvedSelling === 'soft'
+        ? hookPreset.softSellingName
+        : hookPreset.marketingName
       : hookPreset.name;
 
   let productLock =
@@ -1487,7 +1691,10 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     setting: vibe.setting,
     music: MUSIC_EN[a.music] ?? '',
     source: 'offline',
-    ...resolveRealism(vStyle.id, template.id),
+    ...(cinematic ? { commercialLock: buildCommercialLock(a.hasPhoto) } : resolveRealism(vStyle.id, template.id)),
+    ...(!cinematic && resolvedMode === 'marketing' && a.hasPhoto
+      ? { productPhotoLock: buildUgcProductPhotoLock() }
+      : {}),
   };
 
   if (a.cast === 'person') {
@@ -1554,6 +1761,10 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     '{surface}': vibe.surface,
     '{character}': charRef,
     '{character_id}': charId,
+    '{detail}': a.story?.trim()
+      ? `"${a.story.trim().replace(/[.!]+$/, '')}"`
+      : 'its signature ingredients, materials or components',
+    '{detail_id}': a.story?.trim() ? a.story.trim().replace(/[.!]+$/, '') : 'bahan dan detail pilihannya',
   };
 
   const plan = getPlanForDuration(template, a.durationS);
@@ -1568,23 +1779,28 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     const isOpeningHook = i === 0;
 
     // Scene 1 uses our High-Converting Scroll-Stopper Hook Architecture!
-    let shot = isOpeningHook ? hookPreset.shotOverride : r.shot;
-    let camera = isOpeningHook
+    // Iklan sinematik memakai framing produk dari template; jurusnya diterjemahkan ke gerak & cahaya.
+    const useHookFraming = isOpeningHook && !cinematic;
+    let shot = useHookFraming ? hookPreset.shotOverride : r.shot;
+    let camera = useHookFraming
       ? applyPlaceholders(hookPreset.cameraOverride, replacements)
       : r.camera;
-    let cameraId = isOpeningHook ? hookPreset.cameraIdOverride : r.cameraId;
-    let sfx = isOpeningHook ? hookPreset.sfxOverride : r.sfx;
+    let cameraId = useHookFraming ? hookPreset.cameraIdOverride : r.cameraId;
+    let sfx = useHookFraming ? hookPreset.sfxOverride : r.sfx;
     let description = isOpeningHook
       ? `[Hook: ${activeHookTitle}] ${applyPlaceholders(hookPreset.descHookId, replacements)}`
       : applyPlaceholders(r.descId, replacements);
 
+    const hookVisual = cinematic
+      ? CINEMATIC_PRODUCT_HOOKS[hookPreset.id]
+      : applyPlaceholders(hookPreset.visualHookEn, replacements);
     let actionEn = isOpeningHook
-      ? `${applyPlaceholders(hookPreset.visualHookEn, replacements)}. Context: ${applyPlaceholders(r.action, replacements)}`
+      ? `${hookVisual}. Context: ${applyPlaceholders(r.action, replacements)}`
       : applyPlaceholders(r.action, replacements);
 
     const isClosing = i === planRoles.length - 1 && planRoles.length > 1;
 
-    if (!isOpeningHook && i < plan.roles.length - 1 && a.story?.trim()) {
+    if (!cinematic && !isOpeningHook && i < plan.roles.length - 1 && a.story?.trim()) {
       actionEn += ` (narrative context: "${a.story.trim()}")`;
     }
     if (!isOpeningHook && !isClosing && episodeGoal) {
@@ -1611,9 +1827,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       if (isOpeningHook) {
         const hookLineTemplate =
           resolvedMode === 'marketing'
-            ? resolvedSelling === 'hard'
-              ? hookPreset.spokenHookMarketingId
-              : hookPreset.spokenHookSoftId
+            ? resolvedSelling === 'soft'
+              ? hookPreset.spokenHookSoftId
+              : hookPreset.spokenHookMarketingId
             : hookPreset.spokenHookId;
         dialogue = a.customHookLine?.trim() || applyPlaceholders(hookLineTemplate, replacements);
         if (isContinuation) {
@@ -1704,9 +1920,11 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   let hashtags = built.hashtags;
   const modeLabel =
     resolvedMode === 'marketing'
-      ? resolvedSelling === 'hard'
-        ? 'Hard Selling'
-        : 'Soft Selling'
+      ? resolvedSelling === 'sinematik'
+        ? 'Iklan Sinematik'
+        : resolvedSelling === 'hard'
+          ? 'Hard Selling'
+          : 'Soft Selling'
       : 'Konten Kreator';
   const durationLabel = a.durationS === 60 ? '1 menit' : `±${a.durationS} dtk`;
   const seriesLabel = isSeries ? `Seri Part ${episodeNumber} · ` : '';

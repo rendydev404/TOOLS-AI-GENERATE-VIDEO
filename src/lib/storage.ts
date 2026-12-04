@@ -21,7 +21,7 @@ export interface StoredState {
 
 export const DEFAULT_BRAND: BrandPreset = {
   brandName: '',
-  defaultVideoStyle: 'kartun-3d',
+  // No fixed style: the wizard picks per mode (Iklan Produk -> Rekaman HP Kreator, Konten Biasa -> Kartun 3D).
   defaultHookStyle: 'rahasia-pov',
   defaultVibe: 'minimalis',
   defaultMusic: 'santai',

@@ -376,14 +376,17 @@ export function ProjectDetailPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                icon={<UserCheck size={15} strokeWidth={2.5} />}
-                onClick={openCharacterModal}
-              >
-                {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
-              </Button>
+              {/* Iklan sinematik sengaja tanpa presenter, jadi tidak ada karakter untuk dipasang. */}
+              {pack.bible.sellingStyle !== 'sinematik' && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  icon={<UserCheck size={15} strokeWidth={2.5} />}
+                  onClick={openCharacterModal}
+                >
+                  {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
+                </Button>
+              )}
               <a
                 href="https://flow.google.com/?hl=en"
                 target="_blank"
@@ -694,17 +697,19 @@ export function ProjectDetailPage() {
             <div className="neo-card rounded-2xl px-4 py-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                  Cukup <strong>1x Salin & Tempel</strong> per adegan — kunci karakter sudah otomatis menyatu di dalam setiap prompt.
+                  Cukup <strong>1x Salin & Tempel</strong> per adegan — {pack.bible.sellingStyle === 'sinematik' ? 'kunci foto produk' : 'kunci karakter'} sudah otomatis menyatu di dalam setiap prompt.
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={<UserCheck size={13} strokeWidth={2.4} />}
-                    onClick={openCharacterModal}
-                  >
-                    {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
-                  </Button>
+                  {pack.bible.sellingStyle !== 'sinematik' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<UserCheck size={13} strokeWidth={2.4} />}
+                      onClick={openCharacterModal}
+                    >
+                      {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
+                    </Button>
+                  )}
                   <CopyButton
                     text={exportPackAsText(pack)}
                     onCopy={copyText}

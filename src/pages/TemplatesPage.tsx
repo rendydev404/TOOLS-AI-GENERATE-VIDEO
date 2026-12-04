@@ -6,7 +6,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button, SegmentedControl, Tag } from '@/components/ui/Primitives';
 import { TemplateSequenceStrip } from '@/components/ui/StoryVisuals';
 
-type ModeFilter = 'semua' | 'creator' | 'soft' | 'hard';
+type ModeFilter = 'semua' | 'creator' | 'soft' | 'hard' | 'sinematik';
 
 export function TemplatesPage() {
   const navigate = useNavigate();
@@ -27,7 +27,7 @@ export function TemplatesPage() {
             {templates.length} Format Alur Video Siap Pakai
           </h1>
           <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
-            Pilih format <strong>Konten Biasa (Kreator)</strong>, <strong>Soft Selling (Halus)</strong>, atau <strong>Hard Selling (Langsung)</strong>.
+            Pilih format <strong>Konten Biasa (Kreator)</strong>, <strong>Soft Selling (Halus)</strong>, <strong>Hard Selling (Langsung)</strong>, atau <strong>Sinematik Produk</strong>.
           </p>
         </div>
 
@@ -51,6 +51,11 @@ export function TemplatesPage() {
               label: 'Hard Selling',
               count: templates.filter((t) => t.sellingStyle === 'hard').length,
             },
+            {
+              value: 'sinematik',
+              label: 'Sinematik',
+              count: templates.filter((t) => t.sellingStyle === 'sinematik').length,
+            },
           ]}
         />
 
@@ -65,9 +70,11 @@ export function TemplatesPage() {
                   <h2 className="text-[17px] font-bold text-[var(--text-primary)]">{tpl.name}</h2>
                   <Tag tone={tpl.mode === 'marketing' ? 'purple' : 'brand'}>
                     {tpl.mode === 'marketing'
-                      ? tpl.sellingStyle === 'hard'
-                        ? 'Hard Selling'
-                        : 'Soft Selling'
+                      ? tpl.sellingStyle === 'sinematik'
+                        ? 'Sinematik'
+                        : tpl.sellingStyle === 'hard'
+                          ? 'Hard Selling'
+                          : 'Soft Selling'
                       : tpl.category}
                   </Tag>
                 </div>

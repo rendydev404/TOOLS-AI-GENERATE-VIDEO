@@ -68,7 +68,7 @@ export function AppShell({
                 StudioFlow
               </div>
               <div className="mt-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent-purple)]">
-                PROMPT DIRECTOR
+                IKLAN UGC AI
               </div>
             </div>
           </Link>

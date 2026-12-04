@@ -33,9 +33,10 @@ const BASE_ANSWERS: Answers = {
 };
 
 describe('Rangkai Director Engine', () => {
-  it('generates complete offline prompt packs for all 14 templates (6 Creator + 4 Soft Selling + 4 Hard Selling) across 15s, 20s, 30s, and 60s', () => {
+  it('generates complete offline prompt packs for all 16 templates (6 Creator + 4 Soft + 4 Hard + 2 Sinematik) across 15s, 20s, 30s, and 60s', () => {
     const templates = getAllTemplates();
-    expect(templates.length).toBe(14);
+    expect(templates.length).toBe(16);
+    expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'sinematik').length).toBe(2);
     expect(templates.filter((t) => t.mode === 'creator').length).toBe(6);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'soft').length).toBe(4);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'hard').length).toBe(4);
@@ -227,7 +228,8 @@ describe('Rangkai Director Engine', () => {
   });
 
   it('enforces rich 8-second spoken scripts and position-aware opening/closing tone cues across every scene', () => {
-    const templates = getAllTemplates();
+    // Sinematik templates use product-commercial pacing; they are covered in their own describe block.
+    const templates = getAllTemplates().filter((t) => t.sellingStyle !== 'sinematik');
     const emojiRegex = /[\p{Extended_Pictographic}\uFE0F]/u;
 
     for (const tpl of templates) {
@@ -394,5 +396,105 @@ describe('Video berseri (episode)', () => {
     const newLast = edited.scenes[edited.scenes.length - 1];
     expect(edited.episode?.cliffhangerId).toBe(newLast.dialogue);
     expect(edited.scenes[0].prompt).toContain('Episode 5 Cold Open');
+  });
+});
+
+describe('Iklan Produk Sinematik', () => {
+  const tvc = getTemplateById('iklan-sinematik-produk')!;
+  const cinematicAnswers: Answers = {
+    ...BASE_ANSWERS,
+    product: 'Bubur Bayi Salmon Labu Madu',
+    contentMode: 'marketing',
+    sellingStyle: 'sinematik',
+    hasPhoto: true,
+    story: 'salmon segar dan labu madu',
+    advantages: ['11 vitamin', 'Tinggi zat besi'],
+    videoStyle: 'iklan-studio',
+    voice: 'dialog',
+    cast: 'person',
+    characterId: 'sinta',
+    durationS: 30,
+  };
+
+  it('locks the product to the real photo, drops the presenter and uses a narrator', () => {
+    const pack = generateOfflinePack(tvc, cinematicAnswers);
+    expect(pack.bible.sellingStyle).toBe('sinematik');
+    expect(pack.bible.characterLock).toBeUndefined();
+    expect(pack.bible.commercialLock).toContain('PRODUCT FIDELITY LOCK');
+    expect(pack.assets.map((x) => x.id)).toEqual(['product']);
+    expect(pack.assets[0].upload).toBe(true);
+    for (const sc of pack.scenes) {
+      expect(sc.prompt).toContain('exact 1:1 replica of the attached real product photo');
+      expect(sc.prompt).toContain("the ONLY lettering allowed is the product's own printed label");
+      expect(sc.prompt).toContain('off-screen narrator only');
+      expect(sc.prompt).not.toContain('NO TEXT OF ANY KIND');
+      expect(sc.prompt).not.toContain('LOCKED CHARACTER IDENTITY');
+    }
+    // The ingredients the user typed drive the close-ups.
+    expect(pack.scenes[1].prompt).toContain('"salmon segar dan labu madu"');
+    // Scene 1 keeps product framing: the hook becomes light & camera motion, not a creator lean-in.
+    expect(pack.scenes[0].shot).toBe('low-angle hero product shot, 50mm lens');
+    expect(pack.scenes[0].prompt).toContain('PATTERN INTERRUPT');
+    expect(pack.scenes[0].prompt).not.toContain('lean-in toward the camera');
+    // The final scene ends on a still packshot.
+    expect(pack.scenes[pack.scenes.length - 1].prompt).toContain('locked-off still hold');
+  });
+
+  it('gives a strict photo-upload step and attaches the photo in every scene step', () => {
+    const pack = generateOfflinePack(tvc, cinematicAnswers);
+    const upload = pack.steps.find((s) => s.id === 'step-asset-product-upload');
+    expect(upload?.title).toContain('Foto Produk Asli');
+    expect(upload?.substeps[0]).toContain('label menghadap kamera');
+    const sceneSteps = pack.steps.filter((s) => s.phase === 'scene');
+    expect(sceneSteps).toHaveLength(pack.scenes.length);
+    for (const st of sceneSteps) {
+      expect(st.substeps.join(' ')).toContain('FOTO PRODUK ASLI');
+    }
+    expect(pack.summary).toContain('Iklan Sinematik');
+  });
+
+  it('falls back to an AI packshot reference when there is no photo', () => {
+    const pack = generateOfflinePack(tvc, { ...cinematicAnswers, hasPhoto: false });
+    expect(pack.assets[0].upload).toBe(false);
+    expect(pack.assets[0].prompt).toContain('studio packshot');
+    expect(pack.bible.commercialLock).toContain('PRODUCT CONSISTENCY LOCK');
+  });
+});
+
+describe('UGC dengan foto produk asli', () => {
+  const ugc = getTemplateById('ugc-affiliate')!;
+  const ugcAnswers: Answers = {
+    ...BASE_ANSWERS,
+    contentMode: 'marketing',
+    sellingStyle: 'soft',
+    hasPhoto: true,
+    videoStyle: 'real-ugc',
+    voice: 'dialog',
+    cast: 'person',
+    characterId: 'sinta',
+  };
+
+  it('makes the creator hold the exact product from the photo and lets its label show', () => {
+    const pack = generateOfflinePack(ugc, ugcAnswers);
+    expect(pack.bible.characterLock).toBeTruthy();
+    expect(pack.bible.productPhotoLock).toContain('exact 1:1 replica of the attached real product photo');
+    for (const sc of pack.scenes) {
+      expect(sc.prompt).toContain('front label turned toward the camera');
+      expect(sc.prompt).toContain("the ONLY lettering allowed is the product's own printed label");
+      expect(sc.prompt).not.toContain('NO TEXT OF ANY KIND');
+      expect(sc.prompt).toContain('LOCKED CHARACTER IDENTITY');
+    }
+    const upload = pack.steps.find((s) => s.id === 'step-asset-product-upload');
+    expect(upload?.title).toContain('Foto Produk Asli');
+    const sceneSteps = pack.steps.filter((s) => s.phase === 'scene');
+    for (const st of sceneSteps) {
+      expect(st.substeps.join(' ')).toContain('gambar patokan karakter DAN FOTO PRODUK ASLI');
+    }
+  });
+
+  it('keeps the old no-text prompt when the seller has no product photo', () => {
+    const pack = generateOfflinePack(ugc, { ...ugcAnswers, hasPhoto: false });
+    expect(pack.bible.productPhotoLock).toBeUndefined();
+    expect(pack.scenes[0].prompt).toContain('NO TEXT OF ANY KIND');
   });
 });

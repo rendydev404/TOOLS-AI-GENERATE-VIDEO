@@ -2454,5 +2454,357 @@
         ]
       }
     }
+  },
+  {
+    "id": "iklan-sinematik-produk",
+    "mode": "marketing",
+    "sellingStyle": "sinematik",
+    "name": "Iklan Produk Sinematik (Ala Iklan TV)",
+    "description": "Foto produkmu jadi iklan kelas TV: reveal produk, close-up bahan, tekstur, momen pemakaian, sampai packshot penutup. Tanpa presenter, suara narator.",
+    "category": "Marketing",
+    "badge": "Dari Foto Produk",
+    "available": true,
+    "art": "produk",
+    "cast": "product",
+    "roles": [
+      {
+        "role": "reveal",
+        "label": "Reveal Produk",
+        "art": "hook",
+        "descId": "{product} muncul megah di tengah frame, dikelilingi {detail_id}, cahaya menyapu kemasannya.",
+        "action": "cinematic hero reveal of {product} standing perfectly upright and centered on {surface} with its front label facing the camera, surrounded by {detail}; a soft beam of light sweeps across the packaging from left to right while fine dust particles drift through the air; the product itself never moves, bends or changes",
+        "shot": "low-angle hero product shot, 50mm lens",
+        "camera": "slow motorized push-in with a subtle parallax arc",
+        "cameraId": "Push-in",
+        "dialogue": "Kenalin {product}, dibuat untuk kamu yang mau {adv1} tanpa kompromi. Dari pandangan pertama saja, kualitasnya sudah langsung kelihatan berbeda.",
+        "sfx": "deep cinematic whoosh rising into a soft shimmer"
+      },
+      {
+        "role": "bahan",
+        "label": "Bahan & Komponen Pilihan",
+        "art": "manfaat",
+        "descId": "Close-up slow motion {detail_id} yang jadi rahasia di balik {product}.",
+        "action": "macro slow-motion shot of {detail}, the key ingredients, materials or components behind {product}, arranged beautifully on {surface}, tiny droplets and fine texture catching the light, with {product} softly visible in the background bokeh",
+        "shot": "macro shot, 100mm macro lens, shallow depth of field",
+        "camera": "slow lateral dolly slide",
+        "cameraId": "Slide",
+        "dialogue": "Rahasianya ada di {detail_id} pilihan yang diproses dengan teliti. Itulah yang bikin {product} terasa beda sejak pertama kali dicoba.",
+        "sfx": "delicate organic foley with a gentle airy whoosh"
+      },
+      {
+        "role": "proses",
+        "label": "Proses & Keahlian",
+        "art": "tpl-story",
+        "descId": "Proses pembuatan atau perakitan {product} yang rapi dan presisi.",
+        "action": "cinematic slow-motion process shot showing how {product} comes together: {detail} being prepared, poured, mixed or assembled with precision under warm directional light, every movement clean and deliberate",
+        "shot": "close-up, 85mm lens",
+        "camera": "slow overhead crane drifting down",
+        "cameraId": "Crane",
+        "dialogue": "Setiap tahap dikerjakan dengan standar yang ketat, supaya yang sampai ke tanganmu selalu konsisten. Nggak ada langkah yang dilewatkan begitu saja.",
+        "sfx": "crisp tactile process foley in slow motion"
+      },
+      {
+        "role": "tekstur",
+        "label": "Tekstur & Hasil Nyata",
+        "art": "manfaat",
+        "descId": "Close-up tekstur atau hasil pemakaian {product}, sisi frame dikosongkan untuk teks manfaat.",
+        "action": "extreme close-up of {product} in use revealing its real texture or result in slow motion (a spoonful lifted, a pour, a press or a swipe), with generous clean empty space on one side of the frame reserved for benefit callouts that will be added later in editing",
+        "shot": "extreme close-up, 85mm lens, high-speed slow-motion look",
+        "camera": "slow tilt-up tracking the motion",
+        "cameraId": "Slow motion",
+        "dialogue": "Lihat sendiri hasilnya, {advantages}. Detail yang biasanya cuma dijanjikan, di sini benar-benar kelihatan nyata.",
+        "sfx": "satisfying close-up texture foley"
+      },
+      {
+        "role": "momen",
+        "label": "Momen Pemakaian",
+        "art": "produk",
+        "descId": "Momen hangat saat {product} dinikmati atau dipakai sehari-hari.",
+        "action": "warm lifestyle moment: a happy person naturally enjoying {product} in a bright clean home, the product package placed clearly in frame with its label identical to the reference, genuine candid smile, never talking to the camera",
+        "shot": "medium shot, 50mm lens",
+        "camera": "gentle smooth gimbal drift",
+        "cameraId": "Tracking",
+        "dialogue": "Bukan cuma soal kualitas, tapi juga momen kecil yang bikin hari jadi lebih baik. {product} hadir menemani keseharianmu dengan cara yang sederhana.",
+        "sfx": "soft warm home ambience"
+      },
+      {
+        "role": "manfaat",
+        "label": "Sorotan Keunggulan",
+        "art": "manfaat",
+        "descId": "{product} berputar perlahan, cahaya menyorot {advantages}.",
+        "action": "{product} rotating slowly on a hidden turntable on {surface}, light gliding across the packaging to highlight {advantages_en}, clean empty space around the product for floating benefit badges added later in editing",
+        "shot": "medium close-up, 85mm lens",
+        "camera": "smooth slow 180-degree orbit",
+        "cameraId": "Orbit",
+        "dialogue": "Dengan keunggulan {adv_all}, {product} menjawab semua yang kamu cari dalam satu pilihan. Praktis, terpercaya, dan siap dipakai kapan saja.",
+        "sfx": "clean refined studio ambience with a light rising tone"
+      },
+      {
+        "role": "detail",
+        "label": "Detail Kemasan",
+        "art": "produk",
+        "descId": "Close-up logo, label, dan finishing kemasan {product} setajam aslinya.",
+        "action": "macro pass across the {product} packaging showing the logo, label print and material finish razor-sharp and exactly as in the reference, light catching the edges",
+        "shot": "macro shot, 100mm macro lens",
+        "camera": "slow lateral slide",
+        "cameraId": "Slide",
+        "dialogue": "Setiap detailnya dikerjakan serius, dari kemasan sampai isi di dalamnya. Kualitas yang bisa kamu lihat dan rasakan sendiri.",
+        "sfx": "subtle crisp packaging foley"
+      },
+      {
+        "role": "ajakan",
+        "label": "Packshot Penutup",
+        "art": "ajakan",
+        "descId": "Packshot akhir {product} tegak di tengah, ruang kosong di atas untuk slogan & \"{cta}\".",
+        "action": "final hero packshot: {product} front-facing, perfectly upright and centered on {surface} with {detail} arranged neatly around it, logo and label crisp and fully legible, clean empty space in the upper third for the slogan and call-to-action added later in editing",
+        "shot": "eye-level hero packshot, 50mm lens",
+        "camera": "slow dolly-in that eases into a locked-off still hold for the final 2 seconds",
+        "cameraId": "Dolly-in",
+        "dialogue": "Saatnya pilih yang terbaik untuk kamu dan keluarga. {product}, kualitas yang langsung terasa di setiap pemakaian. {cta}!",
+        "sfx": "soft final logo chime"
+      }
+    ],
+    "plans": {
+      "15": {
+        "roles": [
+          "reveal",
+          "tekstur",
+          "ajakan"
+        ],
+        "durations": [
+          5,
+          5,
+          5
+        ]
+      },
+      "20": {
+        "roles": [
+          "reveal",
+          "bahan",
+          "tekstur",
+          "ajakan"
+        ],
+        "durations": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "30": {
+        "roles": [
+          "reveal",
+          "bahan",
+          "tekstur",
+          "momen",
+          "ajakan"
+        ],
+        "durations": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "60": {
+        "roles": [
+          "reveal",
+          "bahan",
+          "proses",
+          "tekstur",
+          "momen",
+          "manfaat",
+          "detail",
+          "ajakan"
+        ],
+        "durations": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          6,
+          6
+        ]
+      }
+    }
+  },
+  {
+    "id": "hero-packshot-premium",
+    "mode": "marketing",
+    "sellingStyle": "sinematik",
+    "name": "Hero Packshot Premium (Teaser Launching)",
+    "description": "Produk saja, tanpa orang: siluet misterius, sapuan cahaya, produk melayang, orbit 360 derajat. Cocok untuk launching, produk premium, dan iklan brand.",
+    "category": "Marketing",
+    "badge": "Tanpa Orang",
+    "available": true,
+    "art": "toast",
+    "cast": "product",
+    "roles": [
+      {
+        "role": "siluet",
+        "label": "Siluet Misterius",
+        "art": "hook",
+        "descId": "Frame gelap, siluet {product} perlahan terlihat lewat garis cahaya tipis.",
+        "action": "frame opens in near darkness, a thin rim of light slowly traces the silhouette of {product} standing perfectly upright on {surface}, building anticipation before the label is revealed; the product never moves or changes",
+        "shot": "low-angle hero product shot, 85mm lens",
+        "camera": "very slow push-in",
+        "cameraId": "Push-in",
+        "dialogue": "Ada yang baru, dan kali ini beda dari yang pernah kamu lihat. Perhatikan baik-baik, karena {product} siap mengubah standar.",
+        "sfx": "low cinematic drone with a soft heartbeat pulse"
+      },
+      {
+        "role": "sapuan",
+        "label": "Sapuan Cahaya",
+        "art": "produk",
+        "descId": "Cahaya menyapu kemasan {product} dari kiri ke kanan, label terbaca jelas.",
+        "action": "a slow sweep of light travels across {product} from left to right, revealing the full front label, logo and colors exactly as in the reference, glossy reflections gliding over the surface",
+        "shot": "medium close-up, 85mm lens",
+        "camera": "locked-off frame while the light moves",
+        "cameraId": "Statis",
+        "dialogue": "Desainnya dibuat untuk menarik perhatian, tapi kualitasnya yang bikin orang bertahan. Setiap sisi {product} punya cerita sendiri.",
+        "sfx": "smooth light-sweep shimmer"
+      },
+      {
+        "role": "macro",
+        "label": "Macro Material",
+        "art": "manfaat",
+        "descId": "Close-up material, tekstur, dan finishing {product}.",
+        "action": "extreme macro pass over the material, texture and finish of {product}, razor-sharp details and precise edges catching the light, the label print staying perfectly sharp and unchanged",
+        "shot": "macro shot, 100mm macro lens",
+        "camera": "slow lateral slide",
+        "cameraId": "Slide",
+        "dialogue": "Dari dekat, kerapian detailnya makin terasa, dan itu yang bikin {product} terasa premium. Ini bukan sekadar tampilan, ini soal {adv1}.",
+        "sfx": "subtle crisp material foley"
+      },
+      {
+        "role": "elemen",
+        "label": "Dunia Produk",
+        "art": "tpl-story",
+        "descId": "{product} di tengah elemen khasnya ({detail_id}) yang bergerak dinamis.",
+        "action": "{product} stays perfectly still at the center while {detail} swirl and splash around it in elegant slow motion, the elements never covering the front label",
+        "shot": "medium shot, 50mm lens",
+        "camera": "slow orbit around the still product",
+        "cameraId": "Orbit",
+        "dialogue": "Terinspirasi dari {detail_id}, setiap elemen dipilih untuk satu tujuan: {advantages}. Semuanya menyatu sempurna di dalam {product}.",
+        "sfx": "elegant slow-motion splash and swirl foley"
+      },
+      {
+        "role": "levitasi",
+        "label": "Produk Melayang",
+        "art": "produk",
+        "descId": "{product} melayang dan berputar pelan di udara, latar bersih.",
+        "action": "{product} levitates gently above {surface} and rotates slowly in mid-air with soft shadows below, keeping its exact shape, proportions and label",
+        "shot": "medium close-up, 85mm lens",
+        "camera": "smooth slow tilt-up",
+        "cameraId": "Slow motion",
+        "dialogue": "Ringan dipandang, kuat di kualitas, dan dibuat untuk dipakai setiap hari. Inilah alasan {product} layak jadi pilihanmu.",
+        "sfx": "airy floating hum"
+      },
+      {
+        "role": "logo",
+        "label": "Close-up Logo & Label",
+        "art": "produk",
+        "descId": "Close-up logo dan tulisan label {product}, tajam dan sama persis dengan foto.",
+        "action": "slow macro glide across the logo and printed label of {product}, every letter razor-sharp and identical to the reference photo, a soft glint of light passing over the brand name",
+        "shot": "macro shot, 100mm macro lens",
+        "camera": "slow lateral slide",
+        "cameraId": "Slide",
+        "dialogue": "Nama yang bisa kamu percaya, dengan kualitas yang konsisten dari pertama sampai terakhir. Begitulah {product} menjaga janjinya.",
+        "sfx": "subtle glint shimmer"
+      },
+      {
+        "role": "orbit",
+        "label": "Orbit 360°",
+        "art": "manfaat",
+        "descId": "Kamera mengitari {product}, memperlihatkan semua sisi dan keunggulannya.",
+        "action": "polished 360-degree orbit around {product} standing upright on {surface} with refined rim lighting, highlighting {advantages_en}, clean empty space around it for benefit callouts added later in editing",
+        "shot": "medium close-up, 85mm lens",
+        "camera": "smooth continuous 360-degree orbit",
+        "cameraId": "Orbit",
+        "dialogue": "Lihat dari sudut mana pun, {product} tetap tampil meyakinkan dengan keunggulan {adv_all}. Semua yang kamu butuhkan, ada di sini.",
+        "sfx": "refined studio ambience with a rising tone"
+      },
+      {
+        "role": "ajakan",
+        "label": "Packshot Penutup",
+        "art": "ajakan",
+        "descId": "Packshot akhir {product}, logo jelas, ruang kosong untuk slogan & \"{cta}\".",
+        "action": "final hero packshot: {product} front-facing, perfectly upright and centered on {surface}, logo and label crisp and fully legible, clean empty space in the upper third for the slogan and call-to-action added later in editing",
+        "shot": "eye-level hero packshot, 50mm lens",
+        "camera": "slow dolly-in that eases into a locked-off still hold for the final 2 seconds",
+        "cameraId": "Dolly-in",
+        "dialogue": "Sekarang giliran kamu yang merasakannya. {product}, dibuat untuk yang tahu kualitas. {cta}!",
+        "sfx": "soft final logo chime"
+      }
+    ],
+    "plans": {
+      "15": {
+        "roles": [
+          "siluet",
+          "sapuan",
+          "ajakan"
+        ],
+        "durations": [
+          5,
+          5,
+          5
+        ]
+      },
+      "20": {
+        "roles": [
+          "siluet",
+          "macro",
+          "orbit",
+          "ajakan"
+        ],
+        "durations": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "30": {
+        "roles": [
+          "siluet",
+          "sapuan",
+          "macro",
+          "orbit",
+          "ajakan"
+        ],
+        "durations": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "60": {
+        "roles": [
+          "siluet",
+          "sapuan",
+          "macro",
+          "elemen",
+          "levitasi",
+          "logo",
+          "orbit",
+          "ajakan"
+        ],
+        "durations": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          6,
+          6
+        ]
+      }
+    }
   }
 ]

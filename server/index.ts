@@ -335,8 +335,9 @@ app.post('/api/director/enrich', async (c) => {
     const selectedHook = HOOK_STRATEGIES[normalized.hookStyle || 'rahasia-pov'];
     const isMarketing = normalized.contentMode === 'marketing';
     const isHardSelling = isMarketing && normalized.sellingStyle === 'hard';
+    const isCinematic = isMarketing && normalized.sellingStyle === 'sinematik';
     const activeHookTitle = isMarketing
-      ? isHardSelling
+      ? isHardSelling || isCinematic
         ? selectedHook.marketingName
         : selectedHook.softSellingName
       : selectedHook.name;
@@ -347,7 +348,15 @@ app.post('/api/director/enrich', async (c) => {
           '- Treat the input topic strictly as general creator content — NEVER write online-shop sales copy, promos, or packaging descriptions.',
           '- Spoken lines ("dialogueId") MUST sound like a charismatic Indonesian content creator speaking casually to viewers ("aku / kamu / kita", intriguing insights, natural storytelling).',
         ]
-      : isHardSelling
+      : isCinematic
+        ? [
+            '1. CINEMATIC PRODUCT COMMERCIAL (MODE = MARKETING · IKLAN SINEMATIK):',
+            '- This is a premium TV-style product commercial built from the real product photo uploaded by the user. The product is the hero of every scene; nobody speaks to the camera.',
+            '- Spoken lines ("dialogueId") are an off-screen Indonesian narrator voice-over: confident, warm, premium brand copy (never "aku/gue", never affiliate slang, never fake claims or invented certifications).',
+            '- "actionEn" must describe the product shown exactly as in the reference photo (same packaging, label, logo, colors). Never ask for the product to change shape, open in impossible ways, or show new printed text. Use "storyNote" from the user as the real ingredients/materials for close-ups.',
+            '- Leave clean empty space in close-up and final packshot frames for benefit badges and slogan that the user adds in editing. The final scene ends on a still, front-facing packshot.',
+          ]
+        : isHardSelling
         ? [
             '1. DIRECT-RESPONSE HARD SELLING VOICE (MODE = MARKETING · HARD SELLING):',
             '- Go straight to the point from second 0.0! Spotlight the product/service immediately, showcase concrete proof of its advantages, create strong urgency/desire, and close with a decisive purchase/conversion CTA.',
@@ -358,6 +367,13 @@ app.post('/api/director/enrich', async (c) => {
             '- ANTI-SKIP RULE: Open the first 70% of the video like organic everyday storytelling, relatable POV, or helpful education WITHOUT sounding like an ad or pushing a sale early!',
             '- Introduce the product/service naturally near the middle-to-end as what personally helped the creator, and close with a gentle, friendly, non-pushy recommendation ("kalau penasaran boleh cek di bio ya").',
           ];
+
+    const productPhotoDirective =
+      isMarketing && !isCinematic && normalized.hasPhoto
+        ? [
+            '- REAL PRODUCT PHOTO ATTACHED: whenever the product appears, the creator holds or uses the exact product from the photo with the front label facing the camera. Never describe a different package, color or label, and never cover the logo with fingers.',
+          ]
+        : [];
 
     const isSeries = normalized.seriesMode === 'series';
     const episodeNumber = normalized.episodeNumber ?? 1;
@@ -395,13 +411,16 @@ app.post('/api/director/enrich', async (c) => {
 
     const systemPrompt = [
       isMarketing
-        ? isHardSelling
+        ? isCinematic
+          ? 'You are StudioFlow Master Product Commercial Director (TV-grade product cinematography) & Veo 3.1 Director.'
+          : isHardSelling
           ? 'You are StudioFlow Master Direct-Response Hard-Selling Commercial & Veo 3.1 Director.'
           : 'You are StudioFlow Master Organic Soft-Selling Storyteller, UGC Creator & Veo 3.1 Director.'
         : 'You are StudioFlow Master Content Creator Scriptwriter & Veo 3.1 Director for TikTok, Reels, YouTube Shorts, and YouTube.',
       'Follow this strict Content Strategy & Prompt Engineering Hierarchy:',
       '',
       ...voiceDirective,
+      ...productPhotoDirective,
       '',
       '2. VISUAL MEDIUM LOCK (NON-NEGOTIABLE):',
       `- Every scene and reference asset MUST strictly render in "${selectedVideoStyle.name}" (${selectedVideoStyle.mediumLock}).`,
@@ -422,7 +441,7 @@ app.post('/api/director/enrich', async (c) => {
       '- STAY 100% ON-CONTEXT & ZERO REPETITION: Pack every scene with real, concrete insight, steps, examples, mechanisms, or product proof directly grounded in the user\'s "product", "advantages", and "storyNote". Never repeat the same point across two scenes; every scene MUST advance the story by one distinct step.',
       '- SEAMLESS SCENE-TO-SCENE FLOW: Write all scenes as ONE continuous script divided into 8-second chapters. Middle scenes (idx >= 1) MUST NEVER restart with greetings ("Halo", "Hai guys") — instead start with natural conversational Indonesian connectors ("Nah, ...", "Masalahnya, ...", "Kenapa bisa gitu? ...", "Menariknya lagi, ...", "Dari situ baru kerasa ...", "Terus kalau dilihat ...") that directly pick up the thought from the previous scene and lead smoothly into the next scene!',
       '- OPENING & CLOSING TONE PER 8-SECOND SCENE (MUST FIT 0.3s - 7.5s CLEANLY):',
-      `  * Scene idx 0 (Opening Hook — "${activeHookTitle}"): Execute ${selectedHook.visualHookEn}. Open 0.0s-3.0s with an immediate scroll-stopping hook sentence, immediately followed (3.0s-7.4s) by a second curiosity-deepening bridging sentence (total 20-25 words) whose ending pulls smoothly into Scene 1 without sounding finished.`,
+      `  * Scene idx 0 (Opening Hook — "${activeHookTitle}"): Execute ${isCinematic ? 'a scroll-stopping PRODUCT reveal (light, motion and camera only, no person)' : selectedHook.visualHookEn}. Open 0.0s-3.0s with an immediate scroll-stopping hook sentence, immediately followed (3.0s-7.4s) by a second curiosity-deepening bridging sentence (total 20-25 words) whose ending pulls smoothly into Scene 1 without sounding finished.`,
       '  * Middle Scenes (0 < idx < last): Open smoothly continuing the exact energy and train of thought of the prior scene, deliver rich concrete substance in the middle, and finish the second sentence with a natural forward-leaning handoff toward the next scene (total 20-26 words).',
       '  * Final Scene (idx == last): Open smoothly continuing from the previous scene, deliver a satisfying takeaway/payoff tying back to the topic/product, and land the user\'s "cta" naturally with a warm, decisive, complete closing cadence (total 20-25 words — NEVER just a bare CTA phrase).',
       '- 8-SECOND VISUAL PROGRESSION IN "actionEn": Structure every scene\'s "actionEn" so the visual motion stays alive across all 8 seconds (opening beat 0-2.5s -> core expressive gesture/demonstration 2.5-6.5s -> smooth visual settle/transition beat 6.5-8.0s) with ZERO on-screen text or static freeze.',

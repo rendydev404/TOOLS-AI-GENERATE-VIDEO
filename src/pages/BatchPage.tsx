@@ -117,15 +117,17 @@ export function BatchPage() {
   const { brand, upsertProject, pushToast } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [contentMode, setContentMode] = useState<ContentMode>('creator');
+  const [contentMode, setContentMode] = useState<ContentMode>(brand.defaultContentMode ?? 'marketing');
   const [sellingStyle, setSellingStyle] = useState<SellingStyle>('soft');
   const templates = useMemo(
     () => getTemplatesByMode(contentMode, contentMode === 'marketing' ? sellingStyle : undefined),
     [contentMode, sellingStyle]
   );
-  const [templateId, setTemplateId] = useState('storytelling-konten');
+  const [templateId, setTemplateId] = useState(
+    brand.defaultContentMode === 'creator' ? 'storytelling-konten' : 'ugc-affiliate'
+  );
   const [videoStyle, setVideoStyle] = useState<VideoStyleId>(
-    brand.defaultVideoStyle || 'kartun-3d'
+    brand.defaultVideoStyle || (brand.defaultContentMode === 'creator' ? 'kartun-3d' : 'real-ugc')
   );
   const [hookStyle, setHookStyle] = useState<HookStrategyId>(
     brand.defaultHookStyle || 'rahasia-pov'
@@ -231,7 +233,7 @@ export function BatchPage() {
         vibe: brand.defaultVibe || 'hangat',
         music: brand.defaultMusic || 'santai',
         cast: tpl.cast,
-        voice: tpl.cast === 'person' ? 'dialog' : 'none',
+        voice: tpl.cast === 'person' ? 'dialog' : sellingStyle === 'sinematik' && contentMode === 'marketing' ? 'narasi' : 'none',
         durationS,
         aspect,
         quality,
@@ -393,8 +395,8 @@ export function BatchPage() {
                 if (nextTpls[0]) setTemplateId(nextTpls[0].id);
               }}
               items={[
+                { value: 'marketing', label: 'Iklan Produk (UGC)' },
                 { value: 'creator', label: 'Konten Biasa (Kreator)' },
-                { value: 'marketing', label: 'Mode Marketing (Jualan)' },
               ]}
             />
             {contentMode === 'marketing' && (
@@ -404,10 +406,13 @@ export function BatchPage() {
                   setSellingStyle(nextStyle);
                   const nextTpls = getTemplatesByMode('marketing', nextStyle);
                   if (nextTpls[0]) setTemplateId(nextTpls[0].id);
+                  // Iklan sinematik dari foto produk paling bagus di style Iklan TV.
+                  if (nextStyle === 'sinematik') setVideoStyle('iklan-studio');
                 }}
                 items={[
                   { value: 'soft', label: 'Soft Selling' },
                   { value: 'hard', label: 'Hard Selling' },
+                  { value: 'sinematik', label: 'Sinematik' },
                 ]}
               />
             )}

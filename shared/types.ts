@@ -1,9 +1,10 @@
 export type ContentMode = 'creator' | 'marketing';
-export type SellingStyle = 'soft' | 'hard';
+/** 'sinematik' = iklan produk ala iklan TV dari foto produk asli, tanpa presenter. */
+export type SellingStyle = 'soft' | 'hard' | 'sinematik';
 export type QualityTier = 'hemat' | 'seimbang' | 'terbaik';
 export type AspectRatio = '9:16' | '16:9';
 export type VibeId = 'hangat' | 'mewah' | 'ceria' | 'sinematik' | 'minimalis' | 'retro';
-export type MusicChoice = 'santai' | 'upbeat' | 'akustik' | 'none';
+export type MusicChoice = 'santai' | 'upbeat' | 'akustik' | 'sinematik' | 'none';
 export type CastChoice = 'product' | 'person';
 export type VoiceChoice = 'none' | 'dialog' | 'narasi';
 export type DurationChoice = 15 | 20 | 30 | 60;
@@ -129,6 +130,10 @@ export interface Bible {
   negativeExtra?: string;
   /** Kunci kesinambungan seri (episode ke-N dari judul seri). */
   seriesLock?: string;
+  /** Iklan sinematik: kunci kemiripan produk dengan foto asli + arahan iklan TV (tidak boleh ditimpa LLM). */
+  commercialLock?: string;
+  /** Video UGC/marketing dengan foto produk asli: kreator memegang produk yang sama persis dengan foto. */
+  productPhotoLock?: string;
 }
 
 export interface Asset {

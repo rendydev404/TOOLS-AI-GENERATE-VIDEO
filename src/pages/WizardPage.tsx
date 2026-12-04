@@ -8,6 +8,7 @@ import {
   Box,
   Camera,
   Check,
+  Clapperboard,
   Compass,
   Eye,
   Film,
@@ -31,6 +32,7 @@ import {
   CHARACTERS,
   CREATOR_ANGLE_SUGGESTIONS,
   CREATOR_CTA_SUGGESTIONS,
+  CINEMATIC_CTA_SUGGESTIONS,
   HARD_SELLING_CTA_SUGGESTIONS,
   HOOK_STRATEGIES,
   MARKETING_ADVANTAGE_SUGGESTIONS,
@@ -123,6 +125,32 @@ const HOOK_ORDER: HookStrategyId[] = [
   'bukti-langsung',
 ];
 
+const SOFT_CTA_DEFAULT = 'Yang penasaran sama yang aku pakai, infonya aku taruh di bio ya';
+const HARD_CTA_DEFAULT = 'Klik keranjang kuning sekarang mumpung masih promo';
+
+function defaultCtaFor(selling: SellingStyle): string {
+  if (selling === 'sinematik') return CINEMATIC_CTA_SUGGESTIONS[0];
+  return selling === 'hard' ? HARD_CTA_DEFAULT : SOFT_CTA_DEFAULT;
+}
+
+/** Iklan sinematik: produk jadi bintang. Style iklan TV, narator, tanpa presenter, foto produk asli. */
+const CINEMATIC_DEFAULTS: Partial<Answers> = {
+  videoStyle: 'iklan-studio',
+  voice: 'narasi',
+  cast: 'product',
+  hasPhoto: true,
+  music: 'sinematik',
+  hookStyle: 'visual-kejutan',
+};
+
+/** Kembali dari sinematik ke gaya UGC: kreator bicara dengan kamera HP. */
+const UGC_DEFAULTS: Partial<Answers> = {
+  videoStyle: 'real-ugc',
+  voice: 'dialog',
+  cast: 'person',
+  music: 'santai',
+};
+
 export function WizardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -154,31 +182,32 @@ export function WizardPage() {
   const [templateId, setTemplateId] = useState<string>(() => {
     if (existingDraft) return existingDraft.templateId;
     if (initialTemplateObj) return initialTemplateObj.id;
-    return 'storytelling-konten';
+    // Default: iklan produk gaya UGC (review jujur affiliate).
+    return brand.defaultContentMode === 'creator' ? 'storytelling-konten' : 'ugc-affiliate';
   });
 
   const [answers, setAnswers] = useState<Answers>(() => {
     if (existingDraft) return existingDraft.answers;
     const startMode: ContentMode =
-      initialTemplateObj?.mode ?? brand.defaultContentMode ?? 'creator';
+      initialTemplateObj?.mode ?? brand.defaultContentMode ?? 'marketing';
     const isMkt = startMode === 'marketing';
     const startSelling: SellingStyle = initialTemplateObj?.sellingStyle ?? 'soft';
+    const startCinematic = isMkt && startSelling === 'sinematik';
     return {
       contentMode: startMode,
       sellingStyle: isMkt ? startSelling : undefined,
       product: brand.brandName && isMkt ? `${brand.brandName} ` : '',
-      hasPhoto: false,
+      // Iklan produk: arahkan pakai foto produk asli supaya produk di video sama persis.
+      hasPhoto: isMkt,
       productLockCustom: '',
       advantages: isMkt
         ? ['Praktis & cepat', 'Mudah dipakai']
         : ['Fakta jarang diketahui', 'Penjelasan simpel'],
       cta: isMkt
-        ? startSelling === 'hard'
-          ? 'Klik keranjang kuning sekarang mumpung masih promo'
-          : 'Yang penasaran sama yang aku pakai, infonya aku taruh di bio ya'
+        ? defaultCtaFor(startSelling)
         : brand.defaultCta || 'Menurut kamu gimana? Tulis di kolom komentar',
       story: '',
-      videoStyle: brand.defaultVideoStyle || (isMkt ? 'real-live' : 'kartun-3d'),
+      videoStyle: brand.defaultVideoStyle || (isMkt ? 'real-ugc' : 'kartun-3d'),
       hookStyle: brand.defaultHookStyle || 'rahasia-pov',
       customHookLine: '',
       vibe: brand.defaultVibe || 'minimalis',
@@ -194,6 +223,7 @@ export function WizardPage() {
       seriesMode: 'single',
       seriesTitle: '',
       episodeGoal: '',
+      ...(startCinematic ? CINEMATIC_DEFAULTS : {}),
     };
   });
 
@@ -222,11 +252,10 @@ export function WizardPage() {
       advantages: nextIsMkt
         ? ['Praktis & cepat', 'Mudah dipakai']
         : ['Fakta jarang diketahui', 'Penjelasan simpel'],
-      cta: nextIsMkt
-        ? nextSelling === 'hard'
-          ? 'Klik keranjang kuning sekarang mumpung masih promo'
-          : 'Yang penasaran sama yang aku pakai, infonya aku taruh di bio ya'
-        : 'Menurut kamu gimana? Tulis di kolom komentar',
+      cta: nextIsMkt ? defaultCtaFor(nextSelling) : 'Menurut kamu gimana? Tulis di kolom komentar',
+      hasPhoto: nextIsMkt,
+      ...(nextIsMkt && nextSelling === 'sinematik' ? CINEMATIC_DEFAULTS : {}),
+      ...(!nextIsMkt && prev.sellingStyle === 'sinematik' ? { voice: 'dialog' as const, cast: 'person' as const } : {}),
     }));
   };
 
@@ -240,10 +269,9 @@ export function WizardPage() {
       ...prev,
       contentMode: 'marketing',
       sellingStyle: nextSelling,
-      cta:
-        nextSelling === 'hard'
-          ? 'Klik keranjang kuning sekarang mumpung masih promo'
-          : 'Yang penasaran sama yang aku pakai, infonya aku taruh di bio ya',
+      cta: defaultCtaFor(nextSelling),
+      ...(nextSelling === 'sinematik' ? CINEMATIC_DEFAULTS : {}),
+      ...(nextSelling !== 'sinematik' && prev.sellingStyle === 'sinematik' ? UGC_DEFAULTS : {}),
     }));
   };
 
@@ -410,10 +438,13 @@ export function WizardPage() {
   const activeSuggestionPool = isMarketing
     ? MARKETING_ADVANTAGE_SUGGESTIONS
     : CREATOR_ANGLE_SUGGESTIONS;
+  const isCinematic = isMarketing && sellingStyle === 'sinematik';
   const activeCtaSuggestions = isMarketing
-    ? sellingStyle === 'hard'
-      ? HARD_SELLING_CTA_SUGGESTIONS
-      : SOFT_SELLING_CTA_SUGGESTIONS
+    ? isCinematic
+      ? CINEMATIC_CTA_SUGGESTIONS
+      : sellingStyle === 'hard'
+        ? HARD_SELLING_CTA_SUGGESTIONS
+        : SOFT_SELLING_CTA_SUGGESTIONS
     : CREATOR_CTA_SUGGESTIONS;
 
   const allAdvantageChips = useMemo(() => {
@@ -543,7 +574,7 @@ export function WizardPage() {
                   1. Pilih jenis konten & alur videonya
                 </h1>
                 <p className="mt-1 text-[14px] font-medium text-[var(--text-secondary)]">
-                  Pilih dulu mau bikin <strong>Konten Biasa (Kreator)</strong> atau <strong>Mode Marketing (Jualan)</strong>.
+                  Pilih dulu mau bikin <strong>Iklan Produk (UGC)</strong> atau <strong>Konten Biasa (Kreator)</strong>.
                 </p>
               </div>
 
@@ -554,14 +585,14 @@ export function WizardPage() {
                 onChange={handleSwitchMode}
                 items={[
                   {
+                    value: 'marketing',
+                    label: 'Iklan Produk (UGC)',
+                    sub: 'Review kreator, promo, before-after & affiliate',
+                  },
+                  {
                     value: 'creator',
                     label: 'Konten Biasa (Kreator)',
                     sub: 'Cerita, edukasi, fakta, opini & POV general',
-                  },
-                  {
-                    value: 'marketing',
-                    label: 'Mode Marketing (Jualan)',
-                    sub: 'Promosi produk, jasa, aplikasi & affiliate',
                   },
                 ]}
               />
@@ -573,7 +604,11 @@ export function WizardPage() {
                       Pilih gaya pembawaan marketing:
                     </span>
                     <Tag tone="purple">
-                      {sellingStyle === 'soft' ? 'Halus & Anti-Skip' : 'Langsung & Promo'}
+                      {sellingStyle === 'soft'
+                        ? 'Halus & Anti-Skip'
+                        : sellingStyle === 'sinematik'
+                          ? 'Dari Foto Produk'
+                          : 'Langsung & Promo'}
                     </Tag>
                   </div>
                   <SegmentedControl<SellingStyle>
@@ -584,13 +619,18 @@ export function WizardPage() {
                     items={[
                       {
                         value: 'soft',
-                        label: 'Soft Selling (Halus)',
-                        sub: 'Cerita / edukasi dulu, produk masuk natural di akhir',
+                        label: 'Soft Selling',
+                        sub: 'Cerita dulu, produk di akhir',
                       },
                       {
                         value: 'hard',
-                        label: 'Hard Selling (Langsung)',
-                        sub: 'To-the-point pamer keunggulan, bukti & ajakan beli',
+                        label: 'Hard Selling',
+                        sub: 'Langsung pamer & ajak beli',
+                      },
+                      {
+                        value: 'sinematik',
+                        label: 'Sinematik',
+                        sub: 'Foto produk jadi iklan TV',
                       },
                     ]}
                   />
@@ -881,18 +921,18 @@ export function WizardPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-display text-[15.5px] font-bold text-[var(--text-primary)]">
                             {isMarketing
-                              ? sellingStyle === 'hard'
-                                ? hk.marketingName
-                                : hk.softSellingName
+                              ? sellingStyle === 'soft'
+                                ? hk.softSellingName
+                                : hk.marketingName
                               : hk.name}
                           </span>
                           <Tag tone={selected ? 'purple' : 'neutral'}>{hk.tag}</Tag>
                         </div>
                         <p className="mt-1 text-[13.5px] font-semibold text-[var(--text-primary)] leading-snug">
                           {isMarketing
-                            ? sellingStyle === 'hard'
-                              ? hk.marketingShortDesc
-                              : hk.softSellingShortDesc
+                            ? sellingStyle === 'soft'
+                              ? hk.softSellingShortDesc
+                              : hk.marketingShortDesc
                             : hk.shortDesc}
                         </p>
                         <p className="mt-1 text-[12px] font-medium text-[var(--text-secondary)]">
@@ -926,18 +966,22 @@ export function WizardPage() {
                 <div className="flex flex-wrap items-center gap-1.5 mb-2">
                   <Tag tone="purple">
                     {isMarketing
-                      ? sellingStyle === 'hard'
-                        ? 'Marketing · Hard Selling'
-                        : 'Marketing · Soft Selling'
+                      ? sellingStyle === 'sinematik'
+                        ? 'Marketing · Iklan Sinematik'
+                        : sellingStyle === 'hard'
+                          ? 'Marketing · Hard Selling'
+                          : 'Marketing · Soft Selling'
                       : 'Konten Biasa (Kreator)'}
                   </Tag>
                   <Tag tone="brand">{currentVideoStyle.name}</Tag>
                   {isSeries && <Tag>Seri · Part 1</Tag>}
                 </div>
                 <h1 className="font-display text-[22px] sm:text-[25px] font-bold text-[var(--text-primary)]">
-                  {isMarketing
-                    ? '4. Apa produk / layanan & karakter iklannya?'
-                    : '4. Apa topik bahasan & karakter videonya?'}
+                  {isCinematic
+                    ? '4. Produk apa yang mau dijadikan iklan sinematik?'
+                    : isMarketing
+                      ? '4. Apa produk / layanan & karakter iklannya?'
+                      : '4. Apa topik bahasan & karakter videonya?'}
                 </h1>
                 <p className="mt-1 text-[13.5px] font-medium text-[var(--text-secondary)]">
                   {isMarketing
@@ -1008,18 +1052,22 @@ export function WizardPage() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                  {isMarketing
-                    ? 'Target pembeli / masalah yang diselesaikan · opsional'
-                    : 'Inti cerita / konteks singkat yang mau disampaikan · opsional'}
+                  {isCinematic
+                    ? 'Bahan, komponen, atau elemen khas produk · sangat disarankan'
+                    : isMarketing
+                      ? 'Target pembeli / masalah yang diselesaikan · opsional'
+                      : 'Inti cerita / konteks singkat yang mau disampaikan · opsional'}
                 </label>
                 <input
                   type="text"
                   value={answers.story || ''}
                   onChange={(e) => updateAnswer('story', e.target.value)}
                   placeholder={
-                    isMarketing
-                      ? 'Contoh: Membantu pekerja sibuk merapikan catatan keuangan otomatis tanpa ribet...'
-                      : 'Contoh: Bahas alasan kenapa notifikasi HP bikin cepat lelah dan tips mengatasinya...'
+                    isCinematic
+                      ? 'Contoh: salmon segar dan labu madu · biji kopi arabika sangrai · daun teh hijau dan madu'
+                      : isMarketing
+                        ? 'Contoh: Membantu pekerja sibuk merapikan catatan keuangan otomatis tanpa ribet...'
+                        : 'Contoh: Bahas alasan kenapa notifikasi HP bikin cepat lelah dan tips mengatasinya...'
                   }
                   className="h-11 w-full rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
@@ -1098,29 +1146,104 @@ export function WizardPage() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                  Gambar patokan visual di Google Flow
+                  {isCinematic
+                    ? 'Foto produk untuk Google Flow'
+                    : isMarketing
+                      ? 'Produk mau tampil di video? Pakai foto produk asli'
+                      : 'Gambar patokan visual di Google Flow'}
                 </label>
                 <SegmentedControl<'buatkan' | 'punya'>
                   fullWidth
                   tall
                   value={answers.hasPhoto ? 'punya' : 'buatkan'}
                   onChange={(v) => updateAnswer('hasPhoto', v === 'punya')}
-                  items={[
-                    {
-                      value: 'buatkan',
-                      label: 'Buatkan Gambar Patokan',
-                      sub: `Gaya ${currentVideoStyle.name} · Gratis`,
-                    },
-                    {
-                      value: 'punya',
-                      label: 'Pakai Gambar Sendiri',
-                      sub: 'Unggah aset / foto ke Flow',
-                    },
-                  ]}
+                  items={
+                    isCinematic
+                      ? [
+                          {
+                            value: 'punya',
+                            label: 'Pakai Foto Produk Asli',
+                            sub: 'Disarankan · label & logo sama persis',
+                          },
+                          {
+                            value: 'buatkan',
+                            label: 'Buatkan Packshot AI',
+                            sub: 'Kalau belum punya foto · gratis',
+                          },
+                        ]
+                      : isMarketing
+                        ? [
+                            {
+                              value: 'punya',
+                              label: 'Pakai Foto Produk Asli',
+                              sub: 'Dipegang kreator · sama persis',
+                            },
+                            {
+                              value: 'buatkan',
+                              label: 'Tanpa Foto Produk',
+                              sub: 'AI buatkan patokan · hanya mirip',
+                            },
+                          ]
+                        : [
+                          {
+                            value: 'buatkan',
+                            label: 'Buatkan Gambar Patokan',
+                            sub: `Gaya ${currentVideoStyle.name} · Gratis`,
+                          },
+                          {
+                            value: 'punya',
+                            label: 'Pakai Gambar Sendiri',
+                            sub: 'Unggah aset / foto ke Flow',
+                          },
+                        ]
+                  }
                 />
+                {isCinematic && answers.hasPhoto && (
+                  <div className="mt-1 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--brand-soft)] p-3.5">
+                    <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--text-primary)]">
+                      <Camera size={15} strokeWidth={2.5} />
+                      Syarat foto produk supaya iklannya mirip aslinya
+                    </div>
+                    <ul className="mt-2 grid gap-1 text-[12.5px] font-semibold leading-snug text-[var(--text-secondary)] sm:grid-cols-2">
+                      {[
+                        'Tampak depan lurus, label menghadap kamera',
+                        'Cahaya terang merata, tidak buram',
+                        'Latar polos, tanpa tangan atau jari',
+                        'Tanpa stiker promo, tulisan, atau watermark',
+                      ].map((t) => (
+                        <li key={t} className="flex items-start gap-1.5">
+                          <Check size={13} strokeWidth={3} className="mt-[2px] shrink-0 text-[var(--accent-purple)]" />
+                          {t}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {isMarketing && !answers.hasPhoto && (
+                  <p className="mt-1 text-[12.5px] font-semibold leading-snug text-[var(--text-secondary)]">
+                    {isCinematic ? 'Packshot AI' : 'Produk buatan AI'} hanya mirip, bukan sama persis. Untuk iklan yang dipakai
+                    jualan, pakai foto produk asli.
+                  </p>
+                )}
               </div>
 
+              {isCinematic && (
+                <div className="flex items-start gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[var(--border-strong)] bg-[var(--brand-primary)] text-[#111111]">
+                    <Clapperboard size={17} strokeWidth={2.4} />
+                  </span>
+                  <div>
+                    <div className="text-[14px] font-bold text-[var(--text-primary)]">Produk jadi bintang, tanpa presenter</div>
+                    <p className="mt-0.5 text-[12.5px] font-semibold leading-snug text-[var(--text-secondary)]">
+                      Iklan sinematik memakai suara narator. Setiap prompt mengunci bentuk kemasan, logo, dan tulisan label
+                      sesuai foto, lalu menyisakan ruang kosong untuk teks manfaat dan slogan yang kamu tambahkan saat edit.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* LOCKED CHARACTER CONSISTENCY SECTION */}
+              {!isCinematic && (
               <div className="flex flex-col gap-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-[14px] font-bold text-[var(--text-primary)]">
@@ -1256,6 +1379,7 @@ export function WizardPage() {
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 
@@ -1357,7 +1481,9 @@ export function WizardPage() {
                       }));
                     }}
                     options={[
-                      { value: 'dialog', label: 'Karakter Bicara (Lip-Sync)' },
+                      ...(isCinematic
+                        ? []
+                        : [{ value: 'dialog' as VoiceChoice, label: 'Karakter Bicara (Lip-Sync)' }]),
                       { value: 'narasi', label: 'Suara Narator (Voice-Over)' },
                       { value: 'none', label: 'Tanpa Suara Bicara' },
                     ]}
