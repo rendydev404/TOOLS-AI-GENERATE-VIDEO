@@ -6,6 +6,22 @@ export type AspectRatio = '9:16' | '16:9';
 export type VibeId = 'hangat' | 'mewah' | 'ceria' | 'sinematik' | 'minimalis' | 'retro';
 export type MusicChoice = 'santai' | 'upbeat' | 'akustik' | 'sinematik' | 'none';
 export type CastChoice = 'product' | 'person';
+/** Cara produk tampil di video: dipegang/ditunjukkan, atau dipakai di badan (pakaian & aksesoris). */
+export type ProductUse = 'hold' | 'wear';
+/** Bagian badan tempat produk dipakai. */
+export type WearSlot =
+  | 'atasan'
+  | 'bawahan'
+  | 'terusan'
+  | 'hijab'
+  | 'topi'
+  | 'alas-kaki'
+  | 'tas'
+  | 'jam-perhiasan'
+  | 'kacamata';
+/** Sumber orang di video: karakter jadi, ciri ditulis sendiri, atau foto avatar yang diunggah pengguna. */
+export type AvatarSource = 'preset' | 'custom' | 'photo';
+export type AvatarGender = 'female' | 'male';
 export type VoiceChoice = 'none' | 'dialog' | 'narasi';
 export type DurationChoice = 15 | 20 | 30 | 60;
 /** 'single' = video sekali jadi, 'series' = video berseri yang bisa dilanjut per episode. */
@@ -71,6 +87,11 @@ export interface Answers {
   category?: string;
   hasPhoto: boolean;
   productLockCustom?: string;
+  /** Bawaan 'hold'. 'wear' = avatar memakai produk (baju, hijab, sepatu, dll.). */
+  productUse?: ProductUse;
+  wearSlot?: WearSlot;
+  /** Id foto produk yang disimpan di browser (IndexedDB), untuk ditampilkan & diunduh lagi di panduan. */
+  productPhotoId?: string;
   advantages: string[];
   cta: string;
   story?: string;
@@ -82,6 +103,12 @@ export interface Answers {
   cast: CastChoice;
   characterId?: string;
   characterCustom?: string;
+  /** Bawaan: 'custom' bila characterId === 'custom', selain itu 'preset'. */
+  avatarSource?: AvatarSource;
+  /** Id foto avatar yang disimpan di browser (IndexedDB). */
+  avatarPhotoId?: string;
+  /** Dipakai untuk suara bila orangnya dari foto avatar. */
+  avatarGender?: AvatarGender;
   voice: VoiceChoice;
   durationS: DurationChoice;
   aspect: AspectRatio;
@@ -145,6 +172,10 @@ export interface Bible {
   commercialLock?: string;
   /** Video UGC/marketing dengan foto produk asli: kreator memegang produk yang sama persis dengan foto. */
   productPhotoLock?: string;
+  /** Produk dipakai di badan: kunci cara memakai + bagian badan (menggantikan "dipegang"). */
+  wearLock?: string;
+  /** Orangnya dari foto avatar yang diunggah pengguna. */
+  avatarFromPhoto?: boolean;
 }
 
 export interface Asset {
@@ -208,6 +239,8 @@ export interface GuideStep {
   promptLabel?: string;
   credits: number;
   tips: string[];
+  /** Foto dari sistem yang ditampilkan di langkah ini (dengan tombol unduh). */
+  photos?: Array<'avatar' | 'product'>;
 }
 
 export interface Pack {

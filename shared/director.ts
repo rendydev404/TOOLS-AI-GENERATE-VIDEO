@@ -17,6 +17,7 @@ import type {
   Template,
   VibeId,
   VideoStyleId,
+  WearSlot,
 } from './types';
 
 // ---------- 1. Gaya Visual Video (Render & Medium Style) ----------
@@ -750,11 +751,38 @@ export function resolveRealism(
   return {};
 }
 
+export interface CharacterAssetOptions {
+  /** Produk dipakai di badan: gambar acuan langsung memakai produk dari foto. */
+  wear?: { product: string; slot: WearSlot };
+  /** Orangnya dari foto avatar yang diunggah. */
+  fromAvatarPhoto?: boolean;
+}
+
 export function buildCharacterAssetPrompt(
   characterLock: string,
   vStyle: VideoStylePreset,
-  palette?: string
+  palette?: string,
+  opts: CharacterAssetOptions = {}
 ): string {
+  if (opts.wear || opts.fromAvatarPhoto) {
+    const slot = opts.wear ? WEAR_SLOTS[opts.wear.slot] ?? WEAR_SLOTS.atasan : null;
+    const who = opts.fromAvatarPhoto
+      ? 'the original character from the attached person photo, keeping their face shape, hairstyle, skin tone and eyewear'
+      : `an original fictional character: ${characterLock}`;
+    const wearing = opts.wear && slot
+      ? `, wearing "${opts.wear.product}" from the attached product photo ${slot.wornEn}, exactly the same color, material, cut, print and logo placement as the photo, ${slot.outfitEn}`
+      : '';
+    const framing = slot?.fullBody
+      ? 'full-body standing pose from head to shoes'
+      : 'waist-up pose with the upper outfit clearly visible';
+    const look =
+      vStyle.id === 'real-ugc'
+        ? `candid smartphone photo, ${vStyle.assetStyleEn}, plain lived-in room background, natural skin texture`
+        : `${vStyle.assetStyleEn}, solid clean neutral background${palette ? ` matching ${palette}` : ''}`;
+    return cleanSingleLinePrompt(
+      `Character reference image of ${who}${wearing}, ${framing}, facing the camera naturally, ${look}, no text, no watermark.`
+    );
+  }
   if (vStyle.id === 'real-ugc') {
     return cleanSingleLinePrompt(
       `Candid smartphone photo of an original fictional character: ${characterLock}, rendered as ${vStyle.assetStyleEn}, waist-up facing the phone camera naturally with hair and upper outfit clearly visible, plain lived-in room background, natural skin texture, no text, no watermark.`
@@ -797,6 +825,152 @@ const PRODUCT_LABEL_NEG_END =
 /** UGC & marketing berkarakter: kreator memegang produk asli dari foto, label menghadap kamera. */
 export function buildUgcProductPhotoLock(): string {
   return 'PRODUCT FROM PHOTO (HIGHEST PRIORITY FOR THE PRODUCT): whenever the product appears it matches the attached product photo: same packaging shape, size relative to the hand, label layout, logo, brand name, printed text and colors; the character holds or uses it naturally with the front label turned toward the camera and fingers never covering the logo; do not redesign, re-letter, mirror, resize, duplicate or morph it';
+}
+
+// ---------- Produk dipakai di badan (pakaian & aksesoris) ----------
+export interface WearSlotPreset {
+  id: WearSlot;
+  label: string;
+  examples: string;
+  /** Cara memakai, disambung setelah nama produk. */
+  wornEn: string;
+  /** Gerak memamerkan produk yang dipakai, ditambahkan ke aksi adegan yang menampilkan produk. */
+  showEn: string;
+  /** Sisa pakaian supaya tidak bentrok dengan produk. */
+  outfitEn: string;
+  /** Gambar acuan: setengah badan atau seluruh badan. */
+  fullBody: boolean;
+}
+
+export const WEAR_SLOTS: Record<WearSlot, WearSlotPreset> = {
+  atasan: {
+    id: 'atasan',
+    label: 'Atasan',
+    examples: 'Kaos, kemeja, jaket, hoodie',
+    wornEn: 'as their top',
+    showEn: 'turning slightly and smoothing the fabric so the fit, fabric and any print on the chest are clearly visible',
+    outfitEn: 'paired with plain simple neutral bottoms, and no other jacket, scarf or layer covers it',
+    fullBody: false,
+  },
+  bawahan: {
+    id: 'bawahan',
+    label: 'Bawahan',
+    examples: 'Celana, rok',
+    wornEn: 'as their bottoms',
+    showEn: 'stepping back so the frame shows them from waist to shoes, turning to show the cut, length and fit',
+    outfitEn: 'paired with a plain simple neutral top that does not cover the waistband',
+    fullBody: true,
+  },
+  terusan: {
+    id: 'terusan',
+    label: 'Dress / gamis',
+    examples: 'Dress, gamis, setelan',
+    wornEn: 'as their full outfit',
+    showEn: 'in a full-body frame turning gently so the drape, length and details are clearly visible',
+    outfitEn: 'and no other garment covers it',
+    fullBody: true,
+  },
+  hijab: {
+    id: 'hijab',
+    label: 'Hijab',
+    examples: 'Hijab, kerudung, pashmina',
+    wornEn: 'neatly as their hijab',
+    showEn: 'gently adjusting the hijab near the face so its color, fabric and drape are clearly visible',
+    outfitEn: 'paired with a plain modest outfit in a neutral color that matches it',
+    fullBody: false,
+  },
+  topi: {
+    id: 'topi',
+    label: 'Topi',
+    examples: 'Topi, kupluk, bucket hat',
+    wornEn: 'on their head',
+    showEn: 'tilting the head slightly so the front of the hat and its logo face the camera',
+    outfitEn: 'with the rest of the outfit plain and neutral',
+    fullBody: false,
+  },
+  'alas-kaki': {
+    id: 'alas-kaki',
+    label: 'Sepatu / sandal',
+    examples: 'Sepatu, sandal, sneakers',
+    wornEn: 'on their feet',
+    showEn: 'with the camera tilting down to the shoes on their feet, then a step forward to show them in motion',
+    outfitEn: 'with plain neutral clothes and the bottoms short or slim enough that the footwear is fully visible',
+    fullBody: true,
+  },
+  tas: {
+    id: 'tas',
+    label: 'Tas',
+    examples: 'Tas, dompet, sling bag',
+    wornEn: 'carried on the shoulder or in the hand the way it is meant to be worn',
+    showEn: 'turning so the front of the bag and its details face the camera',
+    outfitEn: 'with the rest of the outfit plain and neutral',
+    fullBody: false,
+  },
+  'jam-perhiasan': {
+    id: 'jam-perhiasan',
+    label: 'Jam tangan / perhiasan',
+    examples: 'Jam, kalung, cincin, anting',
+    wornEn: 'on the wrist, neck, ears or fingers where it belongs',
+    showEn: 'raising the hand or turning toward the camera so the piece catches the light in a clear close-up',
+    outfitEn: 'and no other watch or jewelry is worn',
+    fullBody: false,
+  },
+  kacamata: {
+    id: 'kacamata',
+    label: 'Kacamata',
+    examples: 'Kacamata, sunglasses',
+    wornEn: 'on their face',
+    showEn: 'gently adjusting the frames and turning the head so the frame shape is clearly visible',
+    outfitEn: 'replacing any eyewear described for the character',
+    fullBody: false,
+  },
+};
+
+export const WEAR_SLOT_ORDER: WearSlot[] = [
+  'atasan',
+  'bawahan',
+  'terusan',
+  'hijab',
+  'topi',
+  'alas-kaki',
+  'tas',
+  'jam-perhiasan',
+  'kacamata',
+];
+
+/** Iklan produk yang dipakai di badan dan ada orangnya (bukan iklan ala TV). */
+export function isWearAnswers(a: Pick<Answers, 'contentMode' | 'sellingStyle' | 'productUse' | 'cast'>): boolean {
+  return a.contentMode === 'marketing' && a.sellingStyle !== 'sinematik' && a.productUse === 'wear' && a.cast === 'person';
+}
+
+export function buildWearLock(product: string, slotId: WearSlot): string {
+  const slot = WEAR_SLOTS[slotId] ?? WEAR_SLOTS.atasan;
+  return `WORN PRODUCT (HIGHEST PRIORITY FOR THE PRODUCT): the character is WEARING "${product}" ${slot.wornEn}, never just holding it up or showing it on a hanger; it matches the attached product image exactly: same color, fabric or material, cut and silhouette, print, graphic or text, logo and its placement, and fit on the body; WARDROBE OVERRIDE: this product replaces the matching part of the outfit described for the character, ${slot.outfitEn}; it looks identical in every scene; do not redesign, recolor, re-letter, mirror, resize or morph it`;
+}
+
+/** Bagian badan yang menggantikan pakaian utama: baju bawaan karakter jadi dibuang supaya tidak bentrok. */
+const OUTFIT_SLOTS: WearSlot[] = ['atasan', 'bawahan', 'terusan', 'hijab'];
+
+/** Buang deskripsi pakaian dari kunci karakter jadi ("..., wearing a navy overshirt ..."), wajah & rambut tetap. */
+export function stripOutfitFromLock(lock: string, slot: WearSlot): string {
+  if (!OUTFIT_SLOTS.includes(slot)) return lock;
+  const cut = lock.search(/,?\s+wearing\b/i);
+  if (cut < 0) return lock;
+  return `${lock.slice(0, cut)}, dressed in plain simple neutral clothes apart from the promoted product`;
+}
+
+/** Aksi template yang memegang produk diubah jadi memakai produk, lalu ditambah gerak memamerkannya. */
+export function toWearAction(actionTemplate: string, slotId: WearSlot): string {
+  const slot = WEAR_SLOTS[slotId] ?? WEAR_SLOTS.atasan;
+  if (!actionTemplate.includes('{product}')) return actionTemplate;
+  const worn = actionTemplate
+    .replace(
+      /\b(?:holding|holds|hold)\s+\{product\}(?:\s+(?:clearly|closer|steady|up))?(?:\s+(?:toward|towards|to|beside|next to)\s+(?:the\s+|their\s+)?(?:natural\s+)?(?:handheld\s+)?(?:smartphone\s+)?(?:camera|face))?/gi,
+      'wearing {product}'
+    )
+    .replace(/\b(?:demonstrates and uses|demonstrates|uses|using)\s+\{product\}/gi, 'shows off the {product} they are wearing')
+    .replace(/\b(?:while showing|showing|shows|presents|presenting)\s+\{product\}/gi, 'while showing off the {product} they are wearing');
+  return `${worn}, ${slot.showEn}`;
 }
 
 export function isCinematicAnswers(a: Pick<Answers, 'contentMode' | 'sellingStyle'>): boolean {
@@ -917,6 +1091,20 @@ export function normalizeAnswers(input: Answers): Answers {
   }
   if (a.cast !== 'person') {
     a.cast = 'product';
+  }
+  // Produk dipakai di badan hanya untuk iklan produk; bagian badan bawaan: atasan.
+  if (a.contentMode === 'marketing' && a.productUse === 'wear') {
+    if (!a.wearSlot || !WEAR_SLOTS[a.wearSlot]) a.wearSlot = 'atasan';
+  } else {
+    a.productUse = 'hold';
+    a.wearSlot = undefined;
+  }
+  // Foto avatar tanpa fotonya: kembali ke karakter jadi.
+  if (a.avatarSource === 'photo' && !a.avatarPhotoId) {
+    a.avatarSource = 'preset';
+  }
+  if (a.avatarSource === 'photo') {
+    a.avatarGender = a.avatarGender === 'male' ? 'male' : 'female';
   }
   if (!a.cta || !a.cta.trim()) {
     if (a.contentMode === 'marketing') {
@@ -1135,7 +1323,7 @@ export function buildSceneVideoPrompt(
   pacingCtx?: ScenePacingContext
 ): string {
   const cinematic = bible.sellingStyle === 'sinematik';
-  const labelAllowed = cinematic || Boolean(bible.productPhotoLock);
+  const labelAllowed = cinematic || Boolean(bible.productPhotoLock || bible.wearLock);
   const parts: string[] = [labelAllowed ? CINEMATIC_NEG_START : NEGATIVES_START];
   const resolvedPacingCtx: ScenePacingContext | undefined =
     pacingCtx ??
@@ -1167,7 +1355,9 @@ export function buildSceneVideoPrompt(
   if (bible.seriesLock) {
     parts.push(`${bible.seriesLock}.`);
   }
-  if (bible.productPhotoLock) {
+  if (bible.wearLock) {
+    parts.push(`${bible.wearLock}.`);
+  } else if (bible.productPhotoLock) {
     parts.push(`${bible.productPhotoLock}.`);
   }
 
@@ -1227,7 +1417,7 @@ export function buildSceneVideoPrompt(
 
   if (bible.characterLock) {
     parts.push(
-      `${bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END} CHARACTER CONSISTENCY: keep the character's hairstyle, glasses or hijab, skin tone and outfit colors the same in every shot.`
+      `${bible.productPhotoLock || bible.wearLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END} CHARACTER CONSISTENCY: keep the character's hairstyle, glasses or hijab, skin tone and outfit colors the same in every shot.`
     );
   } else {
     parts.push(cinematic ? CINEMATIC_NEG_END : bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END);
@@ -1326,20 +1516,44 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
   }
 
   if (bible.characterLock) {
-    out.push({
-      id: 'character',
-      name: `Gambar Karakter ${bible.characterName || 'Kreator'}`,
-      upload: false,
-      purpose: `Gambar ini jadi acuan ${bible.characterName || 'karakter'} supaya penampilan dan bajunya sama di semua adegan.`,
-      prompt: buildCharacterAssetPrompt(bible.characterLock, vStyle, vibe.palette),
-    });
+    const wear = bible.wearLock && a.wearSlot ? { product: bible.product, slot: a.wearSlot } : undefined;
+    const who = bible.avatarFromPhoto
+      ? 'Avatar'
+      : bible.characterName && bible.characterName !== 'Karakter Utama'
+        ? bible.characterName
+        : 'Karakter';
+    if (bible.avatarFromPhoto && !wear) {
+      // Foto avatar langsung dipakai sebagai bahan adegan; tidak perlu membuat gambar.
+      out.push({
+        id: 'character',
+        name: 'Foto Avatar',
+        upload: true,
+        purpose: 'Foto avatar yang kamu unggah, dipakai di setiap adegan supaya orangnya sama.',
+        prompt: '',
+      });
+    } else {
+      out.push({
+        id: 'character',
+        name: wear ? `Gambar ${who} Memakai Produk` : `Gambar Karakter ${bible.characterName || 'Kreator'}`,
+        upload: false,
+        purpose: wear
+          ? `Satu gambar ${who.toLowerCase()} yang sudah memakai ${bible.product}. Dipakai di semua adegan supaya warna, potongan, dan motifnya sama.`
+          : `Gambar ini jadi acuan ${bible.characterName || 'karakter'} supaya penampilan dan bajunya sama di semua adegan.`,
+        prompt: buildCharacterAssetPrompt(bible.characterLock, vStyle, vibe.palette, {
+          wear,
+          fromAvatarPhoto: bible.avatarFromPhoto,
+        }),
+      });
+    }
   }
 
   out.push({
     id: 'product',
     name: isMarketing
       ? a.hasPhoto
-        ? 'Foto Produk Asli (Dipegang Kreator)'
+        ? bible.wearLock
+          ? 'Foto Produk Asli (Dipakai)'
+          : 'Foto Produk Asli (Dipegang Kreator)'
         : 'Gambar Produk'
       : 'Gambar Referensi',
     upload: a.hasPhoto,
@@ -1486,77 +1700,165 @@ export function buildFlowSteps(
   }
 
   // 2. Foto produk / gambar acuan
-  for (const asset of pack.assets) {
-    if (asset.id === 'product' && asset.upload) {
-      const isProduct = marketing;
+  const avatarPhoto = Boolean(pack.bible.avatarFromPhoto);
+  const wear = Boolean(pack.bible.wearLock);
+  const productAsset = pack.assets.find((x) => x.id === 'product');
+  const charAsset = pack.assets.find((x) => x.id === 'character');
+  const productName = productAsset?.upload ? 'foto produk' : 'gambar produk';
+  const genImageStep = (asset: Asset, refs: string): GuideStep => ({
+    id: `step-asset-${asset.id}`,
+    phase: 'aset',
+    title: `Buat ${asset.name} (Gratis)`,
+    instruction: asset.purpose,
+    substeps: [
+      `Klik ${V.settings}. Pilih "${L.radioImage}", "${aspect}", dan "x1".`,
+      ...(refs ? [`Klik ${V.addIngredients}, lalu pilih ${refs}.`] : []),
+      'Klik "Salin Prompt Ini" di bawah, lalu tempel di kotak ketik Flow.',
+      `Klik ${V.generate}. Gambarnya jadi dalam ±20 detik.`,
+    ],
+    buttons: [
+      settingsBadge,
+      { label: L.radioImage, kind: 'radio' },
+      { label: aspect, kind: 'radio' },
+      ...(refs ? [{ label: '+', hint: 'kiri kotak ketik', kind: 'button' as const }] : []),
+      generateBadge,
+    ],
+    prompt: asset.prompt,
+    promptLabel: `Prompt ${asset.name}`,
+    credits: 0,
+    tips: [
+      wear
+        ? 'Cek gambarnya: warna, motif, dan logo produk harus sama dengan foto. Kalau belum, klik tombol panah lagi (gratis).'
+        : 'Gratis. Kalau kurang pas, klik tombol panah lagi.',
+      flowGuideData.commonTips.policyRejected,
+    ],
+  });
+
+  if (marketing && !cinematic && (avatarPhoto || wear)) {
+    // Alur affiliate: unggah semua foto dulu, lalu (bila perlu) satu gambar acuan yang dipakai semua adegan.
+    const uploads: Array<'avatar' | 'product'> = [];
+    if (avatarPhoto) uploads.push('avatar');
+    if (productAsset?.upload) uploads.push('product');
+    if (uploads.length > 0) {
+      const both = uploads.length === 2;
       steps.push({
-        id: 'step-asset-product-upload',
+        id: 'step-asset-upload',
         phase: 'aset',
-        title: isProduct ? 'Unggah Foto Produk Asli' : 'Unggah Gambar Referensi',
-        instruction: cinematic
-          ? 'Google Flow akan meniru kemasan produk dari foto ini. Pakai foto yang paling jelas.'
-          : isProduct
-            ? 'Karakter di video akan memegang produk dari foto ini. Pakai foto yang paling jelas.'
-            : 'Gambar ini dipakai supaya suasana video sama di semua adegan.',
-        substeps: isProduct
-          ? [
-              `Siapkan 1 foto ${a.product}: tampak depan, label menghadap kamera, terang, dan tidak buram.`,
-              `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
-              `Pilih foto ${a.product} dari HP atau laptop, lalu tunggu sampai muncul.`,
-            ]
-          : [
-              `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
-              'Pilih gambarnya dari HP atau laptop, lalu tunggu sampai muncul.',
-            ],
+        title: both ? 'Unggah 2 Foto: Avatar & Produk' : avatarPhoto ? 'Unggah Foto Avatar' : 'Unggah Foto Produk Asli',
+        instruction: both
+          ? 'Unggah foto yang sama dengan yang kamu pasang di UGC Marketing. Fotonya ada di bawah.'
+          : 'Unggah foto yang sama dengan yang kamu pasang di UGC Marketing. Fotonya ada di bawah.',
+        substeps: [
+          `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
+          both
+            ? 'Pilih foto avatar dan foto produk (boleh dua sekaligus). Tunggu sampai keduanya muncul.'
+            : `Pilih ${avatarPhoto ? 'foto avatar' : 'foto produk'}, lalu tunggu sampai muncul.`,
+        ],
         buttons: [
           { label: '+', hint: 'kanan atas', kind: 'button' },
           { label: L.menuUpload, kind: 'menu' },
         ],
         credits: 0,
-        tips: isProduct
-          ? [
-              'Hindari foto yang ada stiker promo, tulisan tambahan, atau watermark.',
-              'Kemasan ada foto wajah (bayi, model)? Potong fotonya supaya wajahnya tidak ikut.',
-              ...(cinematic ? [] : ['Jualan jasa atau aplikasi? Pakai screenshot aplikasi atau logo.']),
-            ]
-          : ['Pakai gambar yang terang dan jelas.'],
-      });
-    } else {
-      steps.push({
-        id: `step-asset-${asset.id}`,
-        phase: 'aset',
-        title: `Buat ${asset.name} (Gratis)`,
-        instruction: asset.purpose,
-        substeps: [
-          `Klik ${V.settings}. Pilih "${L.radioImage}", "${aspect}", dan "x1".`,
-          'Klik "Salin Prompt Ini" di bawah, lalu tempel di kotak ketik Flow.',
-          `Klik ${V.generate}. Gambarnya jadi dalam ±20 detik.`,
+        tips: [
+          'Fotonya tidak ada di HP atau laptop ini? Klik "Unduh" di bawah foto, lalu unggah file itu.',
+          ...(avatarPhoto
+            ? ['Flow menolak foto avatar? Pakai foto avatar buatan AI atau wajahmu sendiri, jangan foto artis atau orang lain.']
+            : []),
         ],
-        buttons: [
-          settingsBadge,
-          { label: L.radioImage, kind: 'radio' },
-          { label: aspect, kind: 'radio' },
-          generateBadge,
-        ],
-        prompt: asset.prompt,
-        promptLabel: `Prompt ${asset.name}`,
-        credits: 0,
-        tips: isNextEpisode
-          ? [
-              'Gambar ini sudah ada dari part sebelumnya? Lewati langkah ini dan pakai gambar yang sama.',
-              flowGuideData.commonTips.policyRejected,
-            ]
-          : [
-              'Gratis. Kalau kurang pas, klik tombol panah lagi.',
-              flowGuideData.commonTips.policyRejected,
-            ],
+        photos: uploads,
       });
+    }
+    if (productAsset && !productAsset.upload) {
+      steps.push(genImageStep(productAsset, ''));
+    }
+    if (charAsset && !charAsset.upload) {
+      const refs = wear
+        ? avatarPhoto
+          ? `foto avatar dan ${productName}`
+          : productName
+        : avatarPhoto
+          ? 'foto avatar'
+          : '';
+      steps.push(genImageStep(charAsset, refs));
+    }
+  } else {
+    for (const asset of pack.assets) {
+      if (asset.id === 'product' && asset.upload) {
+        const isProduct = marketing;
+        steps.push({
+          id: 'step-asset-product-upload',
+          phase: 'aset',
+          title: isProduct ? 'Unggah Foto Produk Asli' : 'Unggah Gambar Referensi',
+          instruction: cinematic
+            ? 'Google Flow akan meniru kemasan produk dari foto ini. Pakai foto yang paling jelas.'
+            : isProduct
+              ? 'Karakter di video akan memegang produk dari foto ini. Pakai foto yang paling jelas.'
+              : 'Gambar ini dipakai supaya suasana video sama di semua adegan.',
+          substeps: isProduct
+            ? [
+                `Siapkan 1 foto ${a.product}: tampak depan, label menghadap kamera, terang, dan tidak buram.`,
+                `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
+                `Pilih foto ${a.product} dari HP atau laptop, lalu tunggu sampai muncul.`,
+              ]
+            : [
+                `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
+                'Pilih gambarnya dari HP atau laptop, lalu tunggu sampai muncul.',
+              ],
+          buttons: [
+            { label: '+', hint: 'kanan atas', kind: 'button' },
+            { label: L.menuUpload, kind: 'menu' },
+          ],
+          credits: 0,
+          photos: isProduct ? ['product'] : undefined,
+          tips: isProduct
+            ? [
+                'Hindari foto yang ada stiker promo, tulisan tambahan, atau watermark.',
+                'Kemasan ada foto wajah (bayi, model)? Potong fotonya supaya wajahnya tidak ikut.',
+                ...(cinematic ? [] : ['Jualan jasa atau aplikasi? Pakai screenshot aplikasi atau logo.']),
+              ]
+            : ['Pakai gambar yang terang dan jelas.'],
+        });
+      } else {
+        steps.push({
+          id: `step-asset-${asset.id}`,
+          phase: 'aset',
+          title: `Buat ${asset.name} (Gratis)`,
+          instruction: asset.purpose,
+          substeps: [
+            `Klik ${V.settings}. Pilih "${L.radioImage}", "${aspect}", dan "x1".`,
+            'Klik "Salin Prompt Ini" di bawah, lalu tempel di kotak ketik Flow.',
+            `Klik ${V.generate}. Gambarnya jadi dalam ±20 detik.`,
+          ],
+          buttons: [
+            settingsBadge,
+            { label: L.radioImage, kind: 'radio' },
+            { label: aspect, kind: 'radio' },
+            generateBadge,
+          ],
+          prompt: asset.prompt,
+          promptLabel: `Prompt ${asset.name}`,
+          credits: 0,
+          tips: isNextEpisode
+            ? [
+                'Gambar ini sudah ada dari part sebelumnya? Lewati langkah ini dan pakai gambar yang sama.',
+                flowGuideData.commonTips.policyRejected,
+              ]
+            : [
+                'Gratis. Kalau kurang pas, klik tombol panah lagi.',
+                flowGuideData.commonTips.policyRejected,
+              ],
+        });
+      }
     }
   }
 
   // 3. Video per adegan
   const hasCharacter = pack.assets.some((x) => x.id === 'character');
-  const refList = cinematic
+  const refList = wear
+    ? `"${charAsset?.name ?? 'gambar memakai produk'}" dan ${productName}`
+    : avatarPhoto
+      ? `foto avatar dan ${productName}`
+      : cinematic
     ? a.hasPhoto
       ? 'foto produk tadi'
       : 'gambar produk tadi'
@@ -1712,7 +2014,15 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       : {}),
   };
 
-  if (a.cast === 'person') {
+  if (a.cast === 'person' && a.avatarSource === 'photo') {
+    const male = a.avatarGender === 'male';
+    bible.characterName = 'Karakter Utama';
+    bible.avatarFromPhoto = true;
+    bible.characterLock = `Main Character (the original character shown in the attached person reference photo: same face shape, hairstyle, skin tone, eyewear and body build as in that photo; a ${male ? 'young Indonesian man' : 'young Indonesian woman'}), ${vStyle.characterAdapterEn}`;
+    bible.characterVoiceLock = male
+      ? 'consistent clear natural male Indonesian voice timbre'
+      : 'consistent clear natural female Indonesian voice timbre';
+  } else if (a.cast === 'person') {
     if (a.characterCustom?.trim()) {
       const built = buildCustomCharacterLock(a.characterCustom, vStyle);
       bible.characterName = 'Karakter Utama';
@@ -1720,14 +2030,21 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       bible.characterVoiceLock = built.voiceLock;
     } else if (a.characterId && CHARACTERS[a.characterId]) {
       const preset = CHARACTERS[a.characterId];
+      const presetLock = isWearAnswers(a) && a.wearSlot ? stripOutfitFromLock(preset.lock, a.wearSlot) : preset.lock;
       bible.characterName = preset.name;
-      bible.characterLock = `${preset.lock}, ${vStyle.characterAdapterEn}`;
+      bible.characterLock = `${presetLock}, ${vStyle.characterAdapterEn}`;
       bible.characterVoiceLock = preset.voiceLock;
     } else {
       bible.characterName = CHARACTERS.sinta.name;
       bible.characterLock = `${CHARACTERS.sinta.lock}, ${vStyle.characterAdapterEn}`;
       bible.characterVoiceLock = CHARACTERS.sinta.voiceLock;
     }
+  }
+
+  const wear = isWearAnswers(a) && Boolean(bible.characterLock);
+  if (wear) {
+    bible.wearLock = buildWearLock(a.product, a.wearSlot!);
+    delete bible.productPhotoLock;
   }
 
   // ---------- Video berseri: kunci dunia cerita & arah episode ----------
@@ -1815,9 +2132,10 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     const hookVisual = cinematic
       ? CINEMATIC_PRODUCT_HOOKS[hookPreset.id]
       : applyPlaceholders(hookPreset.visualHookEn, replacements);
+    const roleAction = wear ? toWearAction(r.action, a.wearSlot!) : r.action;
     let actionEn = isOpeningHook
-      ? `${hookVisual}. Context: ${applyPlaceholders(r.action, replacements)}`
-      : applyPlaceholders(r.action, replacements);
+      ? `${hookVisual}. Context: ${applyPlaceholders(roleAction, replacements)}`
+      : applyPlaceholders(roleAction, replacements);
 
     const isClosing = i === planRoles.length - 1 && planRoles.length > 1;
 
@@ -2007,10 +2325,13 @@ export function recalculatePack(pack: Pack, answers: Answers): Pack {
   const vibe = VIBES[answers.vibe] ?? VIBES.minimalis;
 
   const updatedAssets = pack.assets.map((asset) => {
-    if (asset.id === 'character' && pack.bible.characterLock) {
+    if (asset.id === 'character' && pack.bible.characterLock && !asset.upload) {
       return {
         ...asset,
-        prompt: buildCharacterAssetPrompt(pack.bible.characterLock, vStyle, vibe.palette),
+        prompt: buildCharacterAssetPrompt(pack.bible.characterLock, vStyle, vibe.palette, {
+          wear: pack.bible.wearLock && answers.wearSlot ? { product: pack.bible.product, slot: answers.wearSlot } : undefined,
+          fromAvatarPhoto: pack.bible.avatarFromPhoto,
+        }),
       };
     }
     return asset;
@@ -2209,6 +2530,8 @@ export function swapPackCharacter(
       characterName: '',
       characterLock: '',
       characterVoiceLock: '',
+      avatarFromPhoto: undefined,
+      wearLock: undefined,
     };
     const nextAssets = pack.assets.filter((a) => a.id !== 'character');
     const nextScenes = pack.scenes.map((sc) => {
@@ -2235,7 +2558,9 @@ export function swapPackCharacter(
   if (selection.mode === 'preset') {
     const preset = CHARACTERS[selection.presetId] ?? CHARACTERS.sinta;
     newName = preset.name;
-    newLock = `${preset.lock}, ${vStyle.characterAdapterEn}`;
+    const presetLock =
+      pack.bible.wearLock && answers.wearSlot ? stripOutfitFromLock(preset.lock, answers.wearSlot) : preset.lock;
+    newLock = `${presetLock}, ${vStyle.characterAdapterEn}`;
     newVoiceLock = preset.voiceLock;
     nextCharId = preset.id;
     nextCharCustom = '';
@@ -2292,14 +2617,19 @@ export function swapPackCharacter(
     characterName: newName,
     characterLock: newLock,
     characterVoiceLock: newVoiceLock,
+    avatarFromPhoto: undefined,
   };
 
+  const wearOpt =
+    nextBible.wearLock && answers.wearSlot ? { product: nextBible.product, slot: answers.wearSlot } : undefined;
   const charAsset: Asset = {
     id: 'character',
-    name: `Gambar Karakter ${newName}`,
+    name: wearOpt ? `Gambar ${newName} Memakai Produk` : `Gambar Karakter ${newName}`,
     upload: false,
-    purpose: `Gambar ini jadi acuan ${newName} supaya penampilan dan bajunya sama di semua adegan.`,
-    prompt: buildCharacterAssetPrompt(newLock, vStyle, vibe.palette),
+    purpose: wearOpt
+      ? `Satu gambar ${newName} yang sudah memakai ${nextBible.product}. Dipakai di semua adegan supaya warna, potongan, dan motifnya sama.`
+      : `Gambar ini jadi acuan ${newName} supaya penampilan dan bajunya sama di semua adegan.`,
+    prompt: buildCharacterAssetPrompt(newLock, vStyle, vibe.palette, { wear: wearOpt }),
   };
 
   const hasCharAsset = pack.assets.some((a) => a.id === 'character');
@@ -2332,6 +2662,7 @@ export function swapPackCharacter(
   const nextAnswers: Answers = {
     ...answers,
     cast: 'person',
+    avatarSource: nextCharId === 'custom' ? 'custom' : 'preset',
     characterId: nextCharId,
     characterCustom: nextCharCustom,
     voice: answers.voice === 'none' ? 'dialog' : answers.voice,

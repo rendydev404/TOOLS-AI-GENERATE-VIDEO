@@ -32,6 +32,7 @@ import {
 import type { Project, Scene } from '@shared/types';
 import { downloadTextFile, generatePackSmart, generateVariationSmart } from '@/lib/api';
 import { FlowScreenHint, flowPartsForStep } from '@/components/ui/FlowScreenHint';
+import { StepPhotos } from '@/components/ui/StepPhotos';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   Button,
@@ -618,6 +619,15 @@ export function ProjectDetailPage() {
                   ))}
                 </ol>
               </div>
+
+              {activeStep.photos && activeStep.photos.length > 0 && (
+                <StepPhotos
+                  kinds={activeStep.photos}
+                  avatarPhotoId={project.answers.avatarPhotoId}
+                  productPhotoId={project.answers.productPhotoId}
+                  productName={project.answers.product}
+                />
+              )}
 
               <FlowScreenHint parts={flowPartsForStep(activeStep)} />
 

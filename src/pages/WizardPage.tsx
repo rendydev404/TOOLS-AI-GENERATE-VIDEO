@@ -44,6 +44,8 @@ import {
   SOFT_SELLING_CTA_SUGGESTIONS,
   VIBES,
   VIDEO_STYLES,
+  WEAR_SLOT_ORDER,
+  WEAR_SLOTS,
 } from '@shared/director';
 import {
   getAllTemplates,
@@ -53,6 +55,9 @@ import {
 } from '@shared/templates';
 import type {
   Answers,
+  AvatarGender,
+  AvatarSource,
+  ProductUse,
   AspectRatio,
   CastChoice,
   ContentMode,
@@ -80,6 +85,7 @@ import {
   Tag,
 } from '@/components/ui/Primitives';
 import { CustomModal, CustomSelect } from '@/components/ui/CustomControls';
+import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { VibePalettePreview } from '@/components/ui/StoryVisuals';
 
 // Tiga langkah untuk orang awam: isi data -> pilih gaya -> ukuran & buat. Pengaturan lanjutan ada di langkah 3,
@@ -281,6 +287,37 @@ export function WizardPage() {
     }));
   };
 
+  const handleSwitchProductUse = (use: ProductUse) => {
+    setAnswers((prev) => ({
+      ...prev,
+      productUse: use,
+      wearSlot: use === 'wear' ? prev.wearSlot ?? 'atasan' : undefined,
+      // Produk yang dipakai butuh orang di video.
+      ...(use === 'wear'
+        ? { cast: 'person' as const, voice: prev.voice === 'none' ? ('dialog' as const) : prev.voice }
+        : {}),
+    }));
+  };
+
+  const avatarSource: AvatarSource =
+    answers.avatarSource ?? (answers.characterId === 'custom' ? 'custom' : 'preset');
+
+  const handleSwitchAvatarSource = (src: AvatarSource) => {
+    setAnswers((prev) => {
+      if (src === 'custom') return { ...prev, avatarSource: 'custom', characterId: 'custom' };
+      if (src === 'preset') {
+        const keep = prev.characterId && prev.characterId !== 'custom';
+        return {
+          ...prev,
+          avatarSource: 'preset',
+          characterId: keep ? prev.characterId : 'sinta',
+          characterCustom: keep ? prev.characterCustom : '',
+        };
+      }
+      return { ...prev, avatarSource: 'photo', avatarGender: prev.avatarGender ?? 'female' };
+    });
+  };
+
   const [customAdvInput, setCustomAdvInput] = useState('');
   const [generating, setGenerating] = useState(false);
   const [previewStyleModal, setPreviewStyleModal] = useState<VideoStyleId | null>(null);
@@ -376,6 +413,11 @@ export function WizardPage() {
       pushToast('Isi nama produk atau topiknya dulu di Langkah 1', 'danger');
       return;
     }
+    if (avatarPhotoMissing) {
+      setStep(2);
+      pushToast('Unggah foto avatar dulu, atau pilih "Karakter jadi"', 'danger');
+      return;
+    }
     setGenerating(true);
     try {
       // A new series always starts at Part 1; later parts are made from the project page.
@@ -416,9 +458,17 @@ export function WizardPage() {
     }
   };
 
+  const avatarPhotoMissing =
+    answers.cast === 'person' && sellingStyle !== 'sinematik' && avatarSource === 'photo' && !answers.avatarPhotoId;
+
   const goNext = () => {
     if (step === 1 && !answers.product.trim()) {
       pushToast(isMarketing ? 'Ketik nama produkmu dulu' : 'Ketik topik videomu dulu', 'danger');
+      return;
+    }
+    if (step >= 2 && avatarPhotoMissing) {
+      setStep(2);
+      pushToast('Unggah foto avatar dulu, atau pilih "Karakter jadi"', 'danger');
       return;
     }
     if (step < 3) {
@@ -702,6 +752,65 @@ export function WizardPage() {
                 />
               </div>
 
+              {isMarketing && (
+                <div className="flex flex-col gap-2">
+                  <label className="text-[14px] font-bold text-[var(--text-primary)]">
+                    Foto produknya <span className="font-normal text-[var(--text-tertiary)]">· disarankan</span>
+                  </label>
+                  <PhotoPicker
+                    photoId={answers.productPhotoId}
+                    onChange={(id) =>
+                      setAnswers((prev) => ({ ...prev, productPhotoId: id, hasPhoto: Boolean(id) }))
+                    }
+                    emptyTitle="Unggah foto produk"
+                    emptyHint="Tampak depan, terang, latar polos. Supaya produk di video sama persis."
+                    onError={(m) => pushToast(m, 'danger')}
+                  />
+                  {!answers.productPhotoId && (
+                    <p className="text-[12.5px] leading-snug text-[var(--text-tertiary)]">
+                      Belum punya foto? Lewati saja. AI buatkan gambar produknya, tapi hanya mirip.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {isMarketing && (
+                <div className="flex flex-col gap-2">
+                  <label className="text-[14px] font-bold text-[var(--text-primary)]">
+                    Produknya ditampilkan bagaimana?
+                  </label>
+                  <SegmentedControl<ProductUse>
+                    fullWidth
+                    tall
+                    value={answers.productUse === 'wear' ? 'wear' : 'hold'}
+                    onChange={handleSwitchProductUse}
+                    items={[
+                      { value: 'hold', label: 'Dipegang / ditunjukkan', sub: 'Skincare, makanan, gadget, aplikasi' },
+                      { value: 'wear', label: 'Dipakai di badan', sub: 'Baju, hijab, sepatu, tas, aksesoris' },
+                    ]}
+                  />
+                  {answers.productUse === 'wear' && (
+                    <div className="flex flex-col gap-2 pt-1">
+                      <span className="text-[13px] font-bold text-[var(--text-primary)]">Dipakai di mana?</span>
+                      <div className="flex flex-wrap gap-2">
+                        {WEAR_SLOT_ORDER.map((id) => (
+                          <Chip
+                            key={id}
+                            label={WEAR_SLOTS[id].label}
+                            selected={(answers.wearSlot ?? 'atasan') === id}
+                            onClick={() => updateAnswer('wearSlot', id)}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-[12.5px] leading-snug text-[var(--text-secondary)]">
+                        Contoh: {WEAR_SLOTS[answers.wearSlot ?? 'atasan'].examples}. Orang di video akan{' '}
+                        <strong className="text-[var(--text-primary)]">memakai</strong> produk ini, bukan cuma memegangnya.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-col gap-1.5">
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
                   {isCinematic
@@ -916,12 +1025,28 @@ export function WizardPage() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                  {isCinematic
-                    ? 'Foto produk untuk Google Flow'
-                    : isMarketing
-                      ? 'Punya foto produknya?'
-                      : 'Gambar contoh untuk Google Flow'}
+                  {isMarketing ? 'Foto produk' : 'Gambar contoh untuk Google Flow'}
                 </label>
+                {isMarketing ? (
+                  <>
+                  {answers.hasPhoto ? (
+                    <p className="text-[13px] leading-snug text-[var(--text-secondary)]">
+                      {answers.productPhotoId
+                        ? 'Sudah diunggah di Langkah 1. Produk di video dibuat sama persis dengan foto.'
+                        : 'Pakai foto produk asli. Kamu unggah fotonya langsung di Google Flow.'}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3">
+                      <p className="min-w-0 flex-1 text-[13px] leading-snug text-[var(--text-secondary)]">
+                        Belum ada foto. AI buatkan gambar produknya, tapi hanya mirip.
+                      </p>
+                      <Button variant="secondary" size="sm" onClick={() => setStep(1)}>
+                        Unggah di Langkah 1
+                      </Button>
+                    </div>
+                  )}
+                  </>
+                ) : (
                 <SegmentedControl<'buatkan' | 'punya'>
                   fullWidth
                   tall
@@ -968,6 +1093,7 @@ export function WizardPage() {
                         ]
                   }
                 />
+                )}
                 {isCinematic && answers.hasPhoto && (
                   <div className="mt-1 rounded-xl border border-[var(--border-strong)] bg-[var(--brand-soft)] p-3.5">
                     <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--text-primary)]">
@@ -988,12 +1114,6 @@ export function WizardPage() {
                       ))}
                     </ul>
                   </div>
-                )}
-                {isMarketing && !answers.hasPhoto && (
-                  <p className="mt-1 text-[12.5px] font-semibold leading-snug text-[var(--text-secondary)]">
-                    {isCinematic ? 'Packshot AI' : 'Produk buatan AI'} hanya mirip, bukan sama persis. Untuk iklan yang dipakai
-                    jualan, pakai foto produk asli.
-                  </p>
                 )}
               </div>
 
@@ -1030,6 +1150,10 @@ export function WizardPage() {
                       pushToast('Tujuan video ini mewajibkan karakter/presenter', 'info');
                       return;
                     }
+                    if (val === 'product' && isMarketing && answers.productUse === 'wear') {
+                      pushToast('Produk yang dipakai di badan butuh orang di video', 'info');
+                      return;
+                    }
                     setAnswers((prev) => ({
                       ...prev,
                       cast: val,
@@ -1052,20 +1176,46 @@ export function WizardPage() {
 
                 {answers.cast === 'person' && (
                   <div className="flex flex-col gap-2.5 pt-1">
+                    <SegmentedControl<AvatarSource>
+                      fullWidth
+                      tall
+                      value={avatarSource}
+                      onChange={handleSwitchAvatarSource}
+                      items={[
+                        { value: 'photo', label: 'Foto avatar', sub: 'Unggah sendiri' },
+                        { value: 'preset', label: 'Karakter jadi', sub: 'Pilih dari daftar' },
+                        { value: 'custom', label: 'Tulis ciri', sub: 'Ketik sendiri' },
+                      ]}
+                    />
+
+                    {avatarSource === 'photo' && (
+                      <div className="flex flex-col gap-2.5">
+                        <PhotoPicker
+                          portrait
+                          photoId={answers.avatarPhotoId}
+                          onChange={(id) => updateAnswer('avatarPhotoId', id)}
+                          emptyTitle="Unggah foto avatar"
+                          emptyHint="Wajah jelas menghadap kamera. Pakai wajahmu sendiri atau avatar buatan AI."
+                          onError={(m) => pushToast(m, 'danger')}
+                        />
+                        <div className="flex items-center gap-3">
+                          <span className="text-[13px] font-bold text-[var(--text-primary)]">Suaranya</span>
+                          <SegmentedControl<AvatarGender>
+                            value={answers.avatarGender ?? 'female'}
+                            onChange={(g) => updateAnswer('avatarGender', g)}
+                            items={[
+                              { value: 'female', label: 'Cewek' },
+                              { value: 'male', label: 'Cowok' },
+                            ]}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {avatarSource === 'preset' && (
                     <CustomSelect<string>
-                      value={
-                        answers.characterId === 'custom'
-                          ? 'custom'
-                          : answers.characterId || 'sinta'
-                      }
+                      value={answers.characterId && answers.characterId !== 'custom' ? answers.characterId : 'sinta'}
                       onChange={(val) => {
-                        if (val === 'custom') {
-                          setAnswers((prev) => ({
-                            ...prev,
-                            characterId: 'custom',
-                          }));
-                          return;
-                        }
                         const fromLib = savedCharacters.find((c) => c.id === val);
                         if (fromLib) {
                           setAnswers((prev) => ({
@@ -1092,14 +1242,11 @@ export function WizardPage() {
                             value: c.id,
                             label: `[Pustaka] ${c.name} — ${c.subtitle}`,
                           })),
-                        {
-                          value: 'custom',
-                          label: 'Tulis ciri orangnya sendiri...',
-                        },
                       ]}
                     />
+                    )}
 
-                    {answers.characterId === 'custom' && (
+                    {avatarSource === 'custom' && (
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
@@ -1143,7 +1290,9 @@ export function WizardPage() {
                     )}
 
                     <p className="text-[12px] font-semibold text-[var(--text-secondary)] leading-snug">
-                      Wajah, rambut, baju, dan suara orang ini otomatis dibuat sama di setiap adegan.
+                      {isMarketing && answers.productUse === 'wear'
+                        ? `Orang ini akan memakai produkmu (${WEAR_SLOTS[answers.wearSlot ?? 'atasan'].label.toLowerCase()}) dan terlihat sama di setiap adegan.`
+                        : 'Wajah, rambut, baju, dan suara orang ini otomatis dibuat sama di setiap adegan.'}
                     </p>
                   </div>
                 )}

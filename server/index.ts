@@ -495,6 +495,9 @@ app.post('/api/director/enrich', async (c) => {
       product: normalized.product,
       customProductDetail: normalized.productLockCustom || '',
       hasRealPhoto: normalized.hasPhoto,
+      productUse: basePack.bible.wearLock
+        ? `WORN on the body (${normalized.wearSlot}); the character always WEARS the product in every scene and never just holds it up`
+        : 'held or shown in the hand',
       advantages: normalized.advantages,
       storyNote: normalized.story || '',
       cta: normalized.cta,
@@ -558,6 +561,7 @@ app.post('/api/director/enrich', async (c) => {
     const resolvedCharLock =
       !worldLocked &&
       normalized.cast === 'person' &&
+      normalized.avatarSource !== 'photo' &&
       normalized.characterCustom?.trim() &&
       parsed.characterLock
         ? cleanSingleLinePrompt(stripEmojis(parsed.characterLock))
@@ -585,10 +589,13 @@ app.post('/api/director/enrich', async (c) => {
           prompt: cleanSingleLinePrompt(stripEmojis(parsed.productAssetPrompt)),
         };
       }
-      if (asset.id === 'character' && bible.characterLock) {
+      if (asset.id === 'character' && bible.characterLock && !asset.upload) {
         return {
           ...asset,
-          prompt: buildCharacterAssetPrompt(bible.characterLock, selectedVideoStyle, bible.palette),
+          prompt: buildCharacterAssetPrompt(bible.characterLock, selectedVideoStyle, bible.palette, {
+            wear: bible.wearLock && normalized.wearSlot ? { product: bible.product, slot: normalized.wearSlot } : undefined,
+            fromAvatarPhoto: bible.avatarFromPhoto,
+          }),
         };
       }
       return asset;
