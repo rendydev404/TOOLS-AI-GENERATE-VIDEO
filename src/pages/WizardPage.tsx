@@ -27,6 +27,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { TutorialVideoCard } from '@/components/ui/TutorialVideoCard';
 import {
   buildCustomCharacterLock,
   CHARACTERS,
@@ -548,6 +549,9 @@ export function WizardPage() {
   return (
     <AppShell>
       <div className="mx-auto flex max-w-[680px] flex-col gap-5">
+        {/* Video tutorial paling atas (hanya di langkah 1) */}
+        {step === 1 && !existingDraft && <TutorialVideoCard />}
+
         {/* Top Context Banner (Only on Step 1) */}
         {step === 1 && latestProject && !existingDraft && (
           <Link
