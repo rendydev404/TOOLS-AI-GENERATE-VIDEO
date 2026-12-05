@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Check,
+  CheckCheck,
   Film,
   Layers,
   Megaphone,
@@ -10,6 +11,7 @@ import {
   MousePointerClick,
   Package,
   Play,
+  Quote,
   ShieldCheck,
   Table2,
   Target,
@@ -52,6 +54,7 @@ const NAV_LINKS = [
   { href: '#kenapa-ugc', label: 'Kenapa UGC' },
   { href: '#format', label: 'Format Jualan' },
   { href: '#cara-kerja', label: 'Cara Kerja' },
+  { href: '#testimoni', label: 'Testimoni' },
   { href: '#faq', label: 'FAQ' },
 ];
 
@@ -189,6 +192,108 @@ const STYLES = [
   { file: 'minecraft-voxel', name: 'Style Minecraft' },
 ];
 
+// Testimoni: bahasa ngobrol apa adanya, termasuk catatan kecil supaya tidak terasa seperti iklan.
+// [[...]] = kalimat yang disorot. Ganti dengan testimoni asli pengguna sebelum dipakai untuk promosi.
+type Testimonial =
+  | { kind: 'quote'; name: string; role: string; channel: string; color: string; text: string }
+  | { kind: 'chat'; name: string; role: string; channel: string; color: string; time: string; messages: string[] };
+
+const TESTIMONIALS_TOP: Testimonial[] = [
+  {
+    kind: 'quote',
+    name: 'Rani Puspita',
+    role: 'Seller skincare, Bandung',
+    channel: 'TikTok Shop',
+    color: '#a8c7fa',
+    text: 'Awalnya skeptis, kirain hasilnya bakal kaku kayak robot. Pas aku upload, ada yang komen nanya "kak ini endorse siapa?" wkwk. [[Padahal itu kreator AI semua.]]',
+  },
+  {
+    kind: 'quote',
+    name: 'Dimas Prasetyo',
+    role: 'Affiliate gadget',
+    channel: 'TikTok Affiliate',
+    color: '#6dd58c',
+    text: 'Yang paling kerasa itu hook-nya. Dulu video aku langsung jelasin spek, sepi banget. Sekarang dibuka pakai pertanyaan dulu, [[orang lebih betah nonton sampai habis.]]',
+  },
+  {
+    kind: 'chat',
+    name: 'Bu Wulan',
+    role: 'Katering rumahan',
+    channel: 'WhatsApp',
+    color: '#fdd663',
+    time: '21.14',
+    messages: [
+      'mas makasih ya tutorialnya',
+      'kemarin coba bikin buat promo nasi box, anak saya sampe kaget kok bisa kayak iklan beneran',
+      'padahal saya gaptek lho hehe',
+    ],
+  },
+  {
+    kind: 'quote',
+    name: 'Fajar Nugraha',
+    role: 'Owner brand kaos lokal',
+    channel: 'Meta Ads',
+    color: '#f28b82',
+    text: 'Biasanya tiap ganti angle iklan harus booking talent lagi. Sekarang tinggal ganti hook, susun ulang, generate. [[Satu sore bisa dapat 6 variasi buat dites.]]',
+  },
+  {
+    kind: 'quote',
+    name: 'Nadia Azzahra',
+    role: 'Reseller fashion muslim',
+    channel: 'Instagram Reels',
+    color: '#d7aefb',
+    text: 'Suka karena wajah modelnya konsisten. Aku pakai "kreator" yang sama di semua video, followers jadi mulai kenal. [[Berasa punya brand ambassador sendiri.]]',
+  },
+];
+
+const TESTIMONIALS_BOTTOM: Testimonial[] = [
+  {
+    kind: 'quote',
+    name: 'Yoga Saputra',
+    role: 'Affiliate alat rumah tangga',
+    channel: 'Shopee Video',
+    color: '#78d9ec',
+    text: 'Jujur awalnya bingung sama Google Flow. Tapi panduan kliknya jelas, tinggal ikutin satu-satu. [[Video pertama jadi sekitar 40 menit,]] itu udah termasuk bingung-bingungnya.',
+  },
+  {
+    kind: 'chat',
+    name: 'Sari Lestari',
+    role: 'Seller frozen food',
+    channel: 'DM Instagram',
+    color: '#fcad70',
+    time: '10.02',
+    messages: [
+      'kak aku mau share dikit',
+      'format before-after nya cocok bgt buat produk aku',
+      'minggu ini udah 3 video, ga perlu nunggu jadwal syuting lagi',
+    ],
+  },
+  {
+    kind: 'quote',
+    name: 'Andre Wijaya',
+    role: 'Digital marketer agensi',
+    channel: 'Klien UMKM',
+    color: '#a8c7fa',
+    text: 'Buat klien UMKM yang budgetnya tipis, ini ngebantu banget. [[Kami bisa testing banyak hook dulu]] sebelum klien keluar uang buat produksi yang lebih besar.',
+  },
+  {
+    kind: 'quote',
+    name: 'Mega Anggraini',
+    role: 'Owner parfum lokal',
+    channel: 'TikTok Shop',
+    color: '#6dd58c',
+    text: 'Format sinematiknya bikin produk aku keliatan mahal. Labelnya kadang masih meleset sih, tapi tinggal generate ulang adegan itu aja. [[Hasil akhirnya aman.]]',
+  },
+  {
+    kind: 'quote',
+    name: 'Rizky Maulana',
+    role: 'Mahasiswa, affiliate sampingan',
+    channel: 'TikTok Affiliate',
+    color: '#f28b82',
+    text: 'Modal HP sama akun Google doang. Gak perlu tampil depan kamera, [[cocok buat yang pemalu kayak aku.]]',
+  },
+];
+
 const FAQS = [
   {
     q: 'Apakah UGC Marketing langsung membuat videonya?',
@@ -301,6 +406,123 @@ function VideoTile({ video, className = '' }: { video: ShowcaseVideo; className?
       <span className="absolute left-2.5 top-2.5 rounded-full fx-glass px-2.5 py-0.5 text-[11px] font-medium text-white">
         {video.style}
       </span>
+    </div>
+  );
+}
+
+function initials(name: string) {
+  return name
+    .replace(/^Bu\s+/i, '')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+function Highlighted({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\[\[.*?\]\])/g).map((part, i) =>
+        part.startsWith('[[') ? (
+          <span
+            key={i}
+            className="text-[var(--text-primary)] underline decoration-[var(--accent)] decoration-2 underline-offset-[5px]"
+          >
+            {part.slice(2, -2)}
+          </span>
+        ) : (
+          <span key={i}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+function Avatar({ name, color, size = 40 }: { name: string; color: string; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ backgroundColor: color, width: size, height: size }}
+      className="flex shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-[#111111]"
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+function TestimonialCard({ t }: { t: Testimonial }) {
+  if (t.kind === 'chat') {
+    return (
+      <figure className="fx-card flex h-full w-[300px] flex-col rounded-2xl p-5 sm:w-[340px]">
+        <div className="flex items-center gap-3 border-b border-[var(--border-soft)] pb-3.5">
+          <Avatar name={t.name} color={t.color} size={34} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[14px] font-medium">{t.name}</div>
+            <div className="truncate text-[12px] text-[var(--text-tertiary)]">{t.role}</div>
+          </div>
+          <span className="rounded-full border border-[var(--border-soft)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
+            via {t.channel}
+          </span>
+        </div>
+        <blockquote className="mt-4 flex flex-1 flex-col items-start gap-1.5">
+          {t.messages.map((m, i) => (
+            <p
+              key={m}
+              className={`max-w-[92%] bg-[var(--bg-subtle)] px-3.5 py-2 text-[14px] leading-snug text-[var(--text-primary)] ${
+                i === 0 ? 'rounded-2xl rounded-tl-md' : 'rounded-2xl rounded-l-md'
+              }`}
+            >
+              {m}
+            </p>
+          ))}
+        </blockquote>
+        <figcaption className="mt-3 flex items-center justify-end gap-1 text-[11.5px] text-[var(--text-tertiary)] tnum">
+          {t.time}
+          <CheckCheck size={14} strokeWidth={2} className="text-[var(--accent-fg)]" />
+        </figcaption>
+      </figure>
+    );
+  }
+
+  return (
+    <figure className="fx-card flex h-full w-[300px] flex-col rounded-2xl p-5 sm:w-[360px]">
+      <Quote size={22} strokeWidth={2} className="text-[var(--accent-fg)]" aria-hidden="true" />
+      <blockquote className="mt-3 flex-1 text-[15px] leading-relaxed text-[var(--text-secondary)]">
+        <Highlighted text={t.text} />
+      </blockquote>
+      <figcaption className="mt-5 flex items-center gap-3">
+        <Avatar name={t.name} color={t.color} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14.5px] font-medium">{t.name}</div>
+          <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">{t.role}</div>
+        </div>
+        <span className="shrink-0 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
+          {t.channel}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Infinite row of cards. Pauses on hover/focus; static and scrollable with reduced motion. */
+function TestimonialRow({ items, reverse = false, duration }: { items: Testimonial[]; reverse?: boolean; duration: number }) {
+  const renderSet = (dup: boolean) =>
+    items.map((t) => (
+      <li key={`${dup ? 'd' : 'o'}-${t.name}`} className={`shrink-0 pr-4 ${dup ? 'fx-marquee-dup' : ''}`} aria-hidden={dup || undefined}>
+        <TestimonialCard t={t} />
+      </li>
+    ));
+  return (
+    <div className="fx-marquee overflow-hidden py-2">
+      <ul
+        className="fx-marquee-track items-stretch"
+        data-reverse={reverse}
+        style={{ ['--marquee-duration' as string]: `${duration}s` }}
+      >
+        {renderSet(false)}
+        {renderSet(true)}
+      </ul>
     </div>
   );
 }
@@ -673,6 +895,25 @@ export function LandingPage() {
                 </figure>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* ==================== TESTIMONIALS ==================== */}
+        <section id="testimoni" className="scroll-mt-20 overflow-hidden border-t border-[var(--border-strong)] py-16 sm:py-24">
+          <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
+            <SectionHeading
+              eyebrow="Kata mereka"
+              title="Dari seller, affiliate, sampai ibu katering rumahan"
+              desc="Cerita pengguna setelah bikin iklan UGC pertamanya. Apa adanya, termasuk bagian yang masih perlu diakalin."
+            />
+          </div>
+          <div className="mt-12 space-y-4">
+            <TestimonialRow items={TESTIMONIALS_TOP} duration={70} />
+            <TestimonialRow items={TESTIMONIALS_BOTTOM} duration={80} reverse />
+          </div>
+          <div className="mx-auto mt-10 flex max-w-[1180px] flex-col items-center gap-4 px-4 text-center sm:px-6">
+            <p className="text-[15px] text-[var(--text-secondary)]">Giliran produkmu yang dibikinin iklannya.</p>
+            <PrimaryCta label="Coba Bikin Sekarang" size="md" />
           </div>
         </section>
 

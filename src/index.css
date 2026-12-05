@@ -156,6 +156,45 @@
   border-radius: 999px;
 }
 
+/* Marquee testimoni: dua set kartu identik digeser -50% supaya loop mulus.
+   Jarak antar kartu memakai padding-right (bukan gap) agar titik sambungnya pas. */
+@keyframes fx-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.fx-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: fx-marquee var(--marquee-duration, 80s) linear infinite;
+}
+
+.fx-marquee-track[data-reverse='true'] {
+  animation-direction: reverse;
+}
+
+.fx-marquee:hover .fx-marquee-track,
+.fx-marquee:focus-within .fx-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-marquee {
+    overflow-x: auto;
+  }
+  .fx-marquee-track {
+    animation: none;
+  }
+  .fx-marquee-dup {
+    display: none;
+  }
+}
+
 /* Kartu pilihan yang sedang dipilih: sorotan abu + garis terang, seperti item aktif di Flow */
 .fx-selected {
   background-color: var(--brand-soft);
