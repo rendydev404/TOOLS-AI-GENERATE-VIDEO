@@ -192,105 +192,53 @@ const STYLES = [
   { file: 'minecraft-voxel', name: 'Style Minecraft' },
 ];
 
-// Testimoni: bahasa ngobrol apa adanya, termasuk catatan kecil supaya tidak terasa seperti iklan.
-// [[...]] = kalimat yang disorot. Ganti dengan testimoni asli pengguna sebelum dipakai untuk promosi.
+// Testimoni asli pengguna (teks apa adanya). [[...]] = kalimat yang disorot.
 type Testimonial =
-  | { kind: 'quote'; name: string; role: string; channel: string; color: string; text: string }
+  | { kind: 'quote'; name: string; role: string; channel?: string; color: string; text: string }
   | { kind: 'chat'; name: string; role: string; channel: string; color: string; time: string; messages: string[] };
 
-const TESTIMONIALS_TOP: Testimonial[] = [
+const TESTIMONIALS: Testimonial[] = [
   {
     kind: 'quote',
-    name: 'Rani Puspita',
-    role: 'Seller skincare, Bandung',
-    channel: 'TikTok Shop',
+    name: 'Ihda Asna',
+    role: 'Konten produk skincare',
     color: '#a8c7fa',
-    text: 'Awalnya skeptis, kirain hasilnya bakal kaku kayak robot. Pas aku upload, ada yang komen nanya "kak ini endorse siapa?" wkwk. [[Padahal itu kreator AI semua.]]',
+    text: 'Jujur awalnya ragu karena gaptek banget. Ternyata tinggal isi nama produk, pilih-pilih doang, prompt-nya langsung jadi. Tempel di Flow, videonya keluar. [[Seminggu ini udah 12 video buat produk skincare]] 😭',
   },
   {
     kind: 'quote',
-    name: 'Dimas Prasetyo',
-    role: 'Affiliate gadget',
-    channel: 'TikTok Affiliate',
+    name: 'Dewi Aryani',
+    role: 'Pengguna UGC Marketing',
     color: '#6dd58c',
-    text: 'Yang paling kerasa itu hook-nya. Dulu video aku langsung jelasin spek, sepi banget. Sekarang dibuka pakai pertanyaan dulu, [[orang lebih betah nonton sampai habis.]]',
+    text: 'Dulu tiap mau bikin konten harus nyuruh adek ngomong depan kamera, mood-moodan dia. Sekarang ga perlu lagi, [[videonya kayak orang review beneran.]] Temen gue aja ngira gue sewa talent wkwk',
   },
   {
-    kind: 'chat',
-    name: 'Bu Wulan',
-    role: 'Katering rumahan',
-    channel: 'WhatsApp',
+    kind: 'quote',
+    name: 'Andrian Saputra',
+    role: 'Konten produk kerudung',
     color: '#fdd663',
-    time: '21.14',
-    messages: [
-      'mas makasih ya tutorialnya',
-      'kemarin coba bikin buat promo nasi box, anak saya sampe kaget kok bisa kayak iklan beneran',
-      'padahal saya gaptek lho hehe',
-    ],
+    text: "Yang paling ngebantu itu bisa pakai foto produk sendiri, jadi [[kerudungnya beneran dipakai sama modelnya.]] Ga asal tempel. Pembeli pada nanya 'ini endorse siapa kak?' padahal AI semua 🤭",
   },
   {
     kind: 'quote',
-    name: 'Fajar Nugraha',
-    role: 'Owner brand kaos lokal',
-    channel: 'Meta Ads',
+    name: 'Laela Rahmadapasha',
+    role: 'Pengguna UGC Marketing',
     color: '#f28b82',
-    text: 'Biasanya tiap ganti angle iklan harus booking talent lagi. Sekarang tinggal ganti hook, susun ulang, generate. [[Satu sore bisa dapat 6 variasi buat dites.]]',
+    text: 'Gue paling males mikirin kalimat pembuka. Di tool ini udah dikasih hook 3 detik pertama, tinggal pilih. [[Views lumayan naik dibanding video gue yang lama,]] yang cuma slide foto doang.',
   },
   {
     kind: 'quote',
-    name: 'Nadia Azzahra',
-    role: 'Reseller fashion muslim',
-    channel: 'Instagram Reels',
+    name: 'Ari Nugroho',
+    role: 'Bikin konten dari HP',
     color: '#d7aefb',
-    text: 'Suka karena wajah modelnya konsisten. Aku pakai "kreator" yang sama di semua video, followers jadi mulai kenal. [[Berasa punya brand ambassador sendiri.]]',
+    text: 'Aku ngerjainnya pakai HP aja sambil nunggu anak tidur. [[Panduan Flow-nya enak, ada gambarnya,]] jadi ga bingung harus klik mana. Sempet mentok sekali, tanya ke WA langsung dibantu.',
   },
-];
-
-const TESTIMONIALS_BOTTOM: Testimonial[] = [
   {
     kind: 'quote',
-    name: 'Yoga Saputra',
-    role: 'Affiliate alat rumah tangga',
-    channel: 'Shopee Video',
+    name: 'Zainal Arifin',
+    role: 'Pegang konten klien',
     color: '#78d9ec',
-    text: 'Jujur awalnya bingung sama Google Flow. Tapi panduan kliknya jelas, tinggal ikutin satu-satu. [[Video pertama jadi sekitar 40 menit,]] itu udah termasuk bingung-bingungnya.',
-  },
-  {
-    kind: 'chat',
-    name: 'Sari Lestari',
-    role: 'Seller frozen food',
-    channel: 'DM Instagram',
-    color: '#fcad70',
-    time: '10.02',
-    messages: [
-      'kak aku mau share dikit',
-      'format before-after nya cocok bgt buat produk aku',
-      'minggu ini udah 3 video, ga perlu nunggu jadwal syuting lagi',
-    ],
-  },
-  {
-    kind: 'quote',
-    name: 'Andre Wijaya',
-    role: 'Digital marketer agensi',
-    channel: 'Klien UMKM',
-    color: '#a8c7fa',
-    text: 'Buat klien UMKM yang budgetnya tipis, ini ngebantu banget. [[Kami bisa testing banyak hook dulu]] sebelum klien keluar uang buat produksi yang lebih besar.',
-  },
-  {
-    kind: 'quote',
-    name: 'Mega Anggraini',
-    role: 'Owner parfum lokal',
-    channel: 'TikTok Shop',
-    color: '#6dd58c',
-    text: 'Format sinematiknya bikin produk aku keliatan mahal. Labelnya kadang masih meleset sih, tapi tinggal generate ulang adegan itu aja. [[Hasil akhirnya aman.]]',
-  },
-  {
-    kind: 'quote',
-    name: 'Rizky Maulana',
-    role: 'Mahasiswa, affiliate sampingan',
-    channel: 'TikTok Affiliate',
-    color: '#f28b82',
-    text: 'Modal HP sama akun Google doang. Gak perlu tampil depan kamera, [[cocok buat yang pemalu kayak aku.]]',
+    text: 'Fitur CSV-nya kepake banget buat gue. Klien kirim 20 produk, gue masukin sekaligus, prompt-nya jadi semua. [[Kerjaan yang biasanya 3 hari sekarang sehari kelar.]]',
   },
 ];
 
@@ -497,9 +445,11 @@ function TestimonialCard({ t }: { t: Testimonial }) {
           <div className="truncate text-[14.5px] font-medium">{t.name}</div>
           <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">{t.role}</div>
         </div>
-        <span className="shrink-0 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
-          {t.channel}
-        </span>
+        {t.channel && (
+          <span className="shrink-0 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
+            {t.channel}
+          </span>
+        )}
       </figcaption>
     </figure>
   );
@@ -903,13 +853,12 @@ export function LandingPage() {
           <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
             <SectionHeading
               eyebrow="Kata mereka"
-              title="Dari seller, affiliate, sampai ibu katering rumahan"
-              desc="Cerita pengguna setelah bikin iklan UGC pertamanya. Apa adanya, termasuk bagian yang masih perlu diakalin."
+              title="Dari yang gaptek sampai yang pegang 20 produk klien"
+              desc="Cerita pengguna setelah bikin video UGC sendiri, ditulis apa adanya."
             />
           </div>
-          <div className="mt-12 space-y-4">
-            <TestimonialRow items={TESTIMONIALS_TOP} duration={70} />
-            <TestimonialRow items={TESTIMONIALS_BOTTOM} duration={80} reverse />
+          <div className="mt-12">
+            <TestimonialRow items={TESTIMONIALS} duration={60} />
           </div>
           <div className="mx-auto mt-10 flex max-w-[1180px] flex-col items-center gap-4 px-4 text-center sm:px-6">
             <p className="text-[15px] text-[var(--text-secondary)]">Giliran produkmu yang dibikinin iklannya.</p>
