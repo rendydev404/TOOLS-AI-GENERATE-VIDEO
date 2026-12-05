@@ -52,7 +52,7 @@ export const VIDEO_STYLES: Record<VideoStyleId, VideoStylePreset> = {
     name: 'Rekaman HP Kreator (UGC)',
     badge: 'Natural',
     shortDesc: 'Gaya kamera HP jujur ala review TikTok & Reels sehari-hari.',
-    previewImage: '/style-previews/real-ugc.webp',
+    previewImage: '/style-previews/real-ugc-barmen.webp',
     previewCaption: 'Contoh Matahari: rekaman jujur kamera HP dari balkon rumah sehari-hari.',
     mediumLock:
       'Casual unedited vertical smartphone video in an everyday creator vlog style, not a studio production: phone camera at arm\'s length with a 24-26mm wide smartphone lens look, deep phone-sensor depth of field, auto-exposure and auto white balance that shift slightly with movement, faint sensor noise in shadows, organic handheld micro-jitter, raw believable everyday social-media realism',

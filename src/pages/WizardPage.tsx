@@ -108,11 +108,11 @@ const VIDEO_STYLE_ICONS: Record<VideoStyleId, React.ReactNode> = {
 };
 
 const VIDEO_STYLE_ORDER: VideoStyleId[] = [
+  'real-ugc',
   'real-live',
   'kartun-3d',
   'minecraft-voxel',
   'animasi-2d',
-  'real-ugc',
   'clay-stopmotion',
   'miniatur-diorama',
   'iklan-studio',
