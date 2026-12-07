@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   Bookmark,
+  Camera,
   Clapperboard,
   ExternalLink,
   Folder,
@@ -18,6 +19,7 @@ const FLOW_URL = 'https://flow.google.com/?hl=en';
 
 const NAV_ITEMS = [
   { to: '/buat', label: 'Buat Video', mobileLabel: 'Buat', icon: Clapperboard, exact: true },
+  { to: '/foto', label: 'Foto Produk', mobileLabel: 'Foto', icon: Camera, exact: false },
   { to: '/proyek', label: 'Proyek Saya', mobileLabel: 'Proyek', icon: Folder, exact: false },
   { to: '/massal', label: 'Massal CSV', mobileLabel: 'Massal', icon: Table2, exact: false },
   { to: '/pustaka', label: 'Pustaka', mobileLabel: 'Pustaka', icon: Bookmark, exact: false },
@@ -172,7 +174,7 @@ export function AppShell({
       {/* ==================== MOBILE BOTTOM NAV ==================== */}
       <nav
         aria-label="Navigasi Bawah"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-5 border-t border-[var(--border-soft)] bg-[var(--bg-canvas)] px-1 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-6 border-t border-[var(--border-soft)] bg-[var(--bg-canvas)] px-1 md:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

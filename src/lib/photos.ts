@@ -118,3 +118,12 @@ export function photoFileName(label: string): string {
     .slice(0, 40);
   return `${slug || 'foto'}.jpg`;
 }
+
+/** Salin foto tersimpan ke id baru, supaya Ganti/Hapus di satu halaman tidak menghapus foto di halaman lain. */
+export async function copyPhoto(id: string): Promise<string | undefined> {
+  const blob = await loadPhoto(id);
+  if (!blob) return undefined;
+  const next = `foto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  await run('readwrite', (s) => s.put(blob, next));
+  return next;
+}

@@ -74,6 +74,7 @@ import type {
   VibeId,
   VideoStyleId,
   VoiceChoice,
+  WearSlot,
 } from '@shared/types';
 import { generatePackSmart, resolveAssetUrl } from '@/lib/api';
 import { AppShell } from '@/components/layout/AppShell';
@@ -180,6 +181,10 @@ export function WizardPage() {
   const templates = useMemo(() => getAllTemplates(), []);
   const draftId = searchParams.get('draft');
   const initialTemplateParam = searchParams.get('template');
+  // Dari halaman Foto Produk: nama, foto, dan cara pakai produk langsung terisi.
+  const prefillProduct = searchParams.get('product')?.trim() || '';
+  const prefillPhoto = searchParams.get('photo') || undefined;
+  const prefillWear = searchParams.get('wear') as WearSlot | null;
 
   const existingDraft = useMemo(
     () => (draftId ? projects.find((p) => p.id === draftId) : undefined),
@@ -208,9 +213,13 @@ export function WizardPage() {
     return {
       contentMode: startMode,
       sellingStyle: isMkt ? startSelling : undefined,
-      product: brand.brandName && isMkt ? `${brand.brandName} ` : '',
+      product: prefillProduct || (brand.brandName && isMkt ? `${brand.brandName} ` : ''),
       // Iklan produk: arahkan pakai foto produk asli supaya produk di video sama persis.
       hasPhoto: isMkt,
+      ...(isMkt && prefillPhoto ? { productPhotoId: prefillPhoto } : {}),
+      ...(isMkt && prefillWear && WEAR_SLOT_ORDER.includes(prefillWear)
+        ? { productUse: 'wear' as const, wearSlot: prefillWear }
+        : {}),
       productLockCustom: '',
       advantages: isMkt
         ? ['Praktis & cepat', 'Mudah dipakai']

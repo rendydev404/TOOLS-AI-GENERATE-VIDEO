@@ -19,6 +19,9 @@ const LibraryBrandPage = lazy(() =>
 const BatchPage = lazy(() =>
   import('@/pages/BatchPage').then((m) => ({ default: m.BatchPage }))
 );
+const PhotoStudioPage = lazy(() =>
+  import('@/pages/PhotoStudioPage').then((m) => ({ default: m.PhotoStudioPage }))
+);
 const SettingsPage = lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
@@ -59,6 +62,7 @@ export default function AppRoutes() {
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/buat" element={<WizardPage />} />
+          <Route path="/foto" element={<PhotoStudioPage />} />
           <Route path="/proyek" element={<ProjectsPage />} />
           <Route path="/proyek/:id" element={<ProjectDetailPage />} />
           <Route path="/template" element={<TemplatesPage />} />
