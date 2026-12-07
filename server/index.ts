@@ -16,6 +16,14 @@ import {
   VIDEO_STYLES,
 } from '../shared/director';
 import { getTemplateById } from '../shared/templates';
+import {
+  createPhotoGenLimiter,
+  generateProductPhoto,
+  parsePhotoGenRequest,
+  PHOTO_GEN_BODY_LIMIT,
+  photoGenConfigFromEnv,
+  PhotoGenError,
+} from '../shared/photo-gen';
 import type { Answers, Pack, Scene } from '../shared/types';
 
 // Lightweight .env loader (no external dotenv dependency needed)
@@ -237,10 +245,16 @@ interface LlmDirectorPayload {
 const MEMBER_TOOL_URL = (process.env.MEMBER_TOOL_URL || 'https://akbaralatas.com/member/studioflow').trim();
 const STANDALONE_TOOL_ALLOWED =
   process.env.NODE_ENV !== 'production' || process.env.ALLOW_STANDALONE_TOOL === 'true';
-const TOOL_PAGE_RE = /^\/(buat|proyek|template|pustaka|massal|pengaturan)(\/|$)/;
+const TOOL_PAGE_RE = /^\/(buat|foto|proyek|template|pustaka|massal|pengaturan)(\/|$)/;
 
 if (!STANDALONE_TOOL_ALLOWED) {
   app.use('/api/director/*', async (c) =>
+    c.json(
+      { ok: false, error: 'UGC Marketing hanya bisa dipakai dari Member Area.', memberUrl: MEMBER_TOOL_URL },
+      403
+    )
+  );
+  app.use('/api/photo/*', async (c) =>
     c.json(
       { ok: false, error: 'UGC Marketing hanya bisa dipakai dari Member Area.', memberUrl: MEMBER_TOOL_URL },
       403
@@ -261,6 +275,7 @@ app.get('/api/health', (c) => {
     llmAvailable: cfg.enabled,
     provider: null,
     model: cfg.enabled ? 'active' : 'local',
+    photoGenAvailable: photoGenConfigFromEnv(process.env).enabled,
   });
 });
 
@@ -747,6 +762,37 @@ app.post('/api/director/variation', async (c) => {
     return c.json({ scene: nextScene, source: 'llm' });
   } catch {
     return c.json({ scene: offlineVar, source: 'offline' });
+  }
+});
+
+// ---------- Generate foto produk (terkunci sampai PHOTO_GEN_API_KEY diisi) ----------
+const photoGenConfig = photoGenConfigFromEnv(process.env);
+const photoGenLimiter = createPhotoGenLimiter(photoGenConfig.perMinute, photoGenConfig.dailyLimit);
+
+app.post('/api/photo/generate', async (c) => {
+  if (!photoGenConfig.enabled) {
+    return c.json({ ok: false, error: 'Fitur buat foto segera hadir.' }, 503);
+  }
+  const len = Number(c.req.header('content-length') || 0);
+  if (len > PHOTO_GEN_BODY_LIMIT) return c.json({ ok: false, error: 'Foto produk terlalu besar.' }, 413);
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ ok: false, error: 'Permintaan tidak valid.' }, 400);
+  }
+  const req = parsePhotoGenRequest(body);
+  if (typeof req === 'string') return c.json({ ok: false, error: req }, 400);
+  const key = getClientIp(c.req.raw.headers);
+  const blocked = photoGenLimiter.take(key);
+  if (blocked) return c.json({ ok: false, error: blocked }, 429);
+  try {
+    const image = await generateProductPhoto(photoGenConfig, req);
+    return c.json({ ok: true, image, remaining: photoGenLimiter.remaining(key) });
+  } catch (err) {
+    photoGenLimiter.refund(key);
+    const e = err instanceof PhotoGenError ? err : new PhotoGenError('Gagal membuat foto. Coba lagi.', 502);
+    return c.json({ ok: false, error: e.message }, e.status as 400);
   }
 });
 

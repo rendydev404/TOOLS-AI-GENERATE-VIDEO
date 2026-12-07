@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Download,
   ExternalLink,
+  Loader2,
   Headphones,
   House,
   Package,
@@ -13,6 +14,8 @@ import {
   Sparkles,
   UtensilsCrossed,
   Users,
+  Wand2,
+  X,
 } from 'lucide-react';
 import { WEAR_SLOTS, WEAR_SLOT_ORDER } from '@shared/director';
 import {
@@ -39,8 +42,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button, Chip, CopyButton, CustomCheckbox, ProgressBar, SegmentedControl, Tag } from '@/components/ui/Primitives';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { StepPhotos } from '@/components/ui/StepPhotos';
-import { downloadTextFile } from '@/lib/api';
-import { copyPhoto } from '@/lib/photos';
+import { downloadTextFile, generateProductPhotoApi } from '@/lib/api';
+import { copyPhoto, deletePhoto, downloadPhoto, photoFileName, saveBlob, usePhotoUrl } from '@/lib/photos';
 
 const FLOW_URL = 'https://flow.google.com/?hl=en';
 const STORE_KEY = 'ugc_foto_produk_v1';
@@ -57,10 +60,12 @@ interface SavedState {
   answers: PhotoAnswers;
   done: PhotoShotId[];
   generated: boolean;
+  /** Foto hasil generate per sudut (id di IndexedDB), terbaru di depan. */
+  results: Record<string, string[]>;
 }
 
 function loadSaved(): SavedState {
-  const fresh: SavedState = { answers: defaultPhotoAnswers(), done: [], generated: false };
+  const fresh: SavedState = { answers: defaultPhotoAnswers(), done: [], generated: false, results: {} };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return fresh;
@@ -69,6 +74,7 @@ function loadSaved(): SavedState {
       answers: { ...fresh.answers, ...(parsed.answers ?? {}) },
       done: Array.isArray(parsed.done) ? parsed.done : [],
       generated: Boolean(parsed.generated),
+      results: parsed.results && typeof parsed.results === 'object' ? parsed.results : {},
     };
   } catch {
     return fresh;
@@ -122,6 +128,62 @@ function OptionCard({
   );
 }
 
+function ResultThumb({
+  id,
+  aspect,
+  fileName,
+  onRemove,
+}: {
+  id: string;
+  aspect: PhotoAspect;
+  fileName: string;
+  onRemove: () => void;
+}) {
+  const url = usePhotoUrl(id);
+  const ratio = { '1:1': 'aspect-square', '3:4': 'aspect-[3/4]', '9:16': 'aspect-[9/16]', '16:9': 'aspect-video' }[aspect];
+  if (url === null) return null;
+  return (
+    <div className="flex w-[148px] shrink-0 flex-col gap-1.5">
+      <div className={`relative overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] ${ratio}`}>
+        {url && (
+          <a href={url} target="_blank" rel="noreferrer">
+            <img src={url} alt="Hasil foto produk" className="h-full w-full object-cover" />
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Hapus foto ini"
+          className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+        >
+          <X size={14} />
+        </button>
+      </div>
+      {url && (
+        <button
+          type="button"
+          onClick={() => downloadPhoto(url, fileName)}
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+        >
+          <Download size={13} />
+          Unduh
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface ShotGen {
+  available: boolean;
+  busy: boolean;
+  error?: string;
+  results: string[];
+  aspect: PhotoAspect;
+  fileBase: string;
+  onGenerate: () => void;
+  onRemove: (id: string) => void;
+}
+
 function ShotCard({
   num,
   title,
@@ -131,6 +193,7 @@ function ShotCard({
   done,
   onToggleDone,
   onCopy,
+  gen,
 }: {
   num: number;
   title: string;
@@ -140,10 +203,11 @@ function ShotCard({
   done: boolean;
   onToggleDone: () => void;
   onCopy: (text: string, toastMsg?: string) => Promise<boolean>;
+  gen: ShotGen;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={`fx-card rounded-2xl p-4 sm:p-5 ${done ? 'opacity-70' : ''}`}>
+    <div className={`fx-card rounded-2xl p-4 sm:p-5 ${done && gen.results.length === 0 ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[13px] font-medium tnum text-[var(--accent-fg)]">
           {num}
@@ -156,6 +220,28 @@ function ShotCard({
           <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">{use}</p>
         </div>
       </div>
+
+      {(gen.results.length > 0 || gen.busy) && (
+        <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1">
+          {gen.busy && (
+            <div className="flex w-[148px] shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3 text-center text-[12px] text-[var(--text-secondary)]">
+              <Loader2 size={18} className="animate-spin" />
+              Sedang dibuat, ±15 detik
+            </div>
+          )}
+          {gen.results.map((id, i) => (
+            <ResultThumb
+              key={id}
+              id={id}
+              aspect={gen.aspect}
+              fileName={`${gen.fileBase}-${num}-${gen.results.length - i}.png`}
+              onRemove={() => gen.onRemove(id)}
+            />
+          ))}
+        </div>
+      )}
+      {gen.error && <p className="mt-2 text-[12.5px] leading-snug text-[var(--danger-fg)]">{gen.error}</p>}
+
       <div className="relative mt-3">
         <p
           className={`whitespace-pre-wrap break-words rounded-xl bg-[var(--bg-subtle)] p-3 font-mono text-[12px] leading-relaxed text-[var(--text-secondary)] ${
@@ -173,8 +259,31 @@ function ShotCard({
           {open ? 'Tutup prompt' : 'Lihat prompt lengkap'}
         </button>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <CopyButton text={prompt} onCopy={onCopy} label="Salin Prompt" size="md" />
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {gen.available ? (
+            <>
+              <Button size="md" onClick={gen.onGenerate} loading={gen.busy} icon={<Wand2 size={15} />}>
+                {gen.results.length > 0 ? 'Buat lagi' : 'Buat Foto'}
+              </Button>
+              <CopyButton text={prompt} onCopy={onCopy} label="Salin Prompt" size="md" variant="secondary" />
+            </>
+          ) : (
+            <>
+              <CopyButton text={prompt} onCopy={onCopy} label="Salin Prompt" size="md" />
+              <Button
+                size="md"
+                variant="secondary"
+                disabled
+                icon={<Wand2 size={15} />}
+                title="Segera hadir: foto dibuat langsung di sini tanpa buka Google Flow"
+              >
+                Buat di sini
+              </Button>
+              <Tag tone="warning">Segera hadir</Tag>
+            </>
+          )}
+        </div>
         <div className="inline-flex items-center gap-2 text-[13.5px] text-[var(--text-secondary)]">
           <CustomCheckbox checked={done} onChange={onToggleDone} label={`Foto ${num} sudah dibuat`} />
           <button type="button" onClick={onToggleDone} className="hover:text-[var(--text-primary)]">
@@ -188,23 +297,29 @@ function ShotCard({
 
 export function PhotoStudioPage() {
   const navigate = useNavigate();
-  const { copyText, pushToast } = useApp();
+  const { copyText, pushToast, health } = useApp();
+  // Terbuka otomatis begitu server punya PHOTO_GEN_API_KEY; selama belum, tampil "Segera hadir".
+  const genOn = Boolean(health.photoGenAvailable);
   const initial = useMemo(loadSaved, []);
   const [answers, setAnswers] = useState<PhotoAnswers>(initial.answers);
   const [done, setDone] = useState<PhotoShotId[]>(initial.done);
   const [generated, setGenerated] = useState(initial.generated);
+  const [results, setResults] = useState<Record<string, string[]>>(initial.results);
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [bulkRunning, setBulkRunning] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify({ answers, done, generated }));
+        localStorage.setItem(STORE_KEY, JSON.stringify({ answers, done, generated, results }));
       } catch {
         // Penyimpanan penuh: form tetap jalan, hanya tidak diingat.
       }
     }, 250);
     return () => window.clearTimeout(t);
-  }, [answers, done, generated]);
+  }, [answers, done, generated, results]);
 
   const update = <K extends keyof PhotoAnswers>(key: K, value: PhotoAnswers[K]) =>
     setAnswers((prev) => ({ ...prev, [key]: value }));
@@ -219,6 +334,50 @@ export function PhotoStudioPage() {
   const hijabProduct = answers.category === 'fashion' && answers.wearSlot === 'hijab';
   const canBuild = answers.product.trim().length > 0 && shotCount > 0;
   const doneCount = pack.shots.filter((s) => done.includes(s.id)).length;
+  const fileBase = photoFileName(`foto-${answers.product}`).replace(/\.jpg$/, '');
+
+  /** Buat satu foto untuk satu sudut. true = berhasil. */
+  const generateShot = async (shotId: PhotoShotId, prompt: string): Promise<boolean> => {
+    setBusy((b) => ({ ...b, [shotId]: true }));
+    setErrors((e) => ({ ...e, [shotId]: '' }));
+    try {
+      const { blob } = await generateProductPhotoApi(prompt, answers.aspect, answers.productPhotoId);
+      const id = await saveBlob(blob);
+      // Simpan maksimal 4 hasil per sudut supaya penyimpanan browser tidak penuh.
+      setResults((r) => {
+        const list = [id, ...(r[shotId] ?? [])];
+        for (const old of list.slice(4)) void deletePhoto(old);
+        return { ...r, [shotId]: list.slice(0, 4) };
+      });
+      setDone((d) => (d.includes(shotId) ? d : [...d, shotId]));
+      return true;
+    } catch (err) {
+      setErrors((e) => ({ ...e, [shotId]: err instanceof Error ? err.message : 'Gagal membuat foto.' }));
+      return false;
+    } finally {
+      setBusy((b) => ({ ...b, [shotId]: false }));
+    }
+  };
+
+  const generateAll = async () => {
+    setBulkRunning(true);
+    let made = 0;
+    // Satu per satu supaya tidak kena batas per menit dan urutannya jelas di layar.
+    for (const s of pack.shots) {
+      if ((results[s.id] ?? []).length > 0) continue;
+      const ok = await generateShot(s.id, s.prompt);
+      if (!ok) break;
+      made += 1;
+    }
+    setBulkRunning(false);
+    if (made > 0) pushToast(`${made} foto selesai dibuat`, 'success');
+  };
+
+  const removeResult = (shotId: PhotoShotId, id: string) => {
+    void deletePhoto(id);
+    setResults((r) => ({ ...r, [shotId]: (r[shotId] ?? []).filter((x) => x !== id) }));
+  };
+  const missingCount = pack.shots.filter((s) => (results[s.id] ?? []).length === 0).length;
 
   const setCategory = (category: PhotoCategory) => {
     if (category === answers.category) return;
@@ -475,6 +634,36 @@ export function PhotoStudioPage() {
               </div>
             </div>
 
+            <div className="fx-card flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-[15.5px] font-medium text-[var(--text-primary)]">Buat fotonya langsung di sini</h3>
+                  {!genOn && <Tag tone="warning">Segera hadir</Tag>}
+                </div>
+                <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
+                  {genOn
+                    ? 'Satu klik, foto jadi di halaman ini tanpa buka Google Flow. Hasilnya bisa langsung diunduh.'
+                    : 'Sebentar lagi foto bisa dibuat langsung di halaman ini, tanpa buka Google Flow. Untuk sekarang, ikuti langkah Google Flow di bawah (gratis).'}
+                </p>
+              </div>
+              <Button
+                size="lg"
+                disabled={!genOn || missingCount === 0}
+                loading={bulkRunning}
+                onClick={() => void generateAll()}
+                icon={<Wand2 size={17} />}
+              >
+                {genOn && missingCount === 0 ? 'Semua foto sudah dibuat' : `Buat ${genOn ? missingCount : shotCount} foto`}
+              </Button>
+            </div>
+
+            {genOn ? (
+              <details className="group rounded-2xl border border-[var(--border-soft)] px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[14px] font-medium text-[var(--text-primary)]">
+                  Atau buat gratis di Google Flow
+                  <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-3">
             <ol className="flex flex-col gap-3">
               {pack.steps.map((step, i) => (
                 <li key={step.id} className="fx-card rounded-2xl p-4 sm:p-5">
@@ -512,6 +701,47 @@ export function PhotoStudioPage() {
                 </li>
               ))}
             </ol>
+                </div>
+              </details>
+            ) : (
+            <ol className="flex flex-col gap-3">
+              {pack.steps.map((step, i) => (
+                <li key={step.id} className="fx-card rounded-2xl p-4 sm:p-5">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--state-active)] text-[13px] font-medium tnum">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-[15px] font-medium leading-7 text-[var(--text-primary)]">{step.title}</h3>
+                      <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                        {step.substeps.map((s) => (
+                          <li key={s}>{s}</li>
+                        ))}
+                      </ul>
+                      {step.showPhoto && (
+                        <div className="mt-3">
+                          <StepPhotos
+                            kinds={['product']}
+                            productPhotoId={answers.productPhotoId}
+                            productName={answers.product}
+                          />
+                        </div>
+                      )}
+                      {step.tips.length > 0 && (
+                        <div className="mt-2.5 flex flex-col gap-1">
+                          {step.tips.map((t) => (
+                            <p key={t} className="text-[12.5px] leading-snug text-[var(--text-tertiary)]">
+                              Tips: {t}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            )}
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-[13px] text-[var(--text-secondary)]">
@@ -535,6 +765,16 @@ export function PhotoStudioPage() {
                   done={done.includes(s.id)}
                   onToggleDone={() => toggleDone(s.id)}
                   onCopy={copyText}
+                  gen={{
+                    available: genOn,
+                    busy: Boolean(busy[s.id]),
+                    error: errors[s.id],
+                    results: results[s.id] ?? [],
+                    aspect: answers.aspect,
+                    fileBase,
+                    onGenerate: () => void generateShot(s.id, s.prompt),
+                    onRemove: (id) => removeResult(s.id, id),
+                  }}
                 />
               ))}
             </div>

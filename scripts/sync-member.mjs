@@ -35,7 +35,7 @@ console.log(`3/3 Bundling StudioFlow Director core (CJS) -> ${outCoreFile}`);
 const entryTmp = path.resolve('shared', '.core-entry.tmp.ts');
 fs.writeFileSync(
   entryTmp,
-  `export * from './director';\nexport * from './templates';\n`,
+  `export * from './director';\nexport * from './templates';\nexport * from './photo-gen';\n`,
   'utf8'
 );
 try {

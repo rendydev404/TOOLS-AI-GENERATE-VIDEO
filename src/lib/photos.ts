@@ -104,7 +104,7 @@ export function usePhotoUrl(id?: string): string | null | undefined {
 export function downloadPhoto(url: string, fileName: string): void {
   const a = document.createElement('a');
   a.href = url;
-  a.download = fileName.endsWith('.jpg') ? fileName : `${fileName}.jpg`;
+  a.download = /\.(jpe?g|png|webp)$/i.test(fileName) ? fileName : `${fileName}.jpg`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -126,4 +126,11 @@ export async function copyPhoto(id: string): Promise<string | undefined> {
   const next = `foto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   await run('readwrite', (s) => s.put(blob, next));
   return next;
+}
+
+/** Simpan gambar hasil generate apa adanya (tanpa dikompres ulang). */
+export async function saveBlob(blob: Blob): Promise<string> {
+  const id = `foto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  await run('readwrite', (s) => s.put(blob, id));
+  return id;
 }
