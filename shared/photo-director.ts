@@ -1,7 +1,6 @@
-// Penyusun prompt FOTO PRODUK profesional untuk Google Flow (model gambar Nano Banana, gratis 0 kredit).
+// Penyusun prompt FOTO PRODUK profesional untuk API gambar (Nano Banana), dikirim ke server lewat photo-gen.
 // Satu foto HP produk -> beberapa foto studio dari berbagai sudut. Deterministik, tanpa jaringan (<1 ms).
 import { cleanSingleLinePrompt, WEAR_SLOTS, WEAR_SLOT_ORDER } from './director';
-import flowGuide from './flow-guide.json';
 import type { WearSlot } from './types';
 
 export type PhotoCategory = 'kemasan' | 'makanan' | 'elektronik' | 'rumah' | 'fashion';
@@ -49,20 +48,9 @@ export interface PhotoShotPrompt {
   hasPerson: boolean;
 }
 
-export interface PhotoGuideStep {
-  id: string;
-  title: string;
-  substeps: string[];
-  tips: string[];
-  showPhoto?: boolean;
-}
-
 export interface PhotoPack {
   title: string;
   shots: PhotoShotPrompt[];
-  steps: PhotoGuideStep[];
-  /** Semua prompt dalam satu teks, untuk disalin/diunduh sekaligus. */
-  allText: string;
 }
 
 // ---------------------------------------------------------------- Pilihan untuk UI
@@ -540,74 +528,6 @@ export function buildShotPrompt(id: PhotoShotId, a: PhotoAnswers): string {
   );
 }
 
-function buildPhotoSteps(a: PhotoAnswers, title: string, shotCount: number): PhotoGuideStep[] {
-  const L = flowGuide.labels;
-  const V = flowGuide.visible;
-  const steps: PhotoGuideStep[] = [
-    {
-      id: 'foto-buka',
-      title: 'Buka Google Flow',
-      substeps: [
-        'Klik tombol "Buka Google Flow", lalu masuk dengan akun Google kamu.',
-        `Klik tombol "${L.newProject}" di bagian bawah halaman.`,
-        `Klik ${V.projectTitle}, ganti jadi "${title}", lalu tekan Enter.`,
-        `Cek ${V.agent}: harus abu-abu (mati), bukan biru.`,
-      ],
-      tips: [flowGuide.commonTips.agentOff],
-    },
-  ];
-  if (a.hasPhoto) {
-    steps.push({
-      id: 'foto-unggah',
-      title: 'Unggah foto produk',
-      substeps: [
-        `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
-        'Pilih foto produk yang sama dengan di bawah ini, lalu tunggu sampai muncul.',
-      ],
-      tips: [
-        'Fotonya tidak ada di HP atau laptop ini? Klik "Unduh" di bawah foto, lalu unggah file itu.',
-        'Punya foto sisi lain (samping/belakang)? Unggah juga dan lampirkan bersama. Flow bisa memakai sampai 3 foto sekaligus.',
-      ],
-      showPhoto: true,
-    });
-  }
-  steps.push({
-    id: 'foto-atur',
-    title: 'Atur sekali saja: gambar, ukuran, 4 hasil',
-    substeps: [
-      `Klik ${V.settings}.`,
-      `Pilih "${L.radioImage}", lalu ukuran "${a.aspect}", lalu "x4" (4 pilihan sekaligus).`,
-      'Model gambar biarkan "Nano Banana" yang paling baru. Membuat gambar gratis, tidak memakai kredit.',
-    ],
-    tips: ['Pengaturan ini tetap tersimpan, jadi cukup sekali untuk semua foto di bawah.'],
-  });
-  steps.push({
-    id: 'foto-buat',
-    title: `Buat ${shotCount} foto, satu per satu`,
-    substeps: [
-      ...(a.hasPhoto ? [`Klik ${V.addIngredients}, lalu pilih foto produk tadi.`] : []),
-      'Di kartu foto di bawah, klik "Salin Prompt", lalu tempel di kotak ketik Flow.',
-      `Klik ${V.generate}. Fotonya jadi dalam ±20 detik.`,
-      'Ulangi untuk kartu berikutnya. Centang "Sudah" supaya tidak bingung.',
-    ],
-    tips: [
-      'Logo atau tulisan di kemasan berubah? Klik tombol panah lagi. Gratis, prompt tidak perlu diubah.',
-      flowGuide.commonTips.policyRejected,
-    ],
-  });
-  steps.push({
-    id: 'foto-unduh',
-    title: 'Simpan foto terbaik',
-    substeps: [
-      'Klik foto yang paling bagus untuk membukanya.',
-      `Klik tombol titik tiga di pojok gambar, pilih "${L.menuDownload}", lalu "2K Upscaled" supaya lebih tajam.`,
-      'Tulisan harga atau promo ditambahkan di Canva/CapCut, jangan di Flow.',
-    ],
-    tips: [`"2K Upscaled" lebih tajam untuk marketplace. Kalau lama, pilih "${L.downloadImage1k}".`],
-  });
-  return steps;
-}
-
 export function buildPhotoPack(input: PhotoAnswers): PhotoPack {
   const allowed = shotsForCategory(input.category, input.wearSlot);
   const a: PhotoAnswers = {
@@ -625,10 +545,5 @@ export function buildPhotoPack(input: PhotoAnswers): PhotoPack {
     prompt: buildShotPrompt(id, a),
     hasPerson: Boolean(PHOTO_SHOTS[id].person),
   }));
-  const allText = [
-    `${title} — prompt foto produk untuk Google Flow (Image, ${a.aspect}, x4)`,
-    '',
-    ...shots.flatMap((s) => [`${s.num}. ${s.title}`, s.prompt, '']),
-  ].join('\n');
-  return { title, shots, steps: buildPhotoSteps(a, title, shots.length), allText };
+  return { title, shots };
 }

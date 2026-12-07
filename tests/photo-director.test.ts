@@ -28,16 +28,14 @@ describe('Foto produk: penyusun prompt', () => {
     }
   });
 
-  it('tanpa foto: tidak menyebut foto terlampir dan tidak ada langkah unggah', () => {
+  it('tanpa foto: tidak menyebut foto terlampir', () => {
     const pack = buildPhotoPack({ ...BASE, hasPhoto: false, productPhotoId: undefined });
     expect(pack.shots[0].prompt).not.toContain('attached product photo');
-    expect(pack.steps.some((s) => s.id === 'foto-unggah')).toBe(false);
   });
 
-  it('ukuran foto masuk ke prompt dan panduan', () => {
+  it('ukuran foto masuk ke prompt', () => {
     const pack = buildPhotoPack({ ...BASE, aspect: '16:9' });
     expect(pack.shots[0].prompt).toContain('16:9');
-    expect(pack.steps.find((s) => s.id === 'foto-atur')!.substeps.join(' ')).toContain('"16:9"');
   });
 
   it('fashion: foto dipakai model memakai produk di bagian badan yang benar', () => {

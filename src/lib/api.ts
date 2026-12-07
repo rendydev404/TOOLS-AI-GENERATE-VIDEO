@@ -35,6 +35,7 @@ export async function fetchServerHealth(): Promise<ServerHealth> {
       llmAvailable: false,
       provider: null,
       model: 'offline-local',
+      photoGenAvailable: false,
     };
   }
 }

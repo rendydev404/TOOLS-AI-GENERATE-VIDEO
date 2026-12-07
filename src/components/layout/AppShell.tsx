@@ -51,7 +51,9 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const location = useLocation();
-  const { projects, toasts } = useApp();
+  const { projects, toasts, health } = useApp();
+  // Foto Produk dikunci "Segera hadir" selama server belum punya kunci API gambar.
+  const fotoLocked = health.photoGenAvailable === false;
 
   const isNavActive = (to: string, exact: boolean) => {
     if (exact) {
@@ -91,6 +93,11 @@ export function AppShell({
                   <span className="truncate">{item.label}</span>
                   {count !== null && (
                     <span className="ml-auto text-[12.5px] text-[var(--text-tertiary)] tnum">{count}</span>
+                  )}
+                  {item.to === '/foto' && fotoLocked && (
+                    <span className="ml-auto rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--warning-fg)]">
+                      Segera
+                    </span>
                   )}
                 </Link>
               );

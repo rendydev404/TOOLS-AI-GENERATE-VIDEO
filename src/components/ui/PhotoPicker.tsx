@@ -9,6 +9,7 @@ export function PhotoPicker({
   emptyTitle,
   emptyHint,
   portrait = false,
+  savedHint = 'Nanti diunggah lagi di Google Flow. Ada tombol unduhnya di panduan.',
   onError,
 }: {
   photoId?: string;
@@ -16,6 +17,8 @@ export function PhotoPicker({
   emptyTitle: string;
   emptyHint: string;
   portrait?: boolean;
+  /** Keterangan di bawah "Foto tersimpan". */
+  savedHint?: string;
   onError?: (msg: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,7 +63,7 @@ export function PhotoPicker({
         <div className="min-w-0 flex-1">
           <div className="text-[13.5px] font-bold text-[var(--text-primary)]">Foto tersimpan</div>
           <p className="mt-0.5 text-[12px] leading-snug text-[var(--text-secondary)]">
-            Nanti diunggah lagi di Google Flow. Ada tombol unduhnya di panduan.
+            {savedHint}
           </p>
           <div className="mt-2 flex gap-2">
             <button
