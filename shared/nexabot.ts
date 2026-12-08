@@ -18,7 +18,12 @@ export type JobState = 'queued' | 'processing' | 'done' | 'failed';
 /** Perkiraan biaya kredit Nexabot (sumber: GET /api/v1/api/credit). Tagihan sebenarnya dibaca dari respons. */
 export const NEXABOT_COST = { omni: 0.3, veo: 0.05, image: 0.5 } as const;
 
-export const OMNI_PROMPT_MAX = 8000;
+/**
+ * Omni Flash MENERIMA prompt panjang tanpa error, tapi hanya bagian awalnya yang dipakai. Uji 8 Des 2026: prompt 5.242
+ * karakter dengan dialog di karakter ke-4.518 menghasilkan video bisu (−50 dB), sedangkan prompt 451/789 karakter dengan
+ * dialog di depan menghasilkan orang yang berbicara (−22 dB). Auto Content Nexabot sendiri juga membatasi 1.000 karakter.
+ */
+export const OMNI_PROMPT_MAX = 1000;
 export const VEO_PROMPT_MAX = 1500;
 export const IMAGE_PROMPT_MAX = 4000;
 export const OMNI_DURATION_MIN = 3;

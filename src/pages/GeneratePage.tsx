@@ -24,6 +24,8 @@ import { loadPhoto } from '@/lib/photos';
 import { useCreditUpdater, useSession } from '@/lib/session';
 import {
   buildVideoGenerationPlan,
+  itemNumber,
+  productPhotoIdFor,
   nextRunnableTasks,
   type AssetImageTask,
   type GenerationTask,
@@ -158,7 +160,8 @@ export function GeneratePage() {
     (taskId: string): TaskContext => ({
       signal: abortRef.current?.signal,
       getUserPhoto: async (which) => {
-        const photoId = which === 'product' ? project?.answers.productPhotoId : project?.answers.avatarPhotoId;
+        if (!project) return null;
+        const photoId = which === 'avatar' ? project.answers.avatarPhotoId : productPhotoIdFor(project.answers, itemNumber(which));
         return photoId ? loadPhoto(photoId) : null;
       },
       getResult: (tid) => loadMedia(mediaKey(project!.id, tid)),

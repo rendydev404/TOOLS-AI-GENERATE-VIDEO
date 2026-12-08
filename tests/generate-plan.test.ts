@@ -6,6 +6,8 @@ import {
   buildPhotoGenerationPlan,
   buildVideoGenerationPlan,
   clampOmniDuration,
+  GEN_PROMPT_MAX,
+  speechSeconds,
   nearestVeoDuration,
   nextRunnableTasks,
   photoAspectToImageAspect,
@@ -91,14 +93,47 @@ describe('Rencana generate video', () => {
     expect(plan.assets.find((a) => a.assetId === 'product')).toMatchObject({ source: 'generate', aspect: '1:1' });
   });
 
-  it('Veo hanya dipakai bila prompt muat 1.500 karakter; selain itu Omni + catatan', () => {
+  it('prompt generate ringkas (≤1.000), dialog utuh di dalamnya, foto acuan disebut sesuai urutan', () => {
     const pack = generateOfflinePack(personTemplate(), BASE);
-    const plan = buildVideoGenerationPlan(pack, BASE, { engine: 'veo' });
-    expect(plan.scenes.every((s) => s.engine === 'omni')).toBe(true); // prompt kita 2.900-5.700 karakter
-    expect(plan.notes.join(' ')).toMatch(/Omni Flash/);
-    const short = { ...pack, scenes: pack.scenes.map((s) => ({ ...s, prompt: 'short prompt', durationS: 7 })) };
-    const veo = buildVideoGenerationPlan(short, BASE, { engine: 'veo' });
+    const plan = buildVideoGenerationPlan(pack, BASE);
+    for (const [i, s] of plan.scenes.entries()) {
+      const sc = pack.scenes[i];
+      expect(sc.prompt.length).toBeGreaterThan(GEN_PROMPT_MAX); // prompt Flow tetap panjang & lengkap
+      expect(s.prompt.length).toBeLessThanOrEqual(GEN_PROMPT_MAX);
+      expect(sc.dialogue).toBeTruthy();
+      expect(s.prompt).toContain(`"${sc.dialogue}"`);
+      expect(s.prompt).toMatch(/lip sync/);
+      // Urutan foto = urutan ingredientTaskIds yang dikirim ke server.
+      const charIdx = s.ingredientTaskIds.indexOf('asset:character') + 1;
+      const prodIdx = s.ingredientTaskIds.indexOf('asset:product') + 1;
+      expect(s.prompt).toContain(`person from image ${charIdx}`);
+      expect(s.prompt).toContain(`product from image ${prodIdx}`);
+      expect(s.prompt).toContain(`${s.durationS}-second`);
+    }
+  });
+
+  it('durasi mengikuti panjang dialog supaya kalimat tidak terpotong (maks 15 detik)', () => {
+    expect(speechSeconds(undefined)).toBe(0);
+    expect(speechSeconds('satu dua tiga empat lima')).toBe(3);
+    const pack = generateOfflinePack(personTemplate(), BASE);
+    const plan = buildVideoGenerationPlan(pack, BASE);
+    for (const [i, s] of plan.scenes.entries()) {
+      const need = speechSeconds(pack.scenes[i].dialogue);
+      expect(s.durationS).toBe(Math.min(15, Math.max(pack.scenes[i].durationS, need)));
+    }
+    const mute = { ...BASE, voice: 'none' as const };
+    const mutePlan = buildVideoGenerationPlan(generateOfflinePack(personTemplate(), mute), mute);
+    for (const s of mutePlan.scenes) expect(s.prompt).toMatch(/No speech/);
+  });
+
+  it('Veo: prompt ringkas muat 1.500 karakter, i2v selalu 8 detik; adegan sambungan tetap Omni', () => {
+    const pack = generateOfflinePack(personTemplate(), BASE);
+    const veo = buildVideoGenerationPlan(pack, BASE, { engine: 'veo' });
     expect(veo.scenes.every((s) => s.engine === 'veo' && s.durationS === 8 && s.credits === 0.05)).toBe(true);
+    const chained = { ...BASE, seamlessChain: true };
+    const c = buildVideoGenerationPlan(generateOfflinePack(personTemplate(), chained), chained, { engine: 'veo' });
+    expect(c.scenes.slice(1).every((s) => s.engine === 'omni' && s.mode === 'sfv')).toBe(true);
+    expect(c.notes.join(' ')).toMatch(/Omni Flash/);
   });
 
   it('SEMUA template & variasi menghasilkan permintaan yang lolos validasi server', () => {

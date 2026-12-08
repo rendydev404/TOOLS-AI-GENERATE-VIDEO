@@ -1,6 +1,7 @@
 //! Klien API Nexabot (https://nexabot.id/developers). Aturan sama dengan shared/nexabot.ts yang sudah diuji langsung:
 //! - Nilai yang salah (mis. resolution 999) DITERIMA & DITAGIH Nexabot diam-diam, jadi semua divalidasi di sini.
-//! - Omni Flash menerima prompt panjang; Veo maks 1.500 karakter. File Omni dihapus 30 menit setelah selesai.
+//! - Omni Flash menerima prompt panjang tanpa error, tapi hanya bagian awalnya yang dipakai (uji 8 Des 2026: dialog di
+//!   karakter ke-4.518 = video bisu), jadi dibatasi 1.000 karakter. Veo maks 1.500 karakter. File Omni dihapus 30 menit setelah selesai.
 //! - Gambar: tanpa foto acuan memakai jalur cepat `mode: img` (±18 dtk, uji 7 Des 2026); dengan foto acuan memakai
 //!   /api/v1/image (Nano Banana Pro 2.1, sinkron, bisa lama).
 use crate::error::AppError;
@@ -9,7 +10,7 @@ use axum::http::StatusCode;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-pub const OMNI_PROMPT_MAX: usize = 8000;
+pub const OMNI_PROMPT_MAX: usize = 1000;
 pub const VEO_PROMPT_MAX: usize = 1500;
 pub const IMAGE_PROMPT_MAX: usize = 4000;
 pub const MEDIA_MAX_DATA_URI: usize = 6 * 1024 * 1024;
@@ -463,7 +464,8 @@ pub async fn image_pro(state: &AppState, r: &ImageRequest) -> Result<ImageFile, 
     if !r.images.is_empty() {
         body["images"] = json!(r.images);
     }
-    let data = call_json(state, reqwest::Method::POST, "/api/v1/image", Some(&body), Duration::from_secs(360)).await?;
+    // Uji 8 Des 2026: 1 foto acuan butuh 252 dtk; beri ruang sampai 9 menit.
+    let data = call_json(state, reqwest::Method::POST, "/api/v1/image", Some(&body), Duration::from_secs(540)).await?;
     let img = &data["image"];
     let url = img["url"].as_str().filter(|u| u.starts_with("https://")).ok_or_else(|| {
         AppError::new(StatusCode::BAD_GATEWAY, "AI tidak mengirim foto. Coba lagi.").retryable()

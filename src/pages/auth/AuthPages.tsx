@@ -7,7 +7,7 @@ import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 import { API_BASE, apiFetch, ApiError, loginErrorMessage, useSession } from '@/lib/session';
 
 /** Hanya izinkan tujuan di dalam aplikasi ini (cegah open redirect). */
-export function safeNext(raw: string | null, fallback = '/buat'): string {
+export function safeNext(raw: string | null, fallback = '/mulai'): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return fallback;
   return raw;
 }
@@ -315,7 +315,7 @@ export function ResetPasswordPage() {
     try {
       await apiFetch('/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) });
       const u = await refresh();
-      navigate(u?.hasAccess ? '/buat' : '/kredit', { replace: true });
+      navigate(u?.hasAccess ? '/mulai' : '/kredit', { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiError

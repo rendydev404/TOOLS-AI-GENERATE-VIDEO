@@ -15,6 +15,7 @@ import type {
   SceneScript,
   SellingStyle,
   Template,
+  TryOnItem,
   VibeId,
   VideoStyleId,
   WearSlot,
@@ -959,6 +960,52 @@ export function stripOutfitFromLock(lock: string, slot: WearSlot): string {
   return `${lock.slice(0, cut)}, dressed in plain simple neutral clothes apart from the promoted product`;
 }
 
+/** Lokasi konten OOTD: cermin full-length wajib ada untuk mirror selfie. */
+const TRYON_SETTING = 'a tidy, bright bedroom with soft window daylight';
+const NTH_ID = ['pertama', 'kedua', 'ketiga', 'keempat'];
+const COUNT_ID = ['satu', 'dua', 'tiga', 'empat'];
+/** Transisi ganti baju khas try-on haul, berganti tiap produk supaya tidak monoton. */
+const HAUL_TRANSITIONS = [
+  'a finger snap that cuts straight into the new outfit',
+  'a hand covering the lens and pulling away to reveal the new outfit',
+  'a small jump that lands in the new outfit',
+];
+/** Produk genap: HP ditaruh, putar badan full body. Produk ganjil: mirror selfie lalu detail bahan dari dekat. */
+const HAUL_FRAMING = {
+  propped: {
+    pose: 'the phone is propped on a shelf filming the full body; they do one slow turn showing the front, side and back fit, then step closer so the fabric and details are visible',
+    shot: 'static full-body shot from a phone propped at waist height, 26mm smartphone lens',
+    camera: 'locked-off static phone camera, no movement',
+    cameraId: 'Statis',
+  },
+  mirror: {
+    pose: 'in front of the full-length mirror they show the full look head to toe, then bring the phone closer to show the fabric texture and stitching up close',
+    shot: 'full-body mirror selfie moving into a close-up of the fabric, phone visible in the reflection, 24mm smartphone lens',
+    camera: 'handheld mirror selfie that moves closer',
+    cameraId: 'Selfie',
+  },
+} as const;
+
+/** Isi placeholder adegan Try-On Haul untuk produk ke-`n` dari `count` produk. */
+export function haulReplacements(item: TryOnItem, n: number, count: number): Record<string, string> {
+  const framing = n % 2 === 0 ? HAUL_FRAMING.propped : HAUL_FRAMING.mirror;
+  const note = item.note?.trim().replace(/[.!]+$/, '');
+  return {
+    '{product}': item.product,
+    '{count}': COUNT_ID[count - 1] ?? String(count),
+    '{nth}': NTH_ID[n - 1] ?? `ke-${n}`,
+    '{adv1}': note ? note.toLowerCase() : 'gampang dipadu-padankan',
+    '{note_line}': note
+      ? `${capFirst(note)}, dan nyaman banget dipakai.`
+      : 'Jatuhnya enak banget di badan dan gampang dipadu-padankan.',
+    '{transition}': HAUL_TRANSITIONS[(n - 2 + HAUL_TRANSITIONS.length) % HAUL_TRANSITIONS.length],
+    '{pose}': framing.pose,
+    '{shot}': framing.shot,
+    '{camera}': framing.camera,
+    '{camera_id}': framing.cameraId,
+  };
+}
+
 /** Aksi template yang memegang produk diubah jadi memakai produk, lalu ditambah gerak memamerkannya. */
 export function toWearAction(actionTemplate: string, slotId: WearSlot): string {
   const slot = WEAR_SLOTS[slotId] ?? WEAR_SLOTS.atasan;
@@ -1099,6 +1146,20 @@ export function normalizeAnswers(input: Answers): Answers {
     a.productUse = 'hold';
     a.wearSlot = undefined;
   }
+  // Try-On Haul: produk ke-2 s/d ke-4, hanya untuk produk yang dipakai di badan.
+  a.tryOnExtras =
+    a.productUse === 'wear'
+      ? (a.tryOnExtras || [])
+          .map((it) => ({
+            product: (it?.product || '').trim().slice(0, 120),
+            wearSlot: it?.wearSlot && WEAR_SLOTS[it.wearSlot] ? it.wearSlot : 'atasan',
+            photoId: it?.photoId || undefined,
+            note: (it?.note || '').trim().slice(0, 80) || undefined,
+          }))
+          .filter((it) => it.product)
+          .slice(0, MAX_TRYON_EXTRAS)
+      : undefined;
+  if (!a.tryOnExtras?.length) a.tryOnExtras = undefined;
   // Foto avatar tanpa fotonya: kembali ke karakter jadi.
   if (a.avatarSource === 'photo' && !a.avatarPhotoId) {
     a.avatarSource = 'preset';
@@ -1140,6 +1201,8 @@ export function normalizeAnswers(input: Answers): Answers {
 }
 
 const MAX_RECAPS = 3;
+/** Try-On Haul: maksimal 4 produk (1 utama + 3 tambahan). */
+export const MAX_TRYON_EXTRAS = 3;
 const MAX_SCENE_SCRIPTS = 12;
 const MAX_SCRIPT_CHARS = 400;
 
@@ -1315,13 +1378,29 @@ function buildPacingAndToneDirectives(ctx?: ScenePacingContext): {
   };
 }
 
+/**
+ * Try-On Haul: adegan produk ke-2 dst. memakai kunci produknya sendiri (nama, cara pakai), bukan produk utama.
+ * Dipakai di semua tempat yang merakit prompt adegan supaya hasilnya selalu sama.
+ */
+export function bibleForScene(bible: Bible, scene: Pick<Scene, 'wearItem'>): Bible {
+  const item = scene.wearItem;
+  if (!item || item.product === bible.product) return bible;
+  return {
+    ...bible,
+    product: item.product,
+    productLock: bible.productLock.split(bible.product).join(item.product),
+    wearLock: buildWearLock(item.product, item.slot),
+  };
+}
+
 export function buildSceneVideoPrompt(
-  bible: Bible,
-  scene: Pick<Scene, 'shot' | 'camera' | 'dialogue' | 'sfx' | 'chainFromPrev'> & { idx?: number },
+  sharedBible: Bible,
+  scene: Pick<Scene, 'shot' | 'camera' | 'dialogue' | 'sfx' | 'chainFromPrev'> & { idx?: number; wearItem?: Scene['wearItem'] },
   actionEn: string,
   voice: Answers['voice'],
   pacingCtx?: ScenePacingContext
 ): string {
+  const bible = bibleForScene(sharedBible, scene);
   const cinematic = bible.sellingStyle === 'sinematik';
   const labelAllowed = cinematic || Boolean(bible.productPhotoLock || bible.wearLock);
   const parts: string[] = [labelAllowed ? CINEMATIC_NEG_START : NEGATIVES_START];
@@ -1537,7 +1616,7 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
         name: wear ? `Gambar ${who} Memakai Produk` : `Gambar Karakter ${bible.characterName || 'Kreator'}`,
         upload: false,
         purpose: wear
-          ? `Satu gambar ${who.toLowerCase()} yang sudah memakai ${bible.product}. Dipakai di semua adegan supaya warna, potongan, dan motifnya sama.`
+          ? `Satu gambar ${who === 'Avatar' || who === 'Karakter' ? who.toLowerCase() : who} yang sudah memakai ${bible.product}. Dipakai di semua adegan supaya warna, potongan, dan motifnya sama.`
           : `Gambar ini jadi acuan ${bible.characterName || 'karakter'} supaya penampilan dan bajunya sama di semua adegan.`,
         prompt: buildCharacterAssetPrompt(bible.characterLock, vStyle, vibe.palette, {
           wear,
@@ -1572,6 +1651,39 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
           `Key visual concept & scene reference illustrating the topic "${bible.product}", rendered in ${vStyle.assetStyleEn}, set in ${vibe.setting}, ${vibe.lighting}, color palette of ${vibe.palette}, coherent props and visual details, no text overlays, no watermark.`
         ),
   });
+
+  // Try-On Haul: setiap produk tambahan punya gambar "orang memakai produk ini" + foto produknya sendiri.
+  if (bible.wearLock && bible.characterLock && a.tryOnExtras?.length) {
+    const who = bible.avatarFromPhoto
+      ? 'Avatar'
+      : bible.characterName && bible.characterName !== 'Karakter Utama'
+        ? bible.characterName
+        : 'Karakter';
+    a.tryOnExtras.forEach((item, i) => {
+      const n = i + 2;
+      out.push({
+        id: `character-${n}`,
+        name: `Gambar ${who} Memakai Produk ${n}`,
+        upload: false,
+        purpose: `${who} yang sudah memakai ${item.product}. Dipakai di adegan outfit ke-${n}.`,
+        prompt: buildCharacterAssetPrompt(bible.characterLock!, vStyle, vibe.palette, {
+          wear: { product: item.product, slot: item.wearSlot },
+          fromAvatarPhoto: bible.avatarFromPhoto,
+        }),
+      });
+      out.push({
+        id: `product-${n}`,
+        name: item.photoId ? `Foto Produk ${n} (Dipakai)` : `Gambar Produk ${n}`,
+        upload: Boolean(item.photoId),
+        purpose: item.photoId
+          ? `Foto asli ${item.product}, dipakai bersama gambar di atas di adegan outfit ke-${n}.`
+          : `Gambar ${item.product} buatan AI. Hasil paling mirip tetap dari foto asli.`,
+        prompt: cleanSingleLinePrompt(
+          `Clean e-commerce product photo of "${item.product}" laid flat on ${vibe.surface}, ${vibe.lighting}, true-to-life colors, fabric texture and details sharp, no model, no text overlays, no watermark.`
+        ),
+      });
+    });
+  }
 
   return out;
 }
@@ -1781,6 +1893,33 @@ export function buildFlowSteps(
           : '';
       steps.push(genImageStep(charAsset, refs));
     }
+    // Try-On Haul: produk ke-2 dst. masing-masing butuh foto produk + gambar orang memakainya.
+    for (const extra of pack.assets.filter((x) => /^product-\d+$/.test(x.id))) {
+      const n = Number(extra.id.split('-')[1]);
+      const look = pack.assets.find((x) => x.id === `character-${n}`);
+      if (extra.upload) {
+        steps.push({
+          id: `step-asset-upload-${n}`,
+          phase: 'aset',
+          title: `Unggah Foto Produk ${n}`,
+          instruction: 'Unggah foto yang sama dengan yang kamu pasang di UGC Marketing. Fotonya ada di bawah.',
+          substeps: [`Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`, `Pilih foto produk ${n}, lalu tunggu sampai muncul.`],
+          buttons: [
+            { label: '+', hint: 'kanan atas', kind: 'button' },
+            { label: L.menuUpload, kind: 'menu' },
+          ],
+          credits: 0,
+          tips: ['Fotonya tidak ada di HP atau laptop ini? Klik "Unduh" di bawah foto, lalu unggah file itu.'],
+          photos: [`product-${n}`],
+        });
+      } else {
+        steps.push(genImageStep(extra, ''));
+      }
+      if (look) {
+        const photoName = extra.upload ? `foto produk ${n}` : `gambar produk ${n}`;
+        steps.push(genImageStep(look, avatarPhoto ? `foto avatar dan ${photoName}` : photoName));
+      }
+    }
   } else {
     for (const asset of pack.assets) {
       if (asset.id === 'product' && asset.upload) {
@@ -1872,6 +2011,14 @@ export function buildFlowSteps(
   for (const sc of pack.scenes) {
     const n = sc.idx + 1;
     const isFrames = sc.chainFromPrev && sc.idx > 0;
+    // Adegan produk try-on ke-k memakai gambar & foto produk ke-k.
+    const k = sc.wearItem?.n ?? 1;
+    const sceneRefs =
+      k > 1
+        ? `"${pack.assets.find((x) => x.id === `character-${k}`)?.name ?? `gambar memakai produk ${k}`}" dan ${
+            pack.assets.find((x) => x.id === `product-${k}`)?.upload ? 'foto' : 'gambar'
+          } produk ${k}`
+        : refList;
     const substeps = isFrames
       ? [
           `Buka video Adegan ${n - 1}, geser ke paling akhir, lalu klik "Save frame".`,
@@ -1882,7 +2029,7 @@ export function buildFlowSteps(
         ]
       : [
           `Klik tombol pengaturan di kanan bawah kotak ketik. Pilih "${L.radioVideo}", "${L.radioIngredients}", "${aspect}", lalu model "${model}".`,
-          `Klik ${V.addIngredients}, lalu pilih ${refList}.`,
+          `Klik ${V.addIngredients}, lalu pilih ${sceneRefs}.`,
           copyPaste,
           'Tunggu 1–3 menit sampai videonya jadi.',
         ];
@@ -1959,6 +2106,8 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     ...rawAnswers,
     contentMode: resolvedMode,
     sellingStyle: resolvedSelling,
+    // Template try-on selalu "produk dipakai" (dirapikan bersama daftar produk haul).
+    ...(template.tryOn ? { productUse: 'wear' as const } : {}),
   });
   if (!a.product) {
     throw new Error(
@@ -1971,6 +2120,22 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       a.voice = 'dialog';
     }
   }
+  // Template try-on: produk selalu DIPAKAI orangnya (bukan dipegang), seperti konten OOTD affiliate.
+  const tryOn = template.tryOn;
+  if (tryOn) {
+    a.cast = 'person';
+    if (a.sellingStyle === 'sinematik') a.sellingStyle = 'soft';
+    a.productUse = 'wear';
+    if (!a.wearSlot || !WEAR_SLOTS[a.wearSlot]) a.wearSlot = 'atasan';
+    if (tryOn !== 'haul') a.tryOnExtras = undefined;
+  } else {
+    a.tryOnExtras = undefined;
+  }
+  /** Produk yang dicoba, urut: produk utama lalu produk tambahan (haul). */
+  const tryOnItems: TryOnItem[] = [
+    { product: a.product, wearSlot: a.wearSlot ?? 'atasan', photoId: a.productPhotoId, note: a.advantages[0] },
+    ...(a.tryOnExtras ?? []),
+  ];
   const cinematic = isCinematicAnswers(a);
 
   const vStyle = VIDEO_STYLES[a.videoStyle || 'real-live'];
@@ -2005,7 +2170,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     style: vibe.style,
     lighting: vibe.lighting,
     palette: vibe.palette,
-    setting: vibe.setting,
+    setting: tryOn ? TRYON_SETTING : vibe.setting,
     music: MUSIC_EN[a.music] ?? '',
     source: 'offline',
     ...(cinematic ? { commercialLock: buildCommercialLock(a.hasPhoto) } : resolveRealism(vStyle.id, template.id)),
@@ -2030,7 +2195,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       bible.characterVoiceLock = built.voiceLock;
     } else if (a.characterId && CHARACTERS[a.characterId]) {
       const preset = CHARACTERS[a.characterId];
-      const presetLock = isWearAnswers(a) && a.wearSlot ? stripOutfitFromLock(preset.lock, a.wearSlot) : preset.lock;
+      // Haul: baju bawaan dibuang bila salah satu produk yang dicoba adalah pakaian utama.
+      const stripSlot = tryOnItems.map((it) => it.wearSlot).find((s) => OUTFIT_SLOTS.includes(s)) ?? a.wearSlot;
+      const presetLock = isWearAnswers(a) && stripSlot ? stripOutfitFromLock(preset.lock, stripSlot) : preset.lock;
       bible.characterName = preset.name;
       bible.characterLock = `${presetLock}, ${vStyle.characterAdapterEn}`;
       bible.characterVoiceLock = preset.voiceLock;
@@ -2093,8 +2260,8 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     '{adv1}': adv1,
     '{adv_all}': advId,
     '{cta}': a.cta.replace(/[.!]+$/, ''),
-    '{setting_id}': vibe.settingId,
-    '{setting}': vibe.setting,
+    '{setting_id}': tryOn ? 'kamar dengan cermin besar' : vibe.settingId,
+    '{setting}': bible.setting,
     '{vibe_id}': vibe.name.toLowerCase(),
     '{surface}': vibe.surface,
     '{character}': charRef,
@@ -2109,37 +2276,48 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   const assetIds = bible.characterLock ? ['product', 'character'] : ['product'];
   const scenes: Scene[] = [];
 
-  const planRoles = rotateMiddleRoles(template, plan.roles, episodeNumber);
+  // Try-On Haul: susunan adegan mengikuti jumlah produk (pembuka = produk 1, satu adegan per produk berikutnya,
+  // penutup memakai produk terakhir), bukan pilihan durasi.
+  const isHaul = tryOn === 'haul';
+  const planRoles = isHaul
+    ? ['haul_hook', ...(tryOnItems.length > 1 ? tryOnItems.slice(1) : tryOnItems).map(() => 'haul_try'), 'haul_cta']
+    : rotateMiddleRoles(template, plan.roles, episodeNumber);
+  const planDurations = isHaul ? planRoles.map((_, i) => (i === planRoles.length - 1 ? 5 : 6)) : plan.durations;
   planRoles.forEach((roleName, i) => {
     const r = getTemplateRole(template, roleName);
     if (!r) return;
-    const durationS = plan.durations[i] ?? 5;
+    const durationS = planDurations[i] ?? 5;
     const isOpeningHook = i === 0;
+    const itemNo = !isHaul ? 1 : i === planRoles.length - 1 ? tryOnItems.length : Math.min(i + 1, tryOnItems.length);
+    const item = tryOnItems[itemNo - 1];
+    const rep = isHaul ? { ...replacements, ...haulReplacements(item, itemNo, tryOnItems.length) } : replacements;
 
     // Scene 1 uses our High-Converting Scroll-Stopper Hook Architecture!
     // Iklan sinematik memakai framing produk dari template; jurusnya diterjemahkan ke gerak & cahaya.
-    const useHookFraming = isOpeningHook && !cinematic;
-    let shot = useHookFraming ? hookPreset.shotOverride : r.shot;
+    // Try-on memakai pembuka OOTD dari template-nya sendiri (mirror selfie), bukan jurus hook umum.
+    const useHookFraming = isOpeningHook && !cinematic && !tryOn;
+    const hookOpening = isOpeningHook && !tryOn;
+    let shot = useHookFraming ? hookPreset.shotOverride : applyPlaceholders(r.shot, rep);
     let camera = useHookFraming
       ? applyPlaceholders(hookPreset.cameraOverride, replacements)
-      : r.camera;
-    let cameraId = useHookFraming ? hookPreset.cameraIdOverride : r.cameraId;
+      : applyPlaceholders(r.camera, rep);
+    let cameraId = useHookFraming ? hookPreset.cameraIdOverride : applyPlaceholders(r.cameraId, rep);
     let sfx = useHookFraming ? hookPreset.sfxOverride : r.sfx;
-    let description = isOpeningHook
+    let description = hookOpening
       ? `[Hook: ${activeHookTitle}] ${applyPlaceholders(hookPreset.descHookId, replacements)}`
-      : applyPlaceholders(r.descId, replacements);
+      : applyPlaceholders(r.descId, rep);
 
     const hookVisual = cinematic
       ? CINEMATIC_PRODUCT_HOOKS[hookPreset.id]
       : applyPlaceholders(hookPreset.visualHookEn, replacements);
-    const roleAction = wear ? toWearAction(r.action, a.wearSlot!) : r.action;
-    let actionEn = isOpeningHook
+    const roleAction = wear ? toWearAction(r.action, item.wearSlot) : r.action;
+    let actionEn = hookOpening
       ? `${hookVisual}. Context: ${applyPlaceholders(roleAction, replacements)}`
-      : applyPlaceholders(roleAction, replacements);
+      : applyPlaceholders(roleAction, rep);
 
     const isClosing = i === planRoles.length - 1 && planRoles.length > 1;
 
-    if (!cinematic && !isOpeningHook && i < plan.roles.length - 1 && a.story?.trim()) {
+    if (!cinematic && !isOpeningHook && i < planRoles.length - 1 && a.story?.trim()) {
       actionEn += ` (narrative context: "${a.story.trim()}")`;
     }
     if (!isOpeningHook && !isClosing && episodeGoal) {
@@ -2163,7 +2341,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
 
     let dialogue: string | undefined;
     if (a.voice !== 'none') {
-      if (isOpeningHook) {
+      if (isOpeningHook && tryOn) {
+        dialogue = a.customHookLine?.trim() || applyPlaceholders(r.dialogue || '', rep);
+      } else if (isOpeningHook) {
         const hookLineTemplate =
           resolvedMode === 'marketing'
             ? resolvedSelling === 'soft'
@@ -2185,7 +2365,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
           dialogue = `${recap} ${next}`;
         }
       } else if (r.dialogue) {
-        dialogue = applyPlaceholders(r.dialogue, replacements);
+        dialogue = applyPlaceholders(r.dialogue, rep);
       } else {
         dialogue = defaultNarration(r.role, a, advId, resolvedMode);
       }
@@ -2213,7 +2393,11 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       id: `sc-${scenes.length + 1}`,
       idx: scenes.length,
       role: r.role,
-      label: isOpeningHook ? `Hook (${activeHookTitle})` : r.label,
+      label: hookOpening
+        ? `Hook (${activeHookTitle})`
+        : isHaul && roleName === 'haul_try'
+          ? `Outfit ${itemNo}: ${item.product}`
+          : r.label,
       art: r.art || template.art,
       description,
       actionEn,
@@ -2225,10 +2409,11 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       durationS,
       mode: chainFromPrev ? 'frames' : 'ingredients',
       chainFromPrev,
-      assets: assetIds,
+      assets: itemNo === 1 ? assetIds : [`product-${itemNo}`, `character-${itemNo}`],
       credits: model.credits,
       tips: [],
       sfx,
+      ...(isHaul ? { wearItem: { product: item.product, slot: item.wearSlot, n: itemNo } } : {}),
     };
 
     scBase.tips = buildSceneTips(scBase, a);
@@ -2319,6 +2504,26 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   };
 }
 
+const itemNo = (id: string) => Number(/-(\d+)$/.exec(id)?.[1] ?? 1);
+
+/** Prompt gambar "karakter memakai produk ke-n" untuk aset 'character-n' (Try-On Haul); selain itu null. */
+function tryOnLookPrompt(
+  assetId: string,
+  characterLock: string,
+  answers: Answers,
+  vStyle: VideoStylePreset,
+  palette: string,
+  fromAvatarPhoto?: boolean
+): string | null {
+  if (!/^character-\d+$/.test(assetId)) return null;
+  const item = answers.tryOnExtras?.[itemNo(assetId) - 2];
+  if (!item) return null;
+  return buildCharacterAssetPrompt(characterLock, vStyle, palette, {
+    wear: { product: item.product, slot: item.wearSlot },
+    fromAvatarPhoto,
+  });
+}
+
 export function recalculatePack(pack: Pack, answers: Answers): Pack {
   const model = MODELS[answers.quality] ?? MODELS.seimbang;
   const vStyle = VIDEO_STYLES[answers.videoStyle || 'real-live'];
@@ -2333,6 +2538,10 @@ export function recalculatePack(pack: Pack, answers: Answers): Pack {
           fromAvatarPhoto: pack.bible.avatarFromPhoto,
         }),
       };
+    }
+    if (pack.bible.characterLock && !asset.upload) {
+      const look = tryOnLookPrompt(asset.id, pack.bible.characterLock, answers, vStyle, vibe.palette, pack.bible.avatarFromPhoto);
+      if (look) return { ...asset, prompt: look };
     }
     return asset;
   });
@@ -2633,9 +2842,13 @@ export function swapPackCharacter(
   };
 
   const hasCharAsset = pack.assets.some((a) => a.id === 'character');
-  const nextAssets = hasCharAsset
-    ? pack.assets.map((a) => (a.id === 'character' ? charAsset : a))
-    : [charAsset, ...pack.assets];
+  const nextAssets = (hasCharAsset ? pack.assets.map((a) => (a.id === 'character' ? charAsset : a)) : [charAsset, ...pack.assets]).map(
+    (a) => {
+      // Try-On Haul: gambar look produk ke-2 dst. ikut memakai karakter baru.
+      const look = tryOnLookPrompt(a.id, newLock, answers, vStyle, vibe.palette, false);
+      return look ? { ...a, prompt: look, name: `Gambar ${newName} Memakai Produk ${itemNo(a.id)}` } : a;
+    }
+  );
 
   const nextScenes = pack.scenes.map((sc) => {
     if (!hadCharacter) {

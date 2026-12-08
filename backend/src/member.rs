@@ -102,7 +102,7 @@ pub async fn sso(State(state): State<AppState>, headers: HeaderMap, Query(q): Qu
     }
     credits::grant_member_bonus(&state.db, user.id).await?;
     let cookie = auth::start_session(&state, user.id, &headers).await?;
-    Ok(redirect("/buat", Some(cookie)))
+    Ok(redirect("/mulai", Some(cookie)))
 }
 
 /// Tanya Member Area apakah email ini pembeli. None = tidak bisa dicek (belum dikonfigurasi / gangguan).

@@ -35,12 +35,13 @@ const BASE_ANSWERS: Answers = {
 };
 
 describe('Rangkai Director Engine', () => {
-  it('generates complete offline prompt packs for all 16 templates (6 Creator + 4 Soft + 4 Hard + 2 Sinematik) across 15s, 20s, 30s, and 60s', () => {
+  it('generates complete offline prompt packs for all 18 templates (6 Creator + 4 Soft + 4 Hard + 2 Sinematik + 2 Try-On) across 15s, 20s, 30s, and 60s', () => {
     const templates = getAllTemplates();
-    expect(templates.length).toBe(16);
+    expect(templates.length).toBe(18);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'sinematik').length).toBe(2);
     expect(templates.filter((t) => t.mode === 'creator').length).toBe(6);
-    expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'soft').length).toBe(4);
+    expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'soft' && !t.tryOn).length).toBe(4);
+    expect(templates.filter((t) => t.tryOn).map((t) => t.tryOn).sort()).toEqual(['haul', 'outfit-check']);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'hard').length).toBe(4);
 
     for (const tpl of templates) {
@@ -54,7 +55,7 @@ describe('Rangkai Director Engine', () => {
         expect(pack.bible.contentMode).toBe(tpl.mode);
         expect(pack.bible.sellingStyle).toBe(tpl.sellingStyle);
         expect(pack.scenes.length).toBeGreaterThanOrEqual(3);
-        if (dur === 60) {
+        if (dur === 60 && tpl.tryOn !== 'haul') {
           expect(pack.scenes.length).toBe(8);
           expect(pack.scenes.reduce((acc, s) => acc + s.durationS, 0)).toBe(60);
           expect(pack.settings.durationS).toBe(60);
@@ -241,7 +242,8 @@ describe('Rangkai Director Engine', () => {
 
   it('enforces rich 8-second spoken scripts and position-aware opening/closing tone cues across every scene', () => {
     // Sinematik templates use product-commercial pacing; they are covered in their own describe block.
-    const templates = getAllTemplates().filter((t) => t.sellingStyle !== 'sinematik');
+    // Try-On Haul disusun per produk (bukan per durasi); diuji di tests/tryon.test.ts.
+    const templates = getAllTemplates().filter((t) => t.sellingStyle !== 'sinematik' && t.tryOn !== 'haul');
     const emojiRegex = /[\p{Extended_Pictographic}\uFE0F]/u;
 
     for (const tpl of templates) {

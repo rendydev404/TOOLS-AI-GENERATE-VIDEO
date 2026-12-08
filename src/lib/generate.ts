@@ -335,7 +335,9 @@ async function requirePhoto(ctx: TaskContext, which: UserPhoto): Promise<Blob> {
   const blob = await ctx.getUserPhoto(which);
   if (!blob) {
     throw new GenerateError(
-      which === 'product' ? 'Foto produk tidak ada di browser ini. Unggah ulang fotonya.' : 'Foto avatar tidak ada di browser ini. Unggah ulang fotonya.'
+      which === 'avatar'
+        ? 'Foto avatar tidak ada di browser ini. Unggah ulang fotonya.'
+        : `Foto produk${which === 'product' ? '' : ` ${which.split('-')[1]}`} tidak ada di browser ini. Unggah ulang fotonya.`
     );
   }
   return blob;

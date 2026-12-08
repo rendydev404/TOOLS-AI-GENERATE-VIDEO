@@ -278,7 +278,7 @@ export function KreditPage() {
     <div className="min-h-dvh bg-[var(--bg-canvas)]">
       <header className="sticky top-0 z-10 border-b border-[var(--border-soft)] bg-[var(--bg-canvas)]/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
-          <Link to={user.hasAccess ? '/buat' : '/'} className="flex items-center gap-2.5 text-[15px] font-medium">
+          <Link to={user.hasAccess ? '/mulai' : '/'} className="flex items-center gap-2.5 text-[15px] font-medium">
             <StudioFlowLogo size={28} /> UGC Marketing
           </Link>
           <div className="flex items-center gap-2">

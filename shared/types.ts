@@ -8,6 +8,17 @@ export type MusicChoice = 'santai' | 'upbeat' | 'akustik' | 'sinematik' | 'none'
 export type CastChoice = 'product' | 'person';
 /** Cara produk tampil di video: dipegang/ditunjukkan, atau dipakai di badan (pakaian & aksesoris). */
 export type ProductUse = 'hold' | 'wear';
+/** Video try-on affiliate fashion: 1 look lengkap (outfit check) atau beberapa outfit bergantian (haul). */
+export type TryOnFormat = 'outfit-check' | 'haul';
+/** Produk tambahan yang dicoba di Try-On Haul (produk ke-2 dan seterusnya; produk ke-1 = answers.product). */
+export interface TryOnItem {
+  product: string;
+  wearSlot: WearSlot;
+  /** Id foto produk di browser (IndexedDB). */
+  photoId?: string;
+  /** Keunggulan singkat yang disebut di adegannya, mis. "bahan adem". */
+  note?: string;
+}
 /** Bagian badan tempat produk dipakai. */
 export type WearSlot =
   | 'atasan'
@@ -90,6 +101,8 @@ export interface Answers {
   /** Bawaan 'hold'. 'wear' = avatar memakai produk (baju, hijab, sepatu, dll.). */
   productUse?: ProductUse;
   wearSlot?: WearSlot;
+  /** Try-On Haul: produk ke-2 sampai ke-4 (maks 3 di sini). */
+  tryOnExtras?: TryOnItem[];
   /** Id foto produk yang disimpan di browser (IndexedDB), untuk ditampilkan & diunduh lagi di panduan. */
   productPhotoId?: string;
   advantages: string[];
@@ -178,8 +191,11 @@ export interface Bible {
   avatarFromPhoto?: boolean;
 }
 
+/** 'product'/'character' = produk ke-1; 'product-2'/'character-2' dst. = produk try-on berikutnya. */
+export type AssetId = 'product' | 'character' | `product-${number}` | `character-${number}`;
+
 export interface Asset {
-  id: 'product' | 'character';
+  id: AssetId;
   name: string;
   purpose: string;
   prompt: string;
@@ -206,6 +222,8 @@ export interface Scene {
   credits: number;
   tips: string[];
   sfx: string;
+  /** Try-on: produk yang dipakai di adegan ini (n = urutan produk, mulai 1). Tanpa ini = produk utama. */
+  wearItem?: { product: string; slot: WearSlot; n: number };
 }
 
 export interface PackSettings {
@@ -227,6 +245,9 @@ export interface FlowButtonBadge {
   kind?: 'button' | 'radio' | 'menu' | 'tab';
 }
 
+/** Foto unggahan yang ditampilkan di langkah panduan: avatar, produk utama, atau produk try-on ke-n. */
+export type GuidePhoto = 'avatar' | 'product' | `product-${number}`;
+
 export interface GuideStep {
   id: string;
   phase: 'persiapan' | 'aset' | 'scene' | 'rakit';
@@ -240,7 +261,7 @@ export interface GuideStep {
   credits: number;
   tips: string[];
   /** Foto dari sistem yang ditampilkan di langkah ini (dengan tombol unduh). */
-  photos?: Array<'avatar' | 'product'>;
+  photos?: GuidePhoto[];
 }
 
 export interface Pack {
@@ -290,6 +311,8 @@ export interface Template {
   cast: CastChoice;
   roles: TemplateRole[];
   plans: Record<string, TemplatePlan>;
+  /** Template try-on: produk selalu dipakai di badan & adegan disusun per produk (haul). */
+  tryOn?: TryOnFormat;
 }
 
 export type ProjectStatus = 'draf' | 'panduan' | 'selesai';

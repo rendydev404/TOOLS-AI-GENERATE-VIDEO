@@ -9,6 +9,7 @@ import {
   Folder,
   LogOut,
   SlidersHorizontal,
+  Sparkles,
   Table2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -18,8 +19,10 @@ import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 
 const FLOW_URL = 'https://flow.google.com/?hl=en';
 
+// Mulai = alur terpandu affiliate (avatar -> foto/video). Di HP menggantikan "Buat" supaya tetap 6 ikon.
 const NAV_ITEMS = [
-  { to: '/buat', label: 'Buat Video', mobileLabel: 'Buat', icon: Clapperboard, exact: true },
+  { to: '/mulai', label: 'Mulai', mobileLabel: 'Mulai', icon: Sparkles, exact: false },
+  { to: '/buat', label: 'Buat Video', mobileLabel: 'Buat', icon: Clapperboard, exact: true, mobileHidden: true },
   { to: '/foto', label: 'Foto Produk', mobileLabel: 'Foto', icon: Camera, exact: false },
   { to: '/proyek', label: 'Proyek Saya', mobileLabel: 'Proyek', icon: Folder, exact: false },
   { to: '/massal', label: 'Massal CSV', mobileLabel: 'Massal', icon: Table2, exact: false },
@@ -204,7 +207,7 @@ export function AppShell({
         aria-label="Navigasi Bawah"
         className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-6 border-t border-[var(--border-soft)] bg-[var(--bg-canvas)] px-1 md:hidden"
       >
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => !('mobileHidden' in item && item.mobileHidden)).map((item) => {
           const Icon = item.icon;
           const active = isNavActive(item.to, item.exact);
           const count = item.to === '/proyek' && projects.length > 0 ? projects.length : null;

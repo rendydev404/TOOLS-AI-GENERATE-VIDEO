@@ -142,5 +142,5 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
     }
     let user = member::refresh_member_status(&state, user, false).await;
     let session = auth::start_session(&state, user.id, &headers).await?;
-    Ok(redirect("/buat", vec![clear, session]))
+    Ok(redirect("/mulai", vec![clear, session]))
 }

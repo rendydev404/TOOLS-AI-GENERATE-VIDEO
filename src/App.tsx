@@ -36,7 +36,7 @@ function RequireUser({ access, children }: { access?: boolean; children: ReactNo
 function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useSession();
   if (loading) return <PageFallback />;
-  if (user) return <Navigate to={user.hasAccess ? '/buat' : '/kredit'} replace />;
+  if (user) return <Navigate to={user.hasAccess ? '/mulai' : '/kredit'} replace />;
   return <>{children}</>;
 }
 

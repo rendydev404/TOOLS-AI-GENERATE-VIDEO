@@ -311,7 +311,7 @@ export function LandingPage() {
               Tanya dulu
             </a>
             {user ? (
-              <Link className="masuk" to={user.hasAccess ? '/buat' : '/kredit'}>
+              <Link className="masuk" to={user.hasAccess ? '/mulai' : '/kredit'}>
                 {user.hasAccess ? 'Buka alat' : 'Pilih paket'}
               </Link>
             ) : (

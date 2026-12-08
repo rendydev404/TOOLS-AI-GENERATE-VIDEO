@@ -240,9 +240,11 @@ function buildEnrichPrompts(template: Template, normalized: Answers, basePack: P
     product: normalized.product,
     customProductDetail: normalized.productLockCustom || '',
     hasRealPhoto: normalized.hasPhoto,
-    productUse: basePack.bible.wearLock
-      ? `WORN on the body (${normalized.wearSlot}); the character always WEARS the product in every scene and never just holds it up`
-      : 'held or shown in the hand',
+    productUse: basePack.scenes.some((s) => s.wearItem && s.wearItem.n > 1)
+      ? 'TRY-ON HAUL: several fashion products, each WORN on the body in its own scene (see sceneStructure[].wornProduct); every scene talks ONLY about the product worn in that scene, mentions it by name, and starts with a quick outfit-change transition except the opening; the closing asks viewers which outfit is their favorite'
+      : basePack.bible.wearLock
+        ? `WORN on the body (${normalized.wearSlot}); the character always WEARS the product in every scene and never just holds it up`
+        : 'held or shown in the hand',
     advantages: normalized.advantages,
     storyNote: normalized.story || '',
     cta: normalized.cta,
@@ -274,6 +276,7 @@ function buildEnrichPrompts(template: Template, normalized: Answers, basePack: P
       prevBeat: idx > 0 ? basePack.scenes[idx - 1].label : null,
       nextBeat: idx < totalScenes - 1 ? basePack.scenes[idx + 1].label : null,
       durationS: s.durationS,
+      wornProduct: s.wearItem ? { number: s.wearItem.n, name: s.wearItem.product, bodyPart: s.wearItem.slot } : null,
       fallbackActionEn: s.actionEn,
       userScript:
         normalized.sceneScripts?.[idx]?.mode === 'custom'

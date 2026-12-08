@@ -2806,5 +2806,211 @@
         ]
       }
     }
+  },
+  {
+    "id": "tryon-outfit-check",
+    "mode": "marketing",
+    "sellingStyle": "soft",
+    "name": "Outfit Check / Try-On",
+    "description": "Pamer satu outfit ala OOTD TikTok: mirror selfie, putar badan full body, sampai detail bahan. Produk selalu dipakai, bukan dipegang.",
+    "category": "Affiliate",
+    "badge": "Baru · Fashion",
+    "available": true,
+    "art": "tpl-ugc",
+    "cast": "person",
+    "tryOn": "outfit-check",
+    "roles": [
+      {
+        "role": "ootd_mirror",
+        "label": "Mirror Selfie OOTD",
+        "art": "tpl-ugc",
+        "descId": "{character_id} membuka dengan mirror selfie OOTD memakai {product}, terlihat dari kepala sampai kaki.",
+        "action": "{character} films a mirror selfie in front of a full-length mirror in {setting}, phone held up at chest height and visible in the reflection, wearing {product}, the whole outfit visible head to toe, then strikes a quick relaxed confident pose",
+        "shot": "full-body mirror selfie, phone visible in the reflection, 24mm smartphone lens",
+        "camera": "handheld mirror selfie with a small natural sway",
+        "cameraId": "Selfie",
+        "dialogue": "Outfit check hari ini! Jujur {product} ini lagi jadi andalan aku banget, coba liat deh jatuhnya di badan, pas dan nggak ribet.",
+        "sfx": "soft bedroom room tone and a light phone shutter click"
+      },
+      {
+        "role": "fullbody_spin",
+        "label": "Putar Badan Full Body",
+        "art": "tpl-ugc",
+        "descId": "{character_id} berputar pelan di depan HP yang ditaruh, memperlihatkan {product} dari depan, samping, dan belakang.",
+        "action": "the phone is propped up on a shelf at waist height filming the full body; {character} steps back into frame wearing {product} and does one slow 360-degree turn so the front, side and back fit are clearly visible, then faces the camera again",
+        "shot": "static full-body shot from a phone propped at waist height, 26mm smartphone lens",
+        "camera": "locked-off static phone camera, no movement",
+        "cameraId": "Statis",
+        "dialogue": "Coba liat dari depan, samping, sampai belakang. Potongannya pas banget di badan, nggak bikin keliatan kotak, dan {adv1}.",
+        "sfx": "soft fabric rustle and footsteps on the floor"
+      },
+      {
+        "role": "detail_closeup",
+        "label": "Detail Bahan Close-Up",
+        "art": "produk",
+        "descId": "Close-up detail {product} yang sedang dipakai: tekstur bahan, jahitan, dan cara jatuhnya.",
+        "action": "close-up of {product} while {character} is wearing it: fingers gently pinch and stretch the fabric to show its texture and thickness, then trace the stitching, seams and finishing so the quality is obvious",
+        "shot": "handheld close-up on the worn product, 50mm-equivalent phone lens, fabric texture in sharp focus",
+        "camera": "slow handheld glide along the product",
+        "cameraId": "Close-up",
+        "dialogue": "Detail bahannya juga juara, {adv_all}. Jahitannya rapi sampai ke ujung, dan dipakai seharian pun tetap nyaman, nggak gampang kusut.",
+        "sfx": "close fabric rustle foley"
+      },
+      {
+        "role": "styling_walk",
+        "label": "Jalan & Gerak Bebas",
+        "art": "tpl-ugc",
+        "descId": "{character_id} berjalan mendekat ke HP dan bergerak bebas, menunjukkan {product} nyaman dipakai.",
+        "action": "{character} wearing {product} walks casually toward the propped phone from across the room, then moves naturally (adjusting the outfit, a small twirl, sitting down for a moment) to show the outfit stays neat and comfortable in motion",
+        "shot": "full-body to medium shot as the character walks toward a propped phone, 26mm smartphone lens",
+        "camera": "static propped phone while the character walks closer",
+        "cameraId": "Statis",
+        "dialogue": "Mau dipakai jalan, ngampus, kerja, atau sekadar nongkrong juga masuk banget. Gerak bebas ke mana aja, dan sama sekali nggak bikin gerah.",
+        "sfx": "footsteps and soft room ambience"
+      },
+      {
+        "role": "mirror_cta",
+        "label": "Pose Akhir & Ajakan",
+        "art": "ajakan",
+        "descId": "{character_id} kembali ke cermin untuk pose akhir lalu mengajak \"{cta}\".",
+        "action": "back at the full-length mirror in {setting}, {character} wearing {product} does a final relaxed pose, smiles at the reflection and points down at the outfit, leaving clean space in the upper frame",
+        "shot": "full-body mirror selfie, phone visible in the reflection, 24mm smartphone lens",
+        "camera": "steady handheld mirror selfie",
+        "cameraId": "Selfie",
+        "dialogue": "Jadi kalau kamu lagi cari outfit simpel tapi tetap keliatan rapi dan stylish, {product} ini wajib banget dicoba. {cta}!",
+        "sfx": "soft bedroom room tone"
+      }
+    ],
+    "plans": {
+      "15": {
+        "roles": [
+          "ootd_mirror",
+          "fullbody_spin",
+          "mirror_cta"
+        ],
+        "durations": [
+          5,
+          6,
+          4
+        ]
+      },
+      "20": {
+        "roles": [
+          "ootd_mirror",
+          "fullbody_spin",
+          "detail_closeup",
+          "mirror_cta"
+        ],
+        "durations": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "30": {
+        "roles": [
+          "ootd_mirror",
+          "fullbody_spin",
+          "detail_closeup",
+          "styling_walk",
+          "mirror_cta"
+        ],
+        "durations": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "60": {
+        "roles": [
+          "ootd_mirror",
+          "detail_closeup",
+          "fullbody_spin",
+          "styling_walk",
+          "detail_closeup",
+          "fullbody_spin",
+          "styling_walk",
+          "mirror_cta"
+        ],
+        "durations": [
+          7,
+          8,
+          7,
+          8,
+          7,
+          8,
+          7,
+          8
+        ]
+      }
+    }
+  },
+  {
+    "id": "tryon-haul",
+    "mode": "marketing",
+    "sellingStyle": "soft",
+    "name": "Try-On Haul (2–4 Outfit)",
+    "description": "Coba 2 sampai 4 produk fashion bergantian dengan transisi ganti baju. Setiap produk dapat adegan sendiri, ditutup ajakan ke keranjang.",
+    "category": "Affiliate",
+    "badge": "Baru · Fashion",
+    "available": true,
+    "art": "tpl-ugc",
+    "cast": "person",
+    "tryOn": "haul",
+    "roles": [
+      {
+        "role": "haul_hook",
+        "label": "Pembuka + Outfit 1",
+        "art": "tpl-ugc",
+        "descId": "{character_id} membuka try-on haul lewat mirror selfie memakai produk pertama, {product}.",
+        "action": "{character} films a mirror selfie in front of a full-length mirror in {setting}, phone visible in the reflection, wearing {product}, the full look visible head to toe, then a quick confident pose toward the mirror",
+        "shot": "full-body mirror selfie, phone visible in the reflection, 24mm smartphone lens",
+        "camera": "handheld mirror selfie with a small natural sway",
+        "cameraId": "Selfie",
+        "dialogue": "Try on haul! Hari ini aku nyobain {count} outfit sekaligus, dan yang pertama {product}. Jatuhnya di badan enak banget, {adv1}.",
+        "sfx": "soft bedroom room tone and a light phone shutter click"
+      },
+      {
+        "role": "haul_try",
+        "label": "Ganti Outfit",
+        "art": "tpl-ugc",
+        "descId": "Transisi ganti baju, lalu {character_id} mencoba {product}.",
+        "action": "the clip opens on a quick outfit-change transition ({transition}) and reveals {character} now wearing {product}; {pose}",
+        "shot": "{shot}",
+        "camera": "{camera}",
+        "cameraId": "{camera_id}",
+        "dialogue": "Lanjut outfit {nth}, {product}. {note_line} Cocok buat dipakai sehari-hari maupun jalan santai.",
+        "sfx": "quick whoosh on the outfit change, then soft room tone"
+      },
+      {
+        "role": "haul_cta",
+        "label": "Penutup & Ajakan",
+        "art": "ajakan",
+        "descId": "{character_id} menutup haul dengan bertanya outfit favorit penonton dan mengajak \"{cta}\".",
+        "action": "back at the full-length mirror in {setting}, {character} wearing {product} does a final pose, smiles and counts on their fingers as if recapping the outfits, leaving clean space in the upper frame",
+        "shot": "full-body mirror selfie, phone visible in the reflection, 24mm smartphone lens",
+        "camera": "steady handheld mirror selfie",
+        "cameraId": "Selfie",
+        "dialogue": "Nah, itu tadi {count} outfit yang aku coba hari ini. Favorit kamu yang mana? Tulis di komentar ya. {cta}!",
+        "sfx": "soft bedroom room tone"
+      }
+    ],
+    "plans": {
+      "20": {
+        "roles": [
+          "haul_hook",
+          "haul_try",
+          "haul_cta"
+        ],
+        "durations": [
+          6,
+          6,
+          5
+        ]
+      }
+    }
   }
 ]

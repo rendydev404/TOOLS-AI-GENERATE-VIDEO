@@ -400,7 +400,7 @@ pub fn paid_email(p: &PaidEmail) -> mail::Email {
             ),
         ],
         summary: p.summary.clone(),
-        buttons: vec![("Mulai bikin video".into(), format!("{}/buat", p.app_url)), ("Lihat saldo kredit".into(), format!("{}/kredit", p.app_url))],
+        buttons: vec![("Mulai bikin video".into(), format!("{}/mulai", p.app_url)), ("Lihat saldo kredit".into(), format!("{}/kredit", p.app_url))],
         note: "Email ini masuk folder Spam? Klik \"Bukan spam\" supaya email berikutnya masuk Inbox. Ada kendala? Balas email ini atau chat WhatsApp kami di 0821-2638-792.".into(),
     }
 }
@@ -602,7 +602,7 @@ mod tests {
         });
         let reset = crate::auth::reset_email("Halo Ani", "ganti password", "https://studioflow.akbaralatas.com/reset-password?token=abc");
         let (text, html) = mail::render(&paid);
-        assert!(text.contains("150 kredit sudah masuk") && html.contains("Rp149.000") && html.contains("/buat"));
+        assert!(text.contains("150 kredit sudah masuk") && html.contains("Rp149.000") && html.contains("/mulai"));
         assert!(mail::render(&reset).0.contains("berlaku 60 menit"));
         if let Ok(dir) = std::env::var("EMAIL_PREVIEW_DIR") {
             std::fs::write(format!("{dir}/email-lunas.html"), html).unwrap();

@@ -22,6 +22,7 @@ const BatchPage = lazy(() =>
 const PhotoStudioPage = lazy(() =>
   import('@/pages/PhotoStudioPage').then((m) => ({ default: m.PhotoStudioPage }))
 );
+const MulaiPage = lazy(() => import('@/pages/MulaiPage').then((m) => ({ default: m.MulaiPage })));
 const GeneratePage = lazy(() =>
   import('@/pages/GeneratePage').then((m) => ({ default: m.GeneratePage }))
 );
@@ -64,6 +65,7 @@ export default function AppRoutes() {
       <GlobalShortcuts />
       <Suspense fallback={<PageFallback />}>
         <Routes>
+          <Route path="/mulai" element={<MulaiPage />} />
           <Route path="/buat" element={<WizardPage />} />
           <Route path="/foto" element={<PhotoStudioPage />} />
           <Route path="/proyek" element={<ProjectsPage />} />

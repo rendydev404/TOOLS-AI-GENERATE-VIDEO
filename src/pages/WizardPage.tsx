@@ -71,6 +71,7 @@ import type {
   SceneScriptMode,
   SellingStyle,
   SeriesMode,
+  TryOnFormat,
   VibeId,
   VideoStyleId,
   VoiceChoice,
@@ -88,6 +89,8 @@ import {
 } from '@/components/ui/Primitives';
 import { CustomModal, CustomSelect } from '@/components/ui/CustomControls';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
+import { TryOnItemsEditor } from '@/components/TryOnItemsEditor';
+import { getCurrentAvatar } from '@/lib/avatar';
 import { VibePalettePreview } from '@/components/ui/StoryVisuals';
 
 // Tiga langkah untuk orang awam: isi data -> pilih gaya -> ukuran & buat. Pengaturan lanjutan ada di langkah 3,
@@ -185,6 +188,9 @@ export function WizardPage() {
   const prefillProduct = searchParams.get('product')?.trim() || '';
   const prefillPhoto = searchParams.get('photo') || undefined;
   const prefillWear = searchParams.get('wear') as WearSlot | null;
+  // Dari halaman Mulai: avatar yang dipilih langsung dipakai, dan pilihan "tulis naskah sendiri".
+  const prefillAvatar = searchParams.get('avatar') === '1' ? getCurrentAvatar() : null;
+  const wantOwnScript = searchParams.get('naskah') === 'sendiri';
 
   const existingDraft = useMemo(
     () => (draftId ? projects.find((p) => p.id === draftId) : undefined),
@@ -245,6 +251,14 @@ export function WizardPage() {
       seriesTitle: '',
       episodeGoal: '',
       ...(startCinematic ? CINEMATIC_DEFAULTS : {}),
+      ...(prefillAvatar && !startCinematic
+        ? {
+            cast: 'person' as const,
+            avatarSource: 'photo' as const,
+            avatarPhotoId: prefillAvatar.photoId,
+            avatarGender: prefillAvatar.gender,
+          }
+        : {}),
     };
   });
 
@@ -298,6 +312,7 @@ export function WizardPage() {
   };
 
   const handleSwitchProductUse = (use: ProductUse) => {
+    if (use === 'hold' && activeTemplate.tryOn) setTemplateId(defaultReviewTemplateId());
     setAnswers((prev) => ({
       ...prev,
       productUse: use,
@@ -306,6 +321,33 @@ export function WizardPage() {
       ...(use === 'wear'
         ? { cast: 'person' as const, voice: prev.voice === 'none' ? ('dialog' as const) : prev.voice }
         : {}),
+    }));
+  };
+
+  /** Template biasa untuk produk yang dipakai (bukan try-on): UGC Affiliate bila ada di gaya jualan ini. */
+  const defaultReviewTemplateId = () => {
+    const list = getTemplatesByMode('marketing', sellingStyle === 'sinematik' ? 'soft' : sellingStyle).filter((t) => !t.tryOn);
+    return (list.find((t) => t.id === 'ugc-affiliate') ?? list[0] ?? templates[0]).id;
+  };
+
+  /** Format video produk fashion: review biasa, Outfit Check (1 look), atau Try-On Haul (2–4 produk). */
+  const handleSwitchFormat = (format: 'review' | TryOnFormat) => {
+    if (format === 'review') {
+      setTemplateId(defaultReviewTemplateId());
+      return;
+    }
+    setTemplateId(format === 'haul' ? 'tryon-haul' : 'tryon-outfit-check');
+    setAnswers((prev) => ({
+      ...prev,
+      sellingStyle: 'soft',
+      productUse: 'wear',
+      wearSlot: prev.wearSlot ?? 'atasan',
+      cast: 'person',
+      voice: prev.voice === 'none' ? 'dialog' : prev.voice,
+      // Ganti baju antar adegan tidak bisa menyambung frame terakhir.
+      seamlessChain: format === 'haul' ? false : prev.seamlessChain,
+      tryOnExtras:
+        format === 'haul' && !prev.tryOnExtras?.length ? [{ product: '', wearSlot: 'bawahan' }] : prev.tryOnExtras,
     }));
   };
 
@@ -354,9 +396,16 @@ export function WizardPage() {
         ...prev,
         cast: 'person',
         voice: prev.voice === 'none' ? 'dialog' : prev.voice,
+        ...(activeTemplate.tryOn ? { productUse: 'wear' as const, wearSlot: prev.wearSlot ?? 'atasan' } : {}),
       }));
     }
   }, [activeTemplate]);
+
+  const tryOnFormat = activeTemplate.tryOn;
+  const isHaul = tryOnFormat === 'haul';
+  const haulItems = answers.tryOnExtras ?? [];
+  /** Haul: jumlah adegan = pembuka + satu per produk tambahan + penutup. */
+  const haulScenes = Math.max(haulItems.filter((x) => x.product.trim()).length, 1) + 2;
 
   const savedProducts = useMemo(
     () => library.filter((x) => x.kind === 'product'),
@@ -373,7 +422,8 @@ export function WizardPage() {
     [activeTemplate, answers.durationS]
   );
 
-  const estimatedCredits = plan.roles.length * MODELS[answers.quality].credits;
+  const sceneCount = isHaul ? haulScenes : plan.roles.length;
+  const estimatedCredits = sceneCount * MODELS[answers.quality].credits;
   const latestProject = projects[0];
 
   const updateAnswer = <K extends keyof Answers>(key: K, val: Answers[K]) => {
@@ -474,6 +524,10 @@ export function WizardPage() {
   const goNext = () => {
     if (step === 1 && !answers.product.trim()) {
       pushToast(isMarketing ? 'Ketik nama produkmu dulu' : 'Ketik topik videomu dulu', 'danger');
+      return;
+    }
+    if (step === 1 && isHaul && !haulItems.some((x) => x.product.trim())) {
+      pushToast('Try-On Haul butuh minimal 2 produk. Isi nama produk ke-2 dulu.', 'danger');
       return;
     }
     if (step >= 2 && avatarPhotoMissing) {
@@ -819,6 +873,32 @@ export function WizardPage() {
                         Contoh: {WEAR_SLOTS[answers.wearSlot ?? 'atasan'].examples}. Orang di video akan{' '}
                         <strong className="text-[var(--text-primary)]">memakai</strong> produk ini, bukan cuma memegangnya.
                       </p>
+
+                      <span className="pt-2 text-[13px] font-bold text-[var(--text-primary)]">Format videonya</span>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {(
+                          [
+                            ['review', 'Review biasa', 'Kreator cerita sambil memakai produk'],
+                            ['outfit-check', 'Outfit Check', 'Mirror selfie, putar badan, detail bahan'],
+                            ['haul', 'Try-On Haul', '2–4 produk dicoba bergantian'],
+                          ] as const
+                        ).map(([val, title, desc]) => (
+                          <RadioOption
+                            key={val}
+                            title={title}
+                            description={desc}
+                            selected={(tryOnFormat ?? 'review') === val}
+                            onClick={() => handleSwitchFormat(val)}
+                          />
+                        ))}
+                      </div>
+                      {isHaul && (
+                        <TryOnItemsEditor
+                          items={haulItems}
+                          onChange={(next) => setAnswers((prev) => ({ ...prev, tryOnExtras: next }))}
+                          onError={(m) => pushToast(m, 'danger')}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -1351,17 +1431,24 @@ export function WizardPage() {
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
                   Panjang video
                 </label>
-                <SegmentedControl<DurationChoice>
-                  fullWidth
-                  tall
-                  value={answers.durationS}
-                  onChange={(val) => updateAnswer('durationS', val)}
-                  items={([15, 20, 30, 60] as DurationChoice[]).map((d) => ({
-                    value: d,
-                    label: d === 60 ? '1 menit' : `${d} detik`,
-                    sub: `${getPlanForDuration(activeTemplate, d).roles.length} adegan`,
-                  }))}
-                />
+                {isHaul ? (
+                  <p className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-3 text-[13px] leading-snug text-[var(--text-secondary)]">
+                    Try-On Haul: panjangnya mengikuti jumlah produk. {haulScenes - 1} produk = <strong className="text-[var(--text-primary)]">{haulScenes} adegan</strong>{' '}
+                    (pembuka, satu adegan per produk, penutup).
+                  </p>
+                ) : (
+                  <SegmentedControl<DurationChoice>
+                    fullWidth
+                    tall
+                    value={answers.durationS}
+                    onChange={(val) => updateAnswer('durationS', val)}
+                    items={([15, 20, 30, 60] as DurationChoice[]).map((d) => ({
+                      value: d,
+                      label: d === 60 ? '1 menit' : `${d} detik`,
+                      sub: `${getPlanForDuration(activeTemplate, d).roles.length} adegan`,
+                    }))}
+                  />
+                )}
               </div>
 
               {/* Ringkasan dengan bahasa sehari-hari */}
@@ -1371,7 +1458,12 @@ export function WizardPage() {
                   {[
                     [isMarketing ? 'Produk' : 'Topik', answers.product.trim() || '(belum diisi)'],
                     ['Gaya gambar', currentVideoStyle.name],
-                    ['Panjang', `${answers.durationS === 60 ? '1 menit' : `${answers.durationS} detik`} · ${plan.roles.length} adegan`],
+                    [
+                      'Panjang',
+                      isHaul
+                        ? `${sceneCount} adegan · ${haulScenes - 1} produk`
+                        : `${answers.durationS === 60 ? '1 menit' : `${answers.durationS} detik`} · ${plan.roles.length} adegan`,
+                    ],
                     ['Ukuran', answers.aspect === '9:16' ? 'Tegak, untuk HP' : 'Mendatar, untuk YouTube'],
                   ].map(([k, v]) => (
                     <div key={k} className="flex flex-col">
@@ -1386,7 +1478,13 @@ export function WizardPage() {
                 </p>
               </div>
 
-              <details className="group rounded-2xl border border-[var(--border-default)]">
+              {wantOwnScript && (
+                <p className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-3 text-[13px] leading-snug text-[var(--text-secondary)]">
+                  Kamu memilih <strong className="text-[var(--text-primary)]">tulis naskah sendiri</strong>. Isi kalimat tiap adegan di
+                  bagian "Kalimat yang diucapkan di tiap adegan" di bawah.
+                </p>
+              )}
+              <details className="group rounded-2xl border border-[var(--border-default)]" open={wantOwnScript || undefined}>
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
                   <span>
                     <span className="block text-[14.5px] font-medium text-[var(--text-primary)]">

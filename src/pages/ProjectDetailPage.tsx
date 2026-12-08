@@ -629,12 +629,7 @@ export function ProjectDetailPage() {
               </div>
 
               {activeStep.photos && activeStep.photos.length > 0 && (
-                <StepPhotos
-                  kinds={activeStep.photos}
-                  avatarPhotoId={project.answers.avatarPhotoId}
-                  productPhotoId={project.answers.productPhotoId}
-                  productName={project.answers.product}
-                />
+                <StepPhotos kinds={activeStep.photos} answers={project.answers} />
               )}
 
               <FlowScreenHint parts={flowPartsForStep(activeStep)} />

@@ -6,13 +6,15 @@
 //  2. Adegan "ingredients" -> Omni Flash i2v dengan gambar aset sebagai bahan (orang & produk tetap sama).
 //  3. Adegan sambungan ("frames") -> Omni Flash sfv dengan start frame = frame terakhir video adegan sebelumnya,
 //     jadi wajib menunggu adegan sebelumnya selesai.
-import type { Answers, Pack, Scene } from './types';
+import type { Answers, AssetId, Pack, Scene } from './types';
+import { bibleForScene } from './director';
 import type { PhotoAnswers, PhotoAspect, PhotoPack } from './photo-director';
 import {
   NEXABOT_COST,
   OMNI_DURATION_MAX,
   OMNI_DURATION_MIN,
   OMNI_PROMPT_MAX,
+  VEO_I2V_DURATION,
   VEO_PROMPT_MAX,
   VEO_T2V_DURATIONS,
   type ImageAspect,
@@ -22,12 +24,25 @@ import {
 } from './nexabot';
 
 /** Foto unggahan pengguna yang tersimpan di browser (IndexedDB). */
-export type UserPhoto = 'product' | 'avatar';
+/** 'product' = foto produk utama, 'product-2' dst. = foto produk try-on berikutnya. */
+export type UserPhoto = 'product' | 'avatar' | `product-${number}`;
+
+/** Nomor produk dari id aset/foto: 'product' & 'character' = 1, 'product-3' = 3. */
+export function itemNumber(id: string): number {
+  const m = /-(\d+)$/.exec(id);
+  return m ? Number(m[1]) : 1;
+}
+
+/** Id foto produk ke-`n` yang tersimpan di browser (dari jawaban wizard). */
+export function productPhotoIdFor(answers: Answers, n: number): string | undefined {
+  if (n <= 1) return answers.hasPhoto ? answers.productPhotoId : undefined;
+  return answers.tryOnExtras?.[n - 2]?.photoId;
+}
 
 export interface AssetImageTask {
   id: string;
   kind: 'asset-image';
-  assetId: 'product' | 'character';
+  assetId: AssetId;
   title: string;
   purpose: string;
   /** 'user-photo' = foto unggahan dipakai langsung (gratis); 'generate' = dibuat AI dari prompt. */
@@ -87,7 +102,7 @@ export interface VideoPlanOptions {
 }
 
 /** Perkiraan lama proses per tugas (menit), dari dokumentasi & uji langsung. */
-const EST_MIN = { image: 1, omni: 4, veo: 2 } as const;
+const EST_MIN = { image: 1, imageWithRefs: 5, omni: 4, veo: 2 } as const;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -103,34 +118,39 @@ export function nearestVeoDuration(s: number): number {
 
 function buildAssetTasks(pack: Pack, answers: Answers, missing: Set<UserPhoto>): AssetImageTask[] {
   const out: AssetImageTask[] = [];
-  const hasProductPhoto = Boolean(answers.hasPhoto && answers.productPhotoId);
   const hasAvatarPhoto = Boolean(answers.avatarPhotoId);
+  /** Foto produk ke-n: 'product' / 'product-n'. */
+  const productPhoto = (n: number): UserPhoto => (n <= 1 ? 'product' : `product-${n}`);
   for (const asset of pack.assets) {
     const id = `asset:${asset.id}`;
     const base = { id, kind: 'asset-image' as const, assetId: asset.id, title: asset.name, purpose: asset.purpose };
+    const n = itemNumber(asset.id);
+    const isCharacter = asset.id.startsWith('character');
     if (asset.upload) {
-      const userPhoto: UserPhoto = asset.id === 'product' ? 'product' : 'avatar';
-      if (userPhoto === 'product' ? !hasProductPhoto : !hasAvatarPhoto) missing.add(userPhoto);
+      const userPhoto: UserPhoto = isCharacter ? 'avatar' : productPhoto(n);
+      if (isCharacter ? !hasAvatarPhoto : !productPhotoIdFor(answers, n)) missing.add(userPhoto);
       out.push({ ...base, source: 'user-photo', userPhoto, prompt: '', aspect: 'auto', refs: [], credits: 0 });
       continue;
     }
     const refs: UserPhoto[] = [];
-    if (asset.id === 'character') {
+    if (isCharacter) {
       // Avatar dari foto (mis. sedang memakai produk): foto avatar & foto produk jadi acuan gambar karakter.
       if (pack.bible.avatarFromPhoto) {
         refs.push('avatar');
         if (!hasAvatarPhoto) missing.add('avatar');
       }
-      if (pack.bible.wearLock && answers.hasPhoto) {
-        refs.push('product');
-        if (!hasProductPhoto) missing.add('product');
+      // Produk yang dipakai: foto produknya (ke-n untuk try-on haul) jadi acuan gambar orang memakainya.
+      const wearsPhoto = n <= 1 ? pack.bible.wearLock && answers.hasPhoto : Boolean(productPhotoIdFor(answers, n));
+      if (wearsPhoto) {
+        refs.push(productPhoto(n));
+        if (!productPhotoIdFor(answers, n)) missing.add(productPhoto(n));
       }
     }
     out.push({
       ...base,
       source: 'generate',
       prompt: asset.prompt,
-      aspect: asset.id === 'character' ? pack.settings.aspect : '1:1',
+      aspect: isCharacter ? pack.settings.aspect : '1:1',
       refs,
       credits: NEXABOT_COST.image,
     });
@@ -138,9 +158,151 @@ function buildAssetTasks(pack: Pack, answers: Answers, missing: Set<UserPhoto>):
   return out;
 }
 
-function sceneEngine(scene: Scene, wanted: VideoEngine): VideoEngine {
-  if (wanted === 'veo' && scene.prompt.length <= VEO_PROMPT_MAX && !scene.chainFromPrev) return 'veo';
+function sceneEngine(prompt: string, scene: Scene, wanted: VideoEngine): VideoEngine {
+  if (wanted === 'veo' && prompt.length <= VEO_PROMPT_MAX && !scene.chainFromPrev) return 'veo';
   return 'omni';
+}
+
+// ---------------------------------------------------------------- Prompt generate (ringkas)
+//
+// Prompt adegan di Pack (3.000-5.700 karakter) dibuat untuk disalin ke Google Flow. Mesin generate di aplikasi hanya
+// memakai bagian awal prompt (lihat OMNI_PROMPT_MAX), jadi untuk generate dirakit prompt ringkas dari data adegan:
+// format & orang dulu, lalu aksi, DIALOG UTUH (tidak pernah dipotong), latar, suara, larangan. Latar & aksi yang dipangkas
+// bila tidak muat.
+
+/** Batas prompt generate. Sama untuk Omni & Veo supaya hasil keduanya setara. */
+export const GEN_PROMPT_MAX = OMNI_PROMPT_MAX;
+
+/** Kecepatan bicara santai Bahasa Indonesia (kata per detik), ditambah jeda awal & akhir. */
+const SPEECH_WPS = 2.6;
+const SPEECH_PAD_S = 1;
+
+export function wordCount(text: string | undefined): number {
+  return text ? text.trim().split(/\s+/).filter(Boolean).length : 0;
+}
+
+/** Lama dialog diucapkan (detik, dibulatkan ke atas). 0 = tanpa dialog. */
+export function speechSeconds(dialogue: string | undefined): number {
+  const n = wordCount(dialogue);
+  return n ? Math.ceil(n / SPEECH_WPS + SPEECH_PAD_S) : 0;
+}
+
+const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Potong sebelum `max` di batas kalimat/klausa terdekat. `wholeClauses`: tanpa batas klausa yang pas, kembalikan ''
+ * (lebih baik dibuang daripada frasa menggantung seperti "with warm wooden"); selain itu boleh dipotong di batas kata.
+ */
+function clip(text: string, max: number, wholeClauses = false): string {
+  const t = clean(text).replace(/[.;,:\s]+$/, '');
+  if (t.length <= max) return t;
+  if (max < 20) return '';
+  const cut = t.slice(0, max + 1);
+  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '), cut.lastIndexOf(', '), cut.lastIndexOf(' with '));
+  if (stop > max * 0.4) return cut.slice(0, stop).replace(/[.;,:\s]+$/, '');
+  if (wholeClauses) return '';
+  const space = cut.lastIndexOf(' ');
+  return cut.slice(0, space > 0 ? space : max).replace(/[.;,:\s]+$/, '');
+}
+
+/** Bagian sebelum titik dua/koma pertama, mis. "Casual unedited vertical smartphone video in an everyday creator vlog style". */
+const firstClause = (s: string | undefined) => clean(s).split(/[:;,]/)[0];
+
+/** Label di depan aksi yang sebagian besar huruf besar, mis. "SCROLL-STOPPING 0.0s CURIOSITY HOOK:". */
+function isShoutLabel(s: string): boolean {
+  const letters = s.replace(/[^A-Za-z]/g, '');
+  return letters.length >= 4 && letters.replace(/[^A-Z]/g, '').length / letters.length >= 0.7;
+}
+
+/**
+ * Aksi adegan tanpa label huruf besar, penanda "Context:", catatan cerita & tanda kutip (tanda kutip disisakan
+ * untuk dialog saja). Nama karakter diganti "the person" bila orangnya diambil dari foto acuan.
+ */
+function plainAction(actionEn: string, characterName?: string): string {
+  let t = clean(actionEn);
+  const colon = t.indexOf(':');
+  if (colon > 0 && colon < 80 && isShoutLabel(t.slice(0, colon))) t = t.slice(colon + 1).trim();
+  t = t
+    .replace(/\s*\.?\s*Context:\s*/g, '. ')
+    .replace(/\s*\((?:narrative context|this episode's story beat|new story beat for this episode)[^)]*\)/g, '')
+    .replace(/["“”]/g, '');
+  if (characterName) t = t.split(characterName).join('the person');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+export interface GenPromptInput {
+  pack: Pack;
+  scene: Scene;
+  mode: VideoMode;
+  voice: Answers['voice'];
+  /** Urutan foto acuan yang dikirim (i2v), mis. ['character', 'product'] -> "image 1", "image 2". */
+  imageOrder: string[];
+  durationS: number;
+}
+
+/** Rakit prompt generate ≤ GEN_PROMPT_MAX karakter. Dialog selalu utuh. */
+export function buildGenerationPrompt({ pack, scene, mode, voice, imageOrder, durationS }: GenPromptInput): string {
+  const b = bibleForScene(pack.bible, scene);
+  const vertical = pack.settings.aspect === '9:16';
+  const ref = (id: string) => {
+    const i = imageOrder.indexOf(id);
+    return i >= 0 ? `image ${i + 1}` : '';
+  };
+  const hasPerson = Boolean(b.characterName || b.characterLock || b.avatarFromPhoto);
+  const charRef = mode === 'i2v' ? ref('character') : '';
+  const prodRef = mode === 'i2v' ? ref('product') : '';
+  const who = hasPerson ? (charRef ? 'The person' : b.characterName || 'The person') : '';
+
+  const header = `${clip(firstClause(b.videoStyleLock) || 'Realistic video', 120)}, ${vertical ? 'vertical 9:16' : 'horizontal 16:9'}, one continuous ${durationS}-second shot.`;
+
+  let subject = '';
+  if (mode === 'sfv') {
+    subject = 'Continue seamlessly from the start frame: same person, product, outfit and place.';
+  } else if (hasPerson) {
+    const look = charRef
+      ? `The person from ${charRef} (same face, hairstyle and outfit)`
+      : clip(b.characterLock || b.characterName || 'An everyday Indonesian person', 170);
+    const product = prodRef
+      ? b.wearLock
+        ? `wears the product from ${prodRef} exactly as shown: same color, fabric, print and fit`
+        : `holds the product from ${prodRef} exactly as shown, label facing the camera`
+      : `with ${clip(b.product, 60)}`;
+    subject = `${look} ${product}.`;
+  } else {
+    subject = prodRef
+      ? `The product from ${prodRef} exactly as shown, same packaging, label and colors.`
+      : `Hero product: ${clip(b.product, 80)}.`;
+  }
+
+  const dialogue = clean(scene.dialogue);
+  let speech: string;
+  if (!dialogue || voice === 'none') {
+    speech = 'No speech; natural ambient sound only.';
+  } else if (hasPerson && voice !== 'narasi') {
+    const timbre = clip(b.characterVoiceLock?.replace(/^consistent\s+/i, '') || 'natural Indonesian voice', 70);
+    speech = `${who} looks into the lens and speaks casual Indonesian (${timbre}) with accurate lip sync, starting right away and finishing before the end: "${dialogue}"`;
+  } else {
+    speech = `Warm casual Indonesian voice-over, clear and natural, starting right away and finishing before the end: "${dialogue}"`;
+  }
+
+  const audio = dialogue && voice !== 'none' ? 'Phone-mic sound with soft room tone, no loud music.' : '';
+  const negatives = 'No subtitles, captions or on-screen text; the product label stays exactly as printed. Avoid CGI look, beauty filter, warped hands.';
+
+  // Bagian wajib dulu; sisa ruang dibagi untuk aksi (prioritas) lalu latar.
+  const fixed = [header, subject, speech, audio, negatives].filter(Boolean).join(' ');
+  let room = GEN_PROMPT_MAX - fixed.length - 2;
+  const actionText = clip(plainAction(scene.actionEn, charRef ? b.characterName : undefined), Math.min(320, Math.max(0, room - 4)));
+  const action = actionText ? `${actionText}.` : '';
+  room -= action ? action.length + 1 : 0;
+  const settingRoom = Math.min(170, room - 12);
+  const settingText = settingRoom >= 30 ? clip([b.setting, b.lighting].filter(Boolean).join(', '), settingRoom, true) : '';
+  const setting = settingText ? `Setting: ${settingText}.` : '';
+
+  const prompt = [header, subject, action, speech, setting, audio, negatives].filter(Boolean).join(' ');
+  // Pengaman terakhir (dialog sangat panjang): buang bagian opsional dulu, dialog tidak pernah dipotong.
+  if (prompt.length <= GEN_PROMPT_MAX) return prompt;
+  const minimal = [header, subject, speech, negatives].join(' ');
+  return minimal.length <= GEN_PROMPT_MAX ? minimal : [subject, speech].join(' ').slice(0, GEN_PROMPT_MAX);
 }
 
 /** Ubah Pack (prompt video yang sudah jadi) menjadi rencana generate yang urut dan siap dijalankan. */
@@ -156,14 +318,25 @@ export function buildVideoGenerationPlan(pack: Pack, answers: Answers, opts: Vid
   const scenes: SceneVideoTask[] = pack.scenes.map((sc, i) => {
     const prev = i > 0 ? pack.scenes[i - 1] : undefined;
     const chained = Boolean(sc.chainFromPrev && prev);
-    const engine = sceneEngine(sc, wanted);
-    if (wanted === 'veo' && engine === 'omni') veoFallback++;
-    const ingredientTaskIds = chained
-      ? []
-      : assets.filter((a) => sc.assets.includes(a.assetId)).map((a) => a.id);
+    const ingredients = chained ? [] : assets.filter((a) => sc.assets.includes(a.assetId));
+    const ingredientTaskIds = ingredients.map((a) => a.id);
     const mode: VideoMode = chained ? 'sfv' : ingredientTaskIds.length ? 'i2v' : 't2v';
     const prevTaskId = prev ? `scene:${prev.id}` : undefined;
-    const durationS = engine === 'veo' ? nearestVeoDuration(sc.durationS) : clampOmniDuration(sc.durationS);
+    // Durasi ikut panjang dialog supaya kalimatnya tidak terpotong (biaya per video sama).
+    const wantS = Math.max(sc.durationS, answers.voice === 'none' ? 0 : speechSeconds(sc.dialogue));
+    const genInput = {
+      pack,
+      scene: sc,
+      mode,
+      voice: answers.voice,
+      // 'character-2' -> 'character': yang dipakai prompt hanya perannya (orang / produk).
+      imageOrder: ingredients.map((a) => a.assetId.replace(/-\d+$/, '')),
+    };
+    const omniS = clampOmniDuration(wantS);
+    const prompt = buildGenerationPrompt({ ...genInput, durationS: omniS });
+    const engine = sceneEngine(prompt, sc, wanted);
+    if (wanted === 'veo' && engine === 'omni') veoFallback++;
+    const durationS = engine === 'veo' ? (mode === 'i2v' ? VEO_I2V_DURATION : nearestVeoDuration(Math.min(wantS, 8))) : omniS;
     return {
       id: `scene:${sc.id}`,
       kind: 'scene-video',
@@ -172,7 +345,7 @@ export function buildVideoGenerationPlan(pack: Pack, answers: Answers, opts: Vid
       title: `Adegan ${i + 1}: ${sc.label}`,
       description: sc.description,
       dialogue: sc.dialogue,
-      prompt: sc.prompt.length > OMNI_PROMPT_MAX ? sc.prompt.slice(0, OMNI_PROMPT_MAX) : sc.prompt,
+      prompt: engine === 'veo' ? buildGenerationPrompt({ ...genInput, durationS }) : prompt,
       engine,
       mode,
       aspect,
@@ -193,7 +366,7 @@ export function buildVideoGenerationPlan(pack: Pack, answers: Answers, opts: Vid
   }
   if (missing.size) {
     notes.push(
-      `Unggah dulu ${[...missing].map((m) => (m === 'product' ? 'foto produk' : 'foto avatar')).join(' dan ')} sebelum mulai.`
+      `Unggah dulu ${[...missing].map((m) => (m === 'avatar' ? 'foto avatar' : m === 'product' ? 'foto produk' : `foto produk ${itemNumber(m)}`)).join(' dan ')} sebelum mulai.`
     );
   }
 
@@ -212,7 +385,9 @@ export function buildVideoGenerationPlan(pack: Pack, answers: Answers, opts: Vid
 
 /** Jalur terpanjang: aset (bersamaan) lalu rantai adegan sambungan terpanjang. */
 function estimateMinutes(assets: AssetImageTask[], scenes: SceneVideoTask[]): number {
-  const assetMin = assets.some((a) => a.source === 'generate') ? EST_MIN.image : 0;
+  // Gambar dengan foto acuan (mis. orang memakai produk) memakai model pro: uji 8 Des 2026 ±4 menit.
+  const generated = assets.filter((a) => a.source === 'generate');
+  const assetMin = generated.some((a) => a.refs.length > 0) ? EST_MIN.imageWithRefs : generated.length ? EST_MIN.image : 0;
   const finish = new Map<string, number>();
   let longest = 0;
   for (const s of scenes) {
