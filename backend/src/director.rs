@@ -79,6 +79,8 @@ async fn call_llm(state: &AppState, system: &str, user: &str) -> Result<String, 
     let llm = state.cfg.llm.clone().ok_or("no_gateway")?;
     let mut req = state.http.post(&llm.endpoint).timeout(Duration::from_millis(llm.timeout_ms)).json(&json!({
         "model": llm.model,
+        // 9Router membalas dalam bentuk stream (SSE) bila tidak diminta lain; kita butuh satu JSON utuh.
+        "stream": false,
         "temperature": 0.55,
         "messages": [{ "role": "system", "content": system }, { "role": "user", "content": user }],
     }));
