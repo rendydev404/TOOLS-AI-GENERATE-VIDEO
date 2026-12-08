@@ -2,7 +2,7 @@
 // Generate Video (naskah otomatis atau tulis sendiri). Panduan pop-up muncul sekali dan bisa dibuka lagi.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Camera, Check, Clapperboard, HelpCircle, Loader2, RefreshCw, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Camera, Check, Clapperboard, HelpCircle, Loader2, RefreshCw, Sparkles, Type, UserRound } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button, Chip, RadioOption, SegmentedControl, Tag } from '@/components/ui/Primitives';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
@@ -272,6 +272,7 @@ export function MulaiPage() {
   const [picking, setPicking] = useState(!avatar);
   const [tab, setTab] = useState<PickTab>('siap');
   const [ownScript, setOwnScript] = useState(false);
+  const [format, setFormat] = useState<'ugc-affiliate' | 'drama-iklan' | 'drama-cerita'>('ugc-affiliate');
   const picked = () => setPicking(false);
 
   return (
@@ -347,19 +348,48 @@ export function MulaiPage() {
                 <span className="text-[15px] font-bold text-[var(--text-primary)]">Generate Video</span>
               </div>
               <p className="text-[13px] leading-snug text-[var(--text-secondary)]">
-                Video jualan dengan avatarmu yang berbicara. Naskahnya mau ditulis siapa?
+                Video dengan avatarmu yang berbicara. Pilih formatnya, lalu siapa yang menulis naskah.
               </p>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ['ugc-affiliate', 'Review UGC'],
+                    ['drama-iklan', 'Drama iklan'],
+                    ['drama-cerita', 'Drama cerita'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Chip key={id} label={label} selected={format === id} onClick={() => setFormat(id)} />
+                ))}
+              </div>
               <div className="grid gap-2">
                 <RadioOption title="Dibuatkan sistem" description="AI menulis naskah tiap adegan" selected={!ownScript} onClick={() => setOwnScript(false)} />
                 <RadioOption title="Tulis sendiri" description="Kalimatmu dipakai apa adanya" selected={ownScript} onClick={() => setOwnScript(true)} />
               </div>
               <div className="mt-auto">
-                <Button disabled={!avatar} iconRight={<ArrowRight size={15} />} onClick={() => navigate(`/buat?avatar=1${ownScript ? '&naskah=sendiri' : ''}`)}>
+                <Button disabled={!avatar} iconRight={<ArrowRight size={15} />} onClick={() => navigate(`/buat?avatar=1&template=${format}${ownScript ? '&naskah=sendiri' : ''}`)}>
                   Lanjut buat video
                 </Button>
               </div>
             </div>
           </div>
+        </section>
+
+        {/* Tanpa avatar: langsung dari teks */}
+        <section className="fx-card flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--state-active)] text-[var(--text-primary)]">
+              <Type size={19} />
+            </span>
+            <div>
+              <div className="text-[15px] font-bold text-[var(--text-primary)]">Atau langsung dari teks: Text to Video</div>
+              <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
+                Ketik ide video (B-roll, pemandangan, adegan drama), langsung jadi tanpa avatar. 1 kredit per video.
+              </p>
+            </div>
+          </div>
+          <Button variant="secondary" iconRight={<ArrowRight size={15} />} onClick={() => navigate('/teks-video')}>
+            Coba Text to Video
+          </Button>
         </section>
       </div>
       <MulaiGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />

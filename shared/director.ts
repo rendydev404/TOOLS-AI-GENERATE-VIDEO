@@ -2295,8 +2295,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     // Scene 1 uses our High-Converting Scroll-Stopper Hook Architecture!
     // Iklan sinematik memakai framing produk dari template; jurusnya diterjemahkan ke gerak & cahaya.
     // Try-on memakai pembuka OOTD dari template-nya sendiri (mirror selfie), bukan jurus hook umum.
-    const useHookFraming = isOpeningHook && !cinematic && !tryOn;
-    const hookOpening = isOpeningHook && !tryOn;
+    const ownOpening = Boolean(tryOn || template.ownHook);
+    const useHookFraming = isOpeningHook && !cinematic && !ownOpening;
+    const hookOpening = isOpeningHook && !ownOpening;
     let shot = useHookFraming ? hookPreset.shotOverride : applyPlaceholders(r.shot, rep);
     let camera = useHookFraming
       ? applyPlaceholders(hookPreset.cameraOverride, replacements)
@@ -2341,7 +2342,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
 
     let dialogue: string | undefined;
     if (a.voice !== 'none') {
-      if (isOpeningHook && tryOn) {
+      if (isOpeningHook && ownOpening && !isContinuation) {
         dialogue = a.customHookLine?.trim() || applyPlaceholders(r.dialogue || '', rep);
       } else if (isOpeningHook) {
         const hookLineTemplate =

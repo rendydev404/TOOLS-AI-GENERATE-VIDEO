@@ -313,6 +313,8 @@ export interface Template {
   plans: Record<string, TemplatePlan>;
   /** Template try-on: produk selalu dipakai di badan & adegan disusun per produk (haul). */
   tryOn?: TryOnFormat;
+  /** Adegan pertama memakai pembuka dari template sendiri (mis. drama), bukan jurus hook umum. */
+  ownHook?: boolean;
 }
 
 export type ProjectStatus = 'draf' | 'panduan' | 'selesai';

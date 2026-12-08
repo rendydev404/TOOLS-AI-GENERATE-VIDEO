@@ -3012,5 +3012,358 @@
         ]
       }
     }
+  },
+  {
+    "id": "drama-iklan",
+    "mode": "marketing",
+    "sellingStyle": "soft",
+    "name": "Drama Pendek Iklan",
+    "description": "Mini drama yang bikin nonton sampai habis: ada masalah, konflik memuncak, lalu produkmu datang jadi jalan keluarnya.",
+    "category": "Drama",
+    "badge": "Baru · Drama",
+    "available": true,
+    "art": "tpl-story",
+    "cast": "person",
+    "ownHook": true,
+    "roles": [
+      {
+        "role": "drama_buka",
+        "label": "Pembuka Drama",
+        "art": "hook",
+        "descId": "{character_id} terjebak masalah yang bikin malu, langsung dibuka dengan emosi.",
+        "action": "{character} is caught in an embarrassing everyday problem in {setting}, freezing for a second and then turning to the camera with a frustrated, dramatic expression as if confiding a secret",
+        "shot": "handheld medium close-up, 28mm smartphone lens, slightly tilted framing",
+        "camera": "quick handheld push-in on the reaction",
+        "cameraId": "Handheld",
+        "dialogue": "Sumpah ya, hari ini aku malu banget. Gara-gara satu masalah sepele, semua orang ngelihatin aku dan aku cuma bisa diam.",
+        "sfx": "sudden record-scratch silence, then tense room tone"
+      },
+      {
+        "role": "drama_masalah",
+        "label": "Masalah Memuncak",
+        "art": "hook",
+        "descId": "Masalah {character_id} makin parah, semua cara biasa gagal.",
+        "action": "{character} tries the usual fix in {setting} and it fails again, sighing heavily, rubbing their forehead, tension building in the room",
+        "shot": "medium shot, 35mm lens, natural light",
+        "camera": "slow handheld drift",
+        "cameraId": "Handheld",
+        "dialogue": "Udah coba segala cara yang biasa, tetap aja nggak berhasil. Rasanya capek banget, pengen nyerah aja deh sama semuanya.",
+        "sfx": "low tense ambience and a heavy sigh"
+      },
+      {
+        "role": "drama_kilas",
+        "label": "Kilas Balik",
+        "art": "tpl-story",
+        "descId": "Kilas balik singkat: dari dulu {character_id} selalu kesal dengan masalah yang sama.",
+        "action": "a short memory-like moment: {character} in {setting} reacting to the same problem on a different day, warmer light and softer focus as if remembering",
+        "shot": "soft-focus medium shot, dreamy warm light",
+        "camera": "gentle slow push",
+        "cameraId": "Slow push",
+        "dialogue": "Dan ini bukan pertama kalinya. Dari dulu masalah ini selalu datang di saat yang paling nggak tepat, bikin hari berantakan.",
+        "sfx": "soft echoing ambience"
+      },
+      {
+        "role": "drama_titik",
+        "label": "Titik Terendah",
+        "art": "hook",
+        "descId": "{character_id} di titik terendah, lalu disodori {product}.",
+        "action": "{character} sits down overwhelmed in {setting}, then a friend's hand from off-screen places {product} on the table; {character} looks at it, unsure",
+        "shot": "medium close-up, 50mm lens, shallow depth of field",
+        "camera": "slow push-in toward the product",
+        "cameraId": "Slow push",
+        "dialogue": "Terus temanku nyodorin ini ke aku. Katanya, coba deh {product}. Jujur awalnya aku ragu banget, takut kecewa lagi.",
+        "sfx": "quiet room tone, a soft tap of the product on the table"
+      },
+      {
+        "role": "drama_coba",
+        "label": "Pertama Coba",
+        "art": "produk",
+        "descId": "{character_id} mencoba {product} dan kaget dengan hasilnya.",
+        "action": "{character} tries {product} for the first time in {setting}, curious and careful, then pauses and reacts with genuine surprise as it works",
+        "shot": "close-up on hands and product, then the face, 35mm lens",
+        "camera": "handheld follow from product to face",
+        "cameraId": "Tracking",
+        "dialogue": "Pas aku coba, ternyata beneran {adv1}. Aku sampai bengong sendiri, kok bisa ya selama ini aku nggak tahu soal ini.",
+        "sfx": "authentic product usage foley, then a surprised laugh"
+      },
+      {
+        "role": "drama_reaksi",
+        "label": "Reaksi Orang Sekitar",
+        "art": "manfaat",
+        "descId": "Orang-orang di sekitar mulai memperhatikan perubahan {character_id}.",
+        "action": "{character} walks through {setting} with new confidence while people off-screen react positively; {character} smiles, a little shy",
+        "shot": "medium shot, 35mm lens, warm light",
+        "camera": "smooth handheld tracking",
+        "cameraId": "Tracking",
+        "dialogue": "Yang lucu, orang-orang yang tadinya ngelihatin aku aneh, sekarang malah nanya aku pakai apa. Rasanya puas banget, serius.",
+        "sfx": "light cheerful ambience"
+      },
+      {
+        "role": "drama_berubah",
+        "label": "Perubahan",
+        "art": "manfaat",
+        "descId": "Masalah selesai, {character_id} jadi percaya diri.",
+        "action": "{character} is confident and relaxed in {setting}, the problem fully solved, laughing lightly and looking at the camera",
+        "shot": "medium close-up, natural window light",
+        "camera": "steady handheld hold",
+        "cameraId": "Handheld",
+        "dialogue": "Sekarang semuanya beda. Yang tadinya bikin aku malu dan capek, sekarang malah bikin aku jauh lebih percaya diri tiap hari.",
+        "sfx": "warm uplifting room tone"
+      },
+      {
+        "role": "drama_ending",
+        "label": "Ending & Ajakan",
+        "art": "ajakan",
+        "descId": "Drama ditutup dan {character_id} mengajak \"{cta}\".",
+        "action": "{character} smiles warmly holding {product} toward the camera in {setting}, a calm happy ending, clean space in the upper frame",
+        "shot": "selfie-style medium close-up",
+        "camera": "steady handheld",
+        "cameraId": "Selfie",
+        "dialogue": "Kalau kamu lagi ngalamin hal yang sama, jangan nunggu malu dulu kayak aku ya. Coba aja dulu {product}. {cta}!",
+        "sfx": "natural room ambience"
+      }
+    ],
+    "plans": {
+      "15": {
+        "roles": [
+          "drama_buka",
+          "drama_coba",
+          "drama_ending"
+        ],
+        "durations": [
+          5,
+          5,
+          5
+        ]
+      },
+      "20": {
+        "roles": [
+          "drama_buka",
+          "drama_masalah",
+          "drama_coba",
+          "drama_ending"
+        ],
+        "durations": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "30": {
+        "roles": [
+          "drama_buka",
+          "drama_masalah",
+          "drama_titik",
+          "drama_coba",
+          "drama_ending"
+        ],
+        "durations": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "60": {
+        "roles": [
+          "drama_buka",
+          "drama_masalah",
+          "drama_kilas",
+          "drama_titik",
+          "drama_coba",
+          "drama_reaksi",
+          "drama_berubah",
+          "drama_ending"
+        ],
+        "durations": [
+          7,
+          8,
+          7,
+          8,
+          7,
+          8,
+          7,
+          8
+        ]
+      }
+    }
+  },
+  {
+    "id": "drama-cerita",
+    "mode": "creator",
+    "name": "Drama Pendek Bersambung",
+    "description": "Drama cerita dengan konflik, twist, dan cliffhanger di akhir. Bisa dilanjut jadi Part 2, 3, dan seterusnya dengan tokoh yang sama.",
+    "category": "Drama",
+    "badge": "Baru · Drama",
+    "available": true,
+    "art": "tpl-story",
+    "cast": "person",
+    "ownHook": true,
+    "roles": [
+      {
+        "role": "dc_buka",
+        "label": "Pembuka Konflik",
+        "art": "hook",
+        "descId": "{character_id} membuka cerita dengan kejadian yang bikin penasaran soal {product}.",
+        "action": "{character} looks straight into the camera in {setting} with a serious, slightly shaken expression, as if about to reveal something shocking",
+        "shot": "intimate close-up, 35mm lens, moody natural light",
+        "camera": "slow push-in",
+        "cameraId": "Slow push",
+        "dialogue": "Aku nggak pernah nyangka, satu kejadian soal {product} bisa bikin hidupku jungkir balik dalam semalam. Dengerin ceritanya sampai habis ya.",
+        "sfx": "low suspenseful hum"
+      },
+      {
+        "role": "dc_latar",
+        "label": "Awal Cerita",
+        "art": "tpl-story",
+        "descId": "Latar cerita: hari {character_id} yang awalnya biasa saja.",
+        "action": "{character} goes about a normal day in {setting}, calm at first, then pausing as something small feels off",
+        "shot": "medium shot, 35mm lens",
+        "camera": "gentle handheld follow",
+        "cameraId": "Handheld",
+        "dialogue": "Awalnya semuanya kelihatan biasa aja. Aku cuma orang biasa yang lagi jalanin hari, sampai ada satu hal kecil yang mulai terasa aneh.",
+        "sfx": "everyday ambience with a subtle uneasy tone"
+      },
+      {
+        "role": "dc_memanas",
+        "label": "Konflik Memanas",
+        "art": "hook",
+        "descId": "Masalah makin rumit dan orang-orang mulai berubah sikap.",
+        "action": "{character} in {setting} reacts to tense off-screen voices, turning around, confused and worried, tension rising",
+        "shot": "handheld medium close-up, slightly tilted",
+        "camera": "restless handheld movement",
+        "cameraId": "Handheld",
+        "dialogue": "Makin lama makin kacau. Orang-orang di sekitarku mulai berubah sikap, dan aku sama sekali nggak tahu apa yang sebenarnya terjadi.",
+        "sfx": "tense ambience, distant muffled voices"
+      },
+      {
+        "role": "dc_twist",
+        "label": "Twist",
+        "art": "hook",
+        "descId": "{character_id} menemukan rahasia yang mengejutkan.",
+        "action": "{character} finds something unexpected in {setting}, freezing in shock, eyes wide, slowly looking up at the camera",
+        "shot": "close-up on the face, 50mm lens, dramatic side light",
+        "camera": "sharp quick push-in on the reveal",
+        "cameraId": "Push-in",
+        "dialogue": "Terus tiba-tiba aku nemuin sesuatu yang bikin aku kaget banget. Ternyata selama ini ada yang disembunyiin dari aku soal {product}.",
+        "sfx": "dramatic sting, then silence"
+      },
+      {
+        "role": "dc_puncak",
+        "label": "Puncak Konfrontasi",
+        "art": "hook",
+        "descId": "{character_id} menghadapi kenyataan pahit.",
+        "action": "{character} confronts someone off-screen in {setting}, voice trembling, holding back tears, emotional but restrained",
+        "shot": "medium close-up, 50mm lens, low-key light",
+        "camera": "slow handheld orbit",
+        "cameraId": "Orbit",
+        "dialogue": "Aku langsung datangin dia dan nanya baik-baik. Tapi jawabannya malah bikin dadaku sesak, aku sama sekali nggak siap dengar kenyataan itu.",
+        "sfx": "tense quiet room, a shaky breath"
+      },
+      {
+        "role": "dc_emosi",
+        "label": "Momen Emosional",
+        "art": "tpl-story",
+        "descId": "{character_id} merenung dan menyadari kesalahannya sendiri.",
+        "action": "{character} sits alone at night in {setting}, lit by a warm lamp, quietly reflecting, a tear rolling down",
+        "shot": "close-up, warm practical lamp light",
+        "camera": "static locked-off shot",
+        "cameraId": "Statis",
+        "dialogue": "Malam itu aku cuma bisa diam. Semua kenangan muncul satu per satu, dan aku sadar ternyata aku juga punya salah dalam cerita ini.",
+        "sfx": "soft night ambience, gentle piano-free silence"
+      },
+      {
+        "role": "dc_jeda",
+        "label": "Mencoba Berdamai",
+        "art": "manfaat",
+        "descId": "{character_id} mulai berdamai dengan keadaan.",
+        "action": "{character} in morning light in {setting}, taking a deep breath, a small hopeful smile returning",
+        "shot": "medium shot, soft morning window light",
+        "camera": "gentle slow push",
+        "cameraId": "Slow push",
+        "dialogue": "Besoknya aku coba berdamai sama keadaan. Pelan-pelan aku mulai paham kenapa semuanya bisa terjadi seperti ini, dan aku mau memperbaikinya.",
+        "sfx": "calm morning ambience, birds outside"
+      },
+      {
+        "role": "dc_gantung",
+        "label": "Cliffhanger",
+        "art": "ajakan",
+        "descId": "Cerita digantung: kejutan baru muncul, lanjut ke part berikutnya.",
+        "action": "{character} hears a knock, walks to the door in {setting}, opens it and freezes in total shock at who is standing there, ending on their stunned face",
+        "shot": "medium close-up toward the door, 35mm lens",
+        "camera": "slow push-in ending on the shocked face",
+        "cameraId": "Push-in",
+        "dialogue": "Tapi pas aku kira semuanya sudah selesai, tiba-tiba pintu diketuk. Dan orang yang berdiri di depan pintu itu, aku kenal banget.",
+        "sfx": "three knocks on a door, then a suspense sting"
+      }
+    ],
+    "plans": {
+      "15": {
+        "roles": [
+          "dc_buka",
+          "dc_twist",
+          "dc_gantung"
+        ],
+        "durations": [
+          5,
+          5,
+          5
+        ]
+      },
+      "20": {
+        "roles": [
+          "dc_buka",
+          "dc_memanas",
+          "dc_twist",
+          "dc_gantung"
+        ],
+        "durations": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "30": {
+        "roles": [
+          "dc_buka",
+          "dc_latar",
+          "dc_memanas",
+          "dc_twist",
+          "dc_gantung"
+        ],
+        "durations": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "60": {
+        "roles": [
+          "dc_buka",
+          "dc_latar",
+          "dc_memanas",
+          "dc_twist",
+          "dc_puncak",
+          "dc_emosi",
+          "dc_jeda",
+          "dc_gantung"
+        ],
+        "durations": [
+          7,
+          8,
+          7,
+          8,
+          7,
+          8,
+          7,
+          8
+        ]
+      }
+    }
   }
 ]

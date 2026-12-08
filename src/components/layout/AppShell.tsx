@@ -10,6 +10,7 @@ import {
   LogOut,
   SlidersHorizontal,
   Sparkles,
+  Type,
   Table2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -23,6 +24,7 @@ const FLOW_URL = 'https://flow.google.com/?hl=en';
 const NAV_ITEMS = [
   { to: '/mulai', label: 'Mulai', mobileLabel: 'Mulai', icon: Sparkles, exact: false },
   { to: '/buat', label: 'Buat Video', mobileLabel: 'Buat', icon: Clapperboard, exact: true, mobileHidden: true },
+  { to: '/teks-video', label: 'Text to Video', mobileLabel: 'Teks', icon: Type, exact: false, mobileHidden: true },
   { to: '/foto', label: 'Foto Produk', mobileLabel: 'Foto', icon: Camera, exact: false },
   { to: '/proyek', label: 'Proyek Saya', mobileLabel: 'Proyek', icon: Folder, exact: false },
   { to: '/massal', label: 'Massal CSV', mobileLabel: 'Massal', icon: Table2, exact: false },

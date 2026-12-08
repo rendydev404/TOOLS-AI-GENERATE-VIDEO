@@ -141,6 +141,9 @@
 .ul-also { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
 .ul-also li { background: #fff; border: 1px solid #d9d2b6; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700; }
 .ul-consent { margin-top: 18px; font-size: 13px; color: var(--ul-mute); }
+.ul-feat4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ul-f .fit { font-size: 13px; font-weight: 600; color: var(--ul-mute); }
+.ul-f.hot .fit { color: #a9adb3; }
 @media (max-width: 920px) { .ul-feat { grid-template-columns: 1fr; } }
 
 /* Langkah */

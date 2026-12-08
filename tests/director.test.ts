@@ -35,12 +35,13 @@ const BASE_ANSWERS: Answers = {
 };
 
 describe('Rangkai Director Engine', () => {
-  it('generates complete offline prompt packs for all 18 templates (6 Creator + 4 Soft + 4 Hard + 2 Sinematik + 2 Try-On) across 15s, 20s, 30s, and 60s', () => {
+  it('generates complete offline prompt packs for all 20 templates (6 Creator + 4 Soft + 4 Hard + 2 Sinematik + 2 Try-On + 2 Drama) across 15s, 20s, 30s, and 60s', () => {
     const templates = getAllTemplates();
-    expect(templates.length).toBe(18);
+    expect(templates.length).toBe(20);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'sinematik').length).toBe(2);
-    expect(templates.filter((t) => t.mode === 'creator').length).toBe(6);
-    expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'soft' && !t.tryOn).length).toBe(4);
+    expect(templates.filter((t) => t.mode === 'creator' && t.category !== 'Drama').length).toBe(6);
+    expect(templates.filter((t) => t.category === 'Drama').map((t) => t.id).sort()).toEqual(['drama-cerita', 'drama-iklan']);
+    expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'soft' && !t.tryOn && t.category !== 'Drama').length).toBe(4);
     expect(templates.filter((t) => t.tryOn).map((t) => t.tryOn).sort()).toEqual(['haul', 'outfit-check']);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'hard').length).toBe(4);
 

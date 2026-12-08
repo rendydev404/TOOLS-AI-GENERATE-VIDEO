@@ -131,6 +131,61 @@ function ExampleCard({ file, title, badge }: { file: string; title: string; badg
   );
 }
 
+interface UseCase {
+  icon: 'photo' | 'shirt' | 'drama' | 'text';
+  label: string;
+  tag?: string;
+  hot?: boolean;
+  title: string;
+  body: string;
+  give: string;
+  get: string;
+  fit: string;
+}
+
+const USE_CASES: UseCase[] = [
+  {
+    icon: 'photo',
+    label: 'Iklan UGC',
+    title: 'Iklan UGC dari foto produk',
+    body: 'Upload foto produk, pilih avatar atau pakai wajahmu. Avatar ngomong santai sambil menunjukkan produk, persis gaya review di TikTok dan Reels.',
+    give: 'foto produk + nama',
+    get: 'iklan UGC 9:16 siap posting',
+    fit: 'seller online, UMKM, brand',
+  },
+  {
+    icon: 'shirt',
+    label: 'Affiliate',
+    tag: 'BARU',
+    title: 'Affiliate & Try-On',
+    body: 'Buat affiliator TikTok & Shopee: review jujur, outfit check (mirror selfie, putar badan, detail bahan), sampai try-on haul 2–4 produk dengan transisi ganti baju.',
+    give: 'foto produk affiliate',
+    get: 'konten affiliate siap upload',
+    fit: 'affiliator, reseller fashion',
+  },
+  {
+    icon: 'drama',
+    label: 'Drama AI',
+    tag: 'BARU',
+    hot: true,
+    title: 'Drama pendek yang bikin nonton sampai habis',
+    body: 'Drama iklan (masalah, konflik, lalu produkmu jadi solusinya) atau drama cerita bersambung dengan cliffhanger. Tokohnya sama di setiap adegan, bisa lanjut Part 2, 3, dan seterusnya.',
+    give: 'produk atau ide cerita',
+    get: 'drama 15–60 detik',
+    fit: 'kreator konten, brand storytelling',
+  },
+  {
+    icon: 'text',
+    label: 'Text to Video',
+    tag: 'BARU',
+    title: 'Ketik ide, langsung jadi video',
+    body: 'Cukup tulis idemu: pemandangan, B-roll produk, adegan drama, atau kreator ngomong ke kamera. 5–15 detik, tegak atau mendatar, tanpa perlu foto.',
+    give: 'kalimat ide video',
+    get: 'video siap pakai',
+    fit: 'B-roll, konten cepat, ide iklan',
+  },
+];
+
 const Icon = {
   photo: (
     <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -143,6 +198,17 @@ const Icon = {
     <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round">
       <circle cx="12" cy="9" r="4" />
       <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+    </svg>
+  ),
+  drama: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 5h16v11H8l-4 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </svg>
+  ),
+  text: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7V5h16v2M9 19h6M12 5v14" />
     </svg>
   ),
   shirt: (
@@ -192,6 +258,8 @@ export function LandingPage() {
     ['Masih perlu buka Google Flow atau aplikasi AI lain?', 'Tidak perlu. Videonya dibuat langsung di aplikasi ini. Kalau kredit habis dan tetap mau bikin manual di Google Flow, ada panduan dan prompt-nya tinggal disalin.'],
     ['Bisa pakai foto produk dan wajah saya sendiri?', 'Bisa. Upload foto produk supaya produknya tampil persis. Upload foto wajah kamu supaya kamu yang jadi modelnya, atau pilih dari 10 avatar siap pakai. Wajah orang lain hanya boleh kalau orangnya sudah kasih izin.'],
     ['Cocok buat affiliate fashion?', 'Cocok. Ada format Outfit Check (mirror selfie, putar badan, detail bahan) dan Try-On Haul (2–4 produk dicoba bergantian). Produknya dipakai di badan, bukan cuma dipegang.'],
+    ['Drama AI itu seperti apa?', 'Video cerita pendek beberapa adegan. Drama iklan: ada masalah, konflik, lalu produkmu jadi solusinya. Drama cerita: konflik, twist, dan cliffhanger yang bisa dilanjut ke Part 2, 3, dan seterusnya dengan tokoh yang sama.'],
+    ['Text to video itu apa?', 'Kamu cukup mengetik ide video (misalnya pemandangan, B-roll produk, atau adegan drama), lalu videonya langsung dibuat tanpa perlu foto. Durasi 5–15 detik, tegak atau mendatar, 1 kredit per video.'],
     ['Bisa dari HP?', 'Bisa. Semua jalan di browser HP maupun laptop, termasuk bikin videonya.'],
     [
       '1 paket dapat berapa video?',
@@ -351,56 +419,32 @@ export function LandingPage() {
 
       <section className="ul-band" id="fitur">
         <div className="ul-wrap">
-          <span className="ul-kicker">Fitur</span>
-          <h2>Semuanya bisa di sini</h2>
+          <span className="ul-kicker">Bisa buat apa aja?</span>
+          <h2>Bukan cuma video UGC</h2>
           <p className="ul-lead">
-            Mau iklan review, iklan pakai wajah kamu sendiri, sampai try-on outfit buat affiliate fashion. Satu tempat, tidak
-            perlu pindah aplikasi.
+            Satu tool buat jualan, affiliate, konten drama, sampai video dari ketikan. Pilih yang kamu butuh, sisanya tool yang kerja.
           </p>
-          <div className="ul-feat">
-            <div className="ul-f">
-              <div className="ic">{Icon.photo}</div>
-              <h3>Upload foto produk</h3>
-              <p>
-                Cukup foto HP seadanya. Tool bikin produkmu tampil persis sama di video: bentuk, warna, kemasan, bukan produk
-                asal mirip.
-              </p>
-              <div className="in">
-                Kamu kasih: <span>foto produk + nama</span>
-                <br />
-                Kamu terima: iklan UGC dengan produk aslimu
+          <div className="ul-feat ul-feat4">
+            {USE_CASES.map((u) => (
+              <div key={u.title} className={`ul-f ${u.hot ? 'hot' : ''}`}>
+                {u.tag && <span className="new">{u.tag}</span>}
+                <div className="ic">{Icon[u.icon]}</div>
+                <span className="ul-lab" style={{ alignSelf: 'flex-start', marginBottom: 0 }}>
+                  {u.label}
+                </span>
+                <h3>{u.title}</h3>
+                <p>{u.body}</p>
+                <div className="in">
+                  Kamu kasih: <span>{u.give}</span>
+                  <br />
+                  Kamu terima: {u.get}
+                </div>
+                <p className="fit">Cocok buat: {u.fit}</p>
               </div>
-            </div>
-            <div className="ul-f">
-              <div className="ic">{Icon.face}</div>
-              <h3>Wajahmu jadi bintang iklan</h3>
-              <p>
-                Upload foto wajah, tool bikin kamu "ngomong" dan menunjukkan produk tanpa syuting. Atau pilih dari 10 avatar
-                siap pakai, cewek dan cowok.
-              </p>
-              <div className="in">
-                Kamu kasih: <span>foto wajah + produk</span>
-                <br />
-                Kamu terima: video kamu lagi review produk
-              </div>
-            </div>
-            <div className="ul-f hot">
-              <span className="new">BARU</span>
-              <div className="ic">{Icon.shirt}</div>
-              <h3>Try-on & Outfit Check</h3>
-              <p>
-                Buat affiliate fashion: mirror selfie OOTD, putar badan, detail bahan, sampai try-on haul 2–4 produk dengan
-                transisi ganti baju. Produknya dipakai, bukan cuma dipegang.
-              </p>
-              <div className="in">
-                Kamu kasih: <span>foto baju / sepatu / hijab</span>
-                <br />
-                Kamu terima: video try-on siap posting
-              </div>
-            </div>
+            ))}
           </div>
           <ul className="ul-also">
-            {['Review ke kamera', 'Demo pemakaian', 'Unboxing', 'Sebelum vs sesudah', 'Iklan ala TV', '3D kartun', 'Foto produk ala studio', 'Banyak produk sekaligus (CSV)'].map((x) => (
+            {['Review ke kamera', 'Demo pemakaian', 'Unboxing', 'Sebelum vs sesudah', 'Iklan ala TV', '3D kartun', 'Foto produk ala studio', '10 avatar siap pakai', 'Banyak produk sekaligus (CSV)'].map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
@@ -458,6 +502,8 @@ export function LandingPage() {
                 ['Bikin 1 video', 'Berjam-jam rekam ulang dan edit', 'Beberapa menit, kamu tinggal menunggu'],
                 ['Talent', 'Tampil sendiri atau bayar kreator', 'Avatar AI, atau wajahmu sendiri tanpa syuting'],
                 ['Konten fashion', 'Ganti baju, rekam, edit transisi', 'Outfit check & try-on haul otomatis'],
+                ['Konten drama / cerita', 'Butuh pemain, lokasi, sutradara', 'Drama AI beberapa adegan, tokoh tetap sama'],
+                ['Ide jadi video', 'Cari footage stok atau syuting B-roll', 'Text to video: ketik, langsung jadi'],
                 ['Aplikasi', 'Pindah-pindah 3–4 aplikasi AI, salin prompt', 'Semua di satu tempat, tanpa Google Flow'],
                 ['Biaya per video', 'Bisa ratusan ribu per video kreator', `Mulai ±${formatRupiah(Math.round(bestPerAd / 100) * 100)} per video iklan`],
               ].map(([a, b, c]) => (
@@ -496,6 +542,7 @@ export function LandingPage() {
                   </div>
                   <ul>
                     <li>{p.credits} kredit (bisa jadi lebih banyak video pendek)</li>
+                    <li>Bisa buat iklan, affiliate, drama & text to video</li>
                     <li>Naskah & hook 3 detik tanpa batas</li>
                     <li>10 avatar siap pakai atau wajahmu sendiri</li>
                     <li>Bebas tukar jadi foto produk ala studio</li>
@@ -510,8 +557,8 @@ export function LandingPage() {
           </div>
           <p className="ul-calc">
             <b>Cara hitungnya:</b> 1 video iklan 20 detik = {SCENES_PER_AD} adegan = {SCENES_PER_AD} kredit. Mau video lebih
-            pendek (8–15 detik)? Jumlah videonya jadi lebih banyak. Naskah dan prompt bisa dibuat tanpa batas, yang dihitung hanya
-            video yang dibuat.
+            pendek (8–15 detik)? Jumlah videonya jadi lebih banyak. Text to video 1 kredit per video. Naskah dan prompt bisa dibuat
+            tanpa batas, yang dihitung hanya video yang dibuat.
           </p>
           <div className="ul-pay">
             <span>Bayar pakai:</span>
@@ -540,7 +587,7 @@ export function LandingPage() {
       <section className="ul-band ul-final">
         <div className="ul-wrap">
           <h2>Mulai bikin video hari ini</h2>
-          <p className="ul-lead">Upload foto produkmu, biarkan tool yang kerja. Video pertama bisa jadi dalam beberapa menit.</p>
+          <p className="ul-lead">Iklan, affiliate, drama, atau text to video. Biarkan tool yang kerja, video pertama bisa jadi dalam beberapa menit.</p>
           <button type="button" className="ul-btn" onClick={buy}>
             Pilih paket video
           </button>

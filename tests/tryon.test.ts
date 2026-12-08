@@ -167,3 +167,27 @@ describe('Avatar affiliate', () => {
     expect(buildAvatarPhotoPrompt({ gender: 'male', age: '36-45', hijab: true, style: 'sporty' })).not.toContain('hijab');
   });
 });
+
+describe('Drama', () => {
+  it('Drama Iklan: pembuka drama sendiri (bukan jurus hook), produk jadi solusi, ditutup ajakan', async () => {
+    const t = getTemplateById('drama-iklan')!;
+    const pack = generateOfflinePack(t, { ...BASE, productUse: 'hold', durationS: 30 });
+    expect(pack.scenes.map((s) => s.role)).toEqual(['drama_buka', 'drama_masalah', 'drama_titik', 'drama_coba', 'drama_ending']);
+    expect(pack.scenes[0].label).toBe('Pembuka Drama');
+    expect(pack.scenes[0].dialogue).toMatch(/^Sumpah ya, hari ini aku malu banget/);
+    expect(pack.scenes[2].dialogue).toContain('coba deh Kaos Oversize Senja');
+    expect(pack.scenes[3].dialogue).toContain('bahan adem');
+    expect(pack.scenes[4].dialogue).toContain('Cek keranjang kuning');
+  });
+
+  it('Drama Cerita: berakhir cliffhanger dan bisa dilanjut ke part berikutnya', async () => {
+    const t = getTemplateById('drama-cerita')!;
+    const a = { ...BASE, contentMode: 'creator' as const, sellingStyle: undefined, product: 'Rahasia di Rumah Nenek', durationS: 20 as const };
+    const pack = generateOfflinePack(t, a);
+    expect(pack.scenes.map((s) => s.role)).toEqual(['dc_buka', 'dc_memanas', 'dc_twist', 'dc_gantung']);
+    expect(pack.scenes[0].dialogue).toContain('Rahasia di Rumah Nenek');
+    expect(pack.scenes[3].dialogue).toMatch(/pintu diketuk/);
+    const ep2 = generateOfflinePack(t, { ...a, seriesMode: 'series', episodeNumber: 2, previousEpisodes: [] });
+    expect(ep2.scenes[0].dialogue).toMatch(/part 1/i);
+  });
+});
