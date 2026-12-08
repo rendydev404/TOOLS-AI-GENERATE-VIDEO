@@ -13,16 +13,24 @@ const FONT_URL = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wgh
 /** 1 video iklan 20 detik = 4 adegan = 4 kredit. */
 const SCENES_PER_AD = 4;
 
-const EXAMPLES = [
-  ['ugc-barmen', 'Iklan sabun cuci muka pria, 20 detik'],
-  ['ugc-ngobrol-kamera', 'Review produk langsung ke kamera'],
-  ['ugc-demo-aplikasi', 'Demo aplikasi di HP'],
-  ['ugc-ngobrol-kamar', 'Rekomendasi santai dari kamar'],
-  ['ugc-kerja-meja', 'Pakai produk sambil kerja di meja'],
-  ['ugc-mencatat', 'Menjelaskan sambil mencatat'],
-  ['ugc-latar-polos', 'Ngomong ke kamera, latar polos'],
-  ['ugc-perpustakaan', 'Cerita pengalaman dari perpustakaan'],
-] as const;
+interface Example {
+  file: string;
+  title: string;
+  /** Video lengkap bersuara untuk pop-up. Tanpa ini pop-up memutar preview (tanpa suara). */
+  full?: string;
+  poster?: string;
+}
+
+const EXAMPLES: Example[] = [
+  { file: 'ugc-barmen', title: 'Iklan sabun cuci muka pria, 20 detik', full: 'hasil-iklan-barmen-20dtk.mp4', poster: 'hasil-iklan-barmen-poster.webp' },
+  { file: 'ugc-ngobrol-kamera', title: 'Review produk langsung ke kamera' },
+  { file: 'ugc-demo-aplikasi', title: 'Demo aplikasi di HP' },
+  { file: 'ugc-ngobrol-kamar', title: 'Rekomendasi santai dari kamar' },
+  { file: 'ugc-kerja-meja', title: 'Pakai produk sambil kerja di meja' },
+  { file: 'ugc-mencatat', title: 'Menjelaskan sambil mencatat' },
+  { file: 'ugc-latar-polos', title: 'Ngomong ke kamera, latar polos' },
+  { file: 'ugc-perpustakaan', title: 'Cerita pengalaman dari perpustakaan' },
+];
 
 const HERO_STEPS = ['Upload foto + nama produk', 'Naskah, avatar, suara dibuat', 'Video jadi · tinggal unduh'];
 
@@ -94,7 +102,7 @@ function HeroPhone() {
 }
 
 /** Kartu contoh: poster dulu, preview video diputar saat kartu terlihat (satu per kartu, tanpa suara). */
-function ExampleCard({ file, title, badge }: { file: string; title: string; badge?: string }) {
+function ExampleCard({ file, title, badge, hasSound, onOpen }: { file: string; title: string; badge?: string; hasSound: boolean; onOpen: () => void }) {
   const ref = useRef<HTMLElement>(null);
   const vid = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -119,12 +127,29 @@ function ExampleCard({ file, title, badge }: { file: string; title: string; badg
     return () => io.disconnect();
   }, [file]);
   return (
-    <figure ref={ref} className={`ul-card ${playing ? 'playing' : ''}`} style={{ margin: 0 }}>
+    <figure
+      ref={ref}
+      className={`ul-card ${playing ? 'playing' : ''}`}
+      style={{ margin: 0 }}
+      role="button"
+      tabIndex={0}
+      aria-label={`Putar video: ${title}`}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
       <img src={lp(`${file}.webp`)} alt={title} loading="lazy" decoding="async" width={360} height={560} />
       <video ref={vid} muted loop playsInline preload="none" aria-hidden style={{ opacity: playing ? 1 : 0 }} />
       {badge && <span className="ul-badge">{badge}</span>}
       <span className="ul-play" aria-hidden>
         ▶
+      </span>
+      <span className="ul-sound" aria-hidden>
+        {hasSound ? '🔊 Klik untuk dengar' : 'Klik untuk putar'}
       </span>
       <figcaption>{title}</figcaption>
     </figure>
@@ -186,6 +211,141 @@ const USE_CASES: UseCase[] = [
   },
 ];
 
+const fmtTime = (t: number) => {
+  if (!Number.isFinite(t)) return '0:00';
+  const s = Math.floor(t);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** Pop-up video contoh: suara baru menyala setelah pengunjung mengeklik (bukan autoplay bersuara). */
+function VideoLightbox({ items, index, onIndex, onClose }: { items: Example[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  const item = items[index];
+  const vid = useRef<HTMLVideoElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [time, setTime] = useState(0);
+  const [dur, setDur] = useState(0);
+  const hasSound = Boolean(item.full);
+  const go = (d: number) => onIndex((index + d + items.length) % items.length);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight') go(1);
+      else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === ' ') {
+        e.preventDefault();
+        toggle();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // Video baru: putar dari awal dengan suara (dipicu klik pengunjung, jadi browser mengizinkan).
+  useEffect(() => {
+    const v = vid.current;
+    if (!v) return;
+    setTime(0);
+    setDur(0);
+    v.muted = muted;
+    void v.play().catch(() => setPlaying(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+
+  const toggle = () => {
+    const v = vid.current;
+    if (!v) return;
+    if (v.paused) void v.play();
+    else v.pause();
+  };
+  const seek = (e: React.MouseEvent<HTMLDivElement>) => {
+    const v = vid.current;
+    if (!v || !dur) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    v.currentTime = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * dur;
+  };
+
+  return (
+    <div className="ul-lb" role="dialog" aria-modal="true" aria-label={item.title} onClick={onClose}>
+      <div className="ul-lb-inner" onClick={(e) => e.stopPropagation()}>
+        <button ref={closeRef} type="button" className="ul-lb-close" aria-label="Tutup" onClick={onClose}>
+          ✕
+        </button>
+        <button type="button" className="ul-lb-nav prev" aria-label="Video sebelumnya" onClick={() => go(-1)}>
+          ‹
+        </button>
+        <div className="ul-lb-player">
+          <video
+            key={item.file}
+            ref={vid}
+            src={lp(item.full ?? `${item.file}-preview.mp4`)}
+            poster={lp(item.poster ?? `${item.file}.webp`)}
+            playsInline
+            loop
+            preload="auto"
+            onClick={toggle}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
+          />
+          {!playing && (
+            <button type="button" className="ul-lb-big" aria-label="Putar" onClick={toggle}>
+              ▶
+            </button>
+          )}
+          <div className="ul-lb-bar">
+            <button type="button" className="ul-lb-btn" aria-label={playing ? 'Jeda' : 'Putar'} onClick={toggle}>
+              {playing ? '❚❚' : '▶'}
+            </button>
+            <div className="ul-lb-track" onClick={seek} role="slider" aria-label="Posisi video" aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(time)} tabIndex={-1}>
+              <i style={{ width: dur ? `${(time / dur) * 100}%` : '0%' }} />
+            </div>
+            <span className="ul-lb-time">
+              {fmtTime(time)} / {fmtTime(dur)}
+            </span>
+            {hasSound && (
+              <button
+                type="button"
+                className="ul-lb-btn"
+                aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'}
+                onClick={() => {
+                  const v = vid.current;
+                  if (!v) return;
+                  v.muted = !v.muted;
+                  setMuted(v.muted);
+                }}
+              >
+                {muted ? '🔇' : '🔊'}
+              </button>
+            )}
+          </div>
+        </div>
+        <button type="button" className="ul-lb-nav next" aria-label="Video berikutnya" onClick={() => go(1)}>
+          ›
+        </button>
+        <div className="ul-lb-cap">
+          <b>{item.title}</b>
+          <span>
+            {index + 1} / {items.length} · {hasSound ? 'Dengan suara' : 'Cuplikan tanpa suara'} · Dibuat dengan AI, tanpa syuting
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const Icon = {
   photo: (
     <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -232,6 +392,8 @@ export function LandingPage() {
   const short = (rp: number) => `Rp${Math.round(rp / 1000)}rb`;
   const appHome = user ? (user.hasAccess ? '/mulai' : '/kredit') : '/masuk';
   const buy = () => navigate(user ? '/kredit' : '/daftar');
+
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   // Bar harga melayang muncul setelah hero lewat, dan sembunyi saat bagian harga terlihat.
   const heroRef = useRef<HTMLElement>(null);
@@ -352,8 +514,15 @@ export function LandingPage() {
             </div>
           </div>
           <div className="ul-grid">
-            {EXAMPLES.map(([f, t], i) => (
-              <ExampleCard key={f} file={f} title={t} badge={i === 0 ? 'Dibuat di tool ini' : undefined} />
+            {EXAMPLES.map((ex, i) => (
+              <ExampleCard
+                key={ex.file}
+                file={ex.file}
+                title={ex.title}
+                badge={i === 0 ? 'Dibuat di tool ini' : undefined}
+                hasSound={Boolean(ex.full)}
+                onOpen={() => setOpenIdx(i)}
+              />
             ))}
           </div>
         </div>
@@ -619,7 +788,16 @@ export function LandingPage() {
         </div>
       </footer>
 
-      <div className={`ul-sticky ${sticky ? 'show' : ''}`} aria-hidden={!sticky}>
+      {openIdx !== null && (
+        <VideoLightbox
+          items={EXAMPLES}
+          index={openIdx}
+          onIndex={setOpenIdx}
+          onClose={() => setOpenIdx(null)}
+        />
+      )}
+
+      <div className={`ul-sticky ${sticky && openIdx === null ? 'show' : ''}`} aria-hidden={!sticky}>
         <span>
           {ads(cheapest.credits)} video iklan · mulai {short(cheapest.priceIdr)}
         </span>
