@@ -99,6 +99,32 @@ async fn cleanup_loop(db: sqlx::PgPool) {
     }
 }
 
+/// Sambung ke PostgreSQL, dicoba ulang sampai ±60 detik (database bisa belum siap saat server/kontainer baru menyala).
+async fn connect_db(url: &str) -> anyhow::Result<sqlx::PgPool> {
+    let max = std::env::var("DATABASE_MAX_CONNECTIONS").ok().and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(10);
+    let mut attempt = 0u32;
+    loop {
+        attempt += 1;
+        let res = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(max)
+            .min_connections(1)
+            .acquire_timeout(Duration::from_secs(5))
+            .connect(url)
+            .await;
+        match res {
+            Ok(pool) => {
+                tracing::info!(attempt, "tersambung ke database");
+                return Ok(pool);
+            }
+            Err(err) if attempt < 12 => {
+                tracing::warn!(attempt, error = %err, "database belum siap, coba lagi 5 detik");
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+            Err(err) => return Err(anyhow::anyhow!("tidak bisa tersambung ke database: {err}")),
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     config::load_dotenv();
@@ -109,19 +135,17 @@ async fn main() -> anyhow::Result<()> {
     #[allow(deprecated)]
     rustls::crypto::ring::default_provider().install_default().map_err(|_| anyhow::anyhow!("rustls provider"))?;
 
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "server mulai");
     let cfg = config::Config::from_env()?;
-    let db = sqlx::postgres::PgPoolOptions::new()
-        .max_connections(std::env::var("DATABASE_MAX_CONNECTIONS").ok().and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(10))
-        .min_connections(1)
-        .acquire_timeout(Duration::from_secs(5))
-        .connect(&cfg.database_url)
-        .await?;
+    let db = connect_db(&cfg.database_url).await?;
     sqlx::migrate!("./migrations").run(&db).await?;
+    tracing::info!("migrasi database selesai");
     let packages = credits::load_packages(&db).await?;
     admin::bootstrap_admins(&db, &cfg.admin_emails, &std::env::var("ADMIN_INITIAL_PASSWORD").unwrap_or_default()).await?;
 
     let http = reqwest::Client::builder().user_agent("ugc-marketing-server").connect_timeout(Duration::from_secs(10)).build()?;
     let director = director::DirectorHandle::spawn()?;
+    tracing::info!("mesin director siap");
     let static_dir = cfg.static_dir.clone();
     let port = cfg.port;
     tracing::info!(

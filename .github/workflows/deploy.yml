@@ -53,22 +53,25 @@ jobs:
           # Server Rust butuh PostgreSQL: jalankan Postgres sementara di jaringan yang sama.
           docker network create smoke-net
           docker run -d --name smoke-db --network smoke-net -e POSTGRES_USER=ugc -e POSTGRES_PASSWORD=ugc -e POSTGRES_DB=ugc postgres:17-alpine
-          for i in $(seq 1 30); do docker exec smoke-db pg_isready -U ugc -d ugc && break; sleep 1; done
+          # Cek lewat TCP (-h 127.0.0.1): saat inisialisasi Postgres hanya membuka socket lokal, jadi cek socket bisa "siap" terlalu dini.
+          for i in $(seq 1 60); do docker exec smoke-db pg_isready -h 127.0.0.1 -U ugc -d ugc && break; sleep 1; done
           docker run -d --name smoke --network smoke-net -p 8787:8787             -e DATABASE_URL=postgres://ugc:ugc@smoke-db:5432/ugc -e APP_URL=http://127.0.0.1:8787 studioflow:ci
+          dump() { echo "--- docker ps -a"; docker ps -a; echo "--- log aplikasi"; docker logs smoke 2>&1 | tail -80; echo "--- log postgres"; docker logs smoke-db 2>&1 | tail -20; }
           CODE=000
-          for i in $(seq 1 20); do
+          for i in $(seq 1 60); do
             CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/api/health || true)
             echo "health -> HTTP $CODE"
             [ "$CODE" = "200" ] && break
             sleep 1
           done
-          [ "$CODE" = "200" ] || { docker logs smoke; exit 1; }
+          [ "$CODE" = "200" ] || { dump; exit 1; }
+          docker logs smoke 2>&1 | tail -20
           UI_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/)
           echo "/ -> HTTP $UI_CODE"
-          [ "$UI_CODE" = "200" ] || { docker logs smoke; exit 1; }
+          [ "$UI_CODE" = "200" ] || { dump; exit 1; }
           LOGIN_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/masuk)
           echo "/masuk -> HTTP $LOGIN_CODE"
-          [ "$LOGIN_CODE" = "200" ] || { docker logs smoke; exit 1; }
+          [ "$LOGIN_CODE" = "200" ] || { dump; exit 1; }
           docker rm -f smoke smoke-db
 
       - name: Push Docker image to GHCR
