@@ -84,8 +84,10 @@ export function AreaChart({
   const padR = 12;
   const padT = 34;
   const padB = 28;
-  const max = niceMax(Math.max(...points.map((p) => p.value), 0));
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
+  const dataMax = Math.max(...points.map((p) => p.value), 0);
+  const max = dataMax > 0 ? niceMax(dataMax) : 4;
+  // Label sumbu yang sama setelah dibulatkan (mis. angka kecil) cukup ditampilkan sekali.
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max).filter((t, i, all) => i === 0 || format(t) !== format(all[i - 1]));
   const xs = (i: number) => padL + (points.length <= 1 ? (W - padL - padR) / 2 : (i / (points.length - 1)) * (W - padL - padR));
   const ys = (v: number) => padT + (1 - v / max) * (H - padT - padB);
   const pts = useMemo(() => points.map((p, i) => [xs(i), ys(p.value)] as [number, number]), [points, max, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
