@@ -113,7 +113,7 @@ export function AppShell({
           <div className="mt-auto flex flex-col gap-1 border-t border-[var(--border-default)] pt-3">
             <a href={FLOW_URL} target="_blank" rel="noreferrer" className={navItemClass(false)}>
               <ExternalLink size={19} strokeWidth={1.75} />
-              <span>Buka Google Flow</span>
+              <span>Opsi Google Flow</span>
             </a>
             {user && (
               <div className="mt-2 rounded-2xl border border-[var(--border-default)] p-3">
@@ -165,18 +165,6 @@ export function AppShell({
             >
               <Coins size={14} /> {balance}
             </Link>
-            <a
-              href={FLOW_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Buka Google Flow"
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] text-[13px] font-medium text-[var(--text-primary)] ${
-                actions ? 'w-9 justify-center' : 'px-3.5'
-              }`}
-            >
-              {!actions && <span>Flow</span>}
-              <ExternalLink size={14} strokeWidth={1.75} />
-            </a>
           </div>
         </header>
 

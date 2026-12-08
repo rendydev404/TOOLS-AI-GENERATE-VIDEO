@@ -38,7 +38,6 @@ import {
   HARD_SELLING_CTA_SUGGESTIONS,
   HOOK_STRATEGIES,
   MARKETING_ADVANTAGE_SUGGESTIONS,
-  MODELS,
   MODEL_CHOICES,
   MUSIC_LABELS,
   scriptWordCount,
@@ -423,7 +422,6 @@ export function WizardPage() {
   );
 
   const sceneCount = isHaul ? haulScenes : plan.roles.length;
-  const estimatedCredits = sceneCount * MODELS[answers.quality].credits;
   const latestProject = projects[0];
 
   const updateAnswer = <K extends keyof Answers>(key: K, val: Answers[K]) => {
@@ -509,7 +507,7 @@ export function WizardPage() {
         episodeNumber: isSeries ? pack.episode?.number ?? 1 : undefined,
       };
       upsertProject(project);
-      pushToast('Urutan prompt & panduan langkah sudah siap!', 'success');
+      pushToast('Naskah & prompt siap. Tekan Generate Video untuk membuatnya.', 'success');
       navigate(`/proyek/${project.id}`);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Gagal membuat panduan', 'danger');
@@ -661,7 +659,7 @@ export function WizardPage() {
               <div>
                 <h2 className="font-display text-[18px] font-medium text-[var(--text-primary)]">Cara kerjanya</h2>
                 <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
-                  Tidak perlu jago AI. Belum pernah pakai Google Flow juga tidak apa-apa.
+                  Tidak perlu jago AI. Videonya dibuat langsung di sini.
                 </p>
               </div>
               <Button variant="secondary" size="sm" icon={<Eye size={14} />} onClick={handleOpenSample}>
@@ -671,8 +669,8 @@ export function WizardPage() {
             <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
               {[
                 ['Ceritakan produkmu', 'Isi nama dan kelebihannya, pilih gaya video. Sekitar 2 menit.'],
-                ['Dapat panduan siap pakai', 'Kami susun naskah dan kalimat perintah (prompt) untuk tiap adegan.'],
-                ['Tempel di Google Flow', 'Ikuti langkahnya: salin, tempel, klik. Videonya dibuat oleh AI Google.'],
+                ['Naskah disiapkan otomatis', 'Kami susun naskah dan kalimat perintah (prompt) untuk tiap adegan.'],
+                ['Generate & unduh', 'Tekan Generate, videonya jadi per adegan. Tinggal unduh dan posting.'],
               ].map(([t, d], i) => (
                 <li key={t} className="flex gap-3 rounded-xl bg-[var(--bg-subtle)] p-3.5">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[12px] font-medium text-[#111111]">
@@ -1126,7 +1124,7 @@ export function WizardPage() {
                     <p className="text-[13px] leading-snug text-[var(--text-secondary)]">
                       {answers.productPhotoId
                         ? 'Sudah diunggah di Langkah 1. Produk di video dibuat sama persis dengan foto.'
-                        : 'Pakai foto produk asli. Kamu unggah fotonya langsung di Google Flow.'}
+                        : 'Unggah foto produk asli di Langkah 1 supaya produk di video sama persis.'}
                     </p>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3">
@@ -1400,8 +1398,8 @@ export function WizardPage() {
               <div>
                 <h1 className="font-display text-[22px] sm:text-[26px] font-normal leading-tight text-[var(--text-primary)]">Terakhir: ukuran dan panjang video</h1>
                 <p className="mt-1.5 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-                  Tekan <strong>Buat Panduan</strong> di bawah. Setelah itu kamu dipandu langkah demi langkah membuat
-                  videonya di Google Flow.
+                  Tekan <strong>Buat Video</strong> di bawah. Naskah tiap adegan disiapkan, lalu kamu tinggal generate
+                  videonya di sini.
                 </p>
               </div>
 
@@ -1473,8 +1471,8 @@ export function WizardPage() {
                   ))}
                 </dl>
                 <p className="mt-3 border-t border-[var(--border-soft)] pt-3 text-[13px] leading-snug text-[var(--text-secondary)]">
-                  Perkiraan biaya di Google Flow: <strong>±{estimatedCredits} kredit</strong>. Kredit adalah jatah
-                  pemakaian di akun Flow-mu dan diisi ulang tiap bulan. Gambar karakter gratis.
+                  Biaya generate: <strong>{sceneCount} kredit</strong> (1 kredit per adegan). Gambar bahan (karakter &
+                  produk) gratis.
                 </p>
               </div>
 
@@ -1619,7 +1617,7 @@ export function WizardPage() {
                       />
                     </div>
                     <p className="text-[12.5px] leading-snug text-[var(--text-secondary)] sm:col-span-2">
-                      Karakter, latar, dan cahaya dari Part 1 dikunci. Setelah panduannya jadi, tekan{' '}
+                      Karakter, latar, dan cahaya dari Part 1 dikunci. Setelah videonya siap, tekan{' '}
                       <strong>Buat Part 2</strong> di halaman proyek untuk melanjutkan cerita.
                     </p>
                   </div>
@@ -1796,7 +1794,7 @@ export function WizardPage() {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[13.5px] font-bold text-[var(--text-primary)]">
-                    Model video di Google Flow
+                    Model video (khusus Google Flow)
                   </label>
                   <CustomSelect<QualityTier>
                     value={answers.quality}
@@ -1946,7 +1944,7 @@ export function WizardPage() {
                 iconRight={<ArrowRight size={17} strokeWidth={2} />}
                 onClick={handleGeneratePack}
               >
-                {generating ? 'Menyusun panduan...' : 'Buat Panduan'}
+                {generating ? 'Menyiapkan naskah...' : 'Buat Video'}
               </Button>
             )}
           </div>

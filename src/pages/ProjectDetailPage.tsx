@@ -35,6 +35,7 @@ import { downloadTextFile, generatePackSmart, generateVariationSmart } from '@/l
 import { FlowScreenHint, flowPartsForStep } from '@/components/ui/FlowScreenHint';
 import { StepPhotos } from '@/components/ui/StepPhotos';
 import { AppShell } from '@/components/layout/AppShell';
+import { useSession } from '@/lib/session';
 import {
   Button,
   Chip,
@@ -46,7 +47,8 @@ import {
 } from '@/components/ui/Primitives';
 import { ConfirmModal, CustomModal } from '@/components/ui/CustomControls';
 
-type WorkspaceTab = 'panduan' | 'adegan';
+// 'adegan' = naskah & prompt (bawaan, generate di sini); 'panduan' = opsi cadangan lewat Google Flow.
+type WorkspaceTab = 'adegan' | 'panduan';
 
 export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -61,6 +63,7 @@ export function ProjectDetailPage() {
     toggleProjectStep,
     pushToast,
   } = useApp();
+  const { user } = useSession();
 
   const project = useMemo(() => projects.find((p) => p.id === id), [projects, id]);
   const savedCharacters = useMemo(
@@ -80,7 +83,7 @@ export function ProjectDetailPage() {
   const [nextEpGoal, setNextEpGoal] = useState('');
   const [nextEpBusy, setNextEpBusy] = useState(false);
 
-  const initialTab: WorkspaceTab = searchParams.get('tab') === 'adegan' ? 'adegan' : 'panduan';
+  const initialTab: WorkspaceTab = searchParams.get('tab') === 'panduan' ? 'panduan' : 'adegan';
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -127,6 +130,9 @@ export function ProjectDetailPage() {
   }
 
   const pack = project.pack;
+  const videoBalance = user?.credits.video ?? 0;
+  const creditsNeeded = pack.scenes.length;
+  const creditShort = videoBalance < creditsNeeded;
   const totalSteps = pack.steps.length;
   const completedCount = pack.steps.filter((s) => project.completedStepIds.includes(s.id)).length;
   const progressFraction = totalSteps > 0 ? completedCount / totalSteps : 0;
@@ -138,7 +144,7 @@ export function ProjectDetailPage() {
 
   const switchTab = (next: WorkspaceTab) => {
     setActiveTab(next);
-    setSearchParams(next === 'adegan' ? { tab: 'adegan' } : {});
+    setSearchParams(next === 'panduan' ? { tab: 'panduan' } : {});
   };
 
   const handleMarkAndNext = () => {
@@ -370,7 +376,7 @@ export function ProjectDetailPage() {
                   <Tag>Tanpa Karakter</Tag>
                 )}
                 <Tag>
-                  {pack.settings.aspect === '9:16' ? 'Tegak (HP)' : 'Mendatar'} · ±{pack.scenes.length} kredit
+                  {pack.settings.aspect === '9:16' ? 'Tegak (HP)' : 'Mendatar'} · {pack.scenes.length} adegan
                 </Tag>
               </div>
               <h1 className="font-display text-[22px] sm:text-[24px] font-bold text-[var(--text-primary)]">
@@ -390,42 +396,59 @@ export function ProjectDetailPage() {
                   {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
                 </Button>
               )}
-              <Link
-                to={`/proyek/${project.id}/generate`}
-                className="fx-btn inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 text-[13.5px] font-bold text-[#111111]"
-              >
-                <Clapperboard size={15} strokeWidth={2} />
-                <span>Generate Video</span>
-              </Link>
-              <a
-                href="https://flow.google.com/?hl=en"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] px-4 text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
-              >
-                <span>Google Flow</span>
-                <ExternalLink size={15} strokeWidth={2} />
-              </a>
             </div>
           </div>
 
-          <div className="mt-4">
-            <div className="mb-1.5 flex items-center justify-between text-[12.5px]">
-              <span className="font-bold text-[var(--text-secondary)]">Langkah selesai</span>
-              <span className=" font-bold text-[var(--text-primary)] tnum">
-                {completedCount}/{totalSteps} selesai
-              </span>
+          {/* Aksi utama: generate di sini. Google Flow hanya cadangan (tab terakhir), mis. saat kredit habis. */}
+          <div className="mt-4 flex flex-col gap-3 rounded-xl bg-[var(--bg-subtle)] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="text-[15px] font-bold text-[var(--text-primary)]">Generate videonya di sini</div>
+              <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
+                {pack.scenes.length} adegan · butuh <strong className="text-[var(--text-primary)]">{creditsNeeded} kredit</strong> ·
+                saldo video kamu{' '}
+                <strong className={creditShort ? 'text-[var(--warning-fg)]' : 'text-[var(--text-primary)]'}>{videoBalance} kredit</strong>
+              </p>
+              {creditShort && (
+                <p className="mt-1 text-[12.5px] leading-snug text-[var(--warning-fg)]">
+                  Kredit kurang {creditsNeeded - videoBalance}. Beli kredit, atau buat gratis lewat Google Flow pakai akun Google-mu.
+                </p>
+              )}
             </div>
-            <ProgressBar fraction={progressFraction} height={11} />
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {creditShort && (
+                <Link
+                  to="/kredit"
+                  className="inline-flex h-11 items-center rounded-full border border-[var(--border-strong)] px-4 text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+                >
+                  Beli kredit
+                </Link>
+              )}
+              <Link
+                to={`/proyek/${project.id}/generate`}
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 text-[14px] font-bold text-[var(--text-on-brand)]"
+              >
+                <Clapperboard size={16} strokeWidth={2} />
+                <span>Generate Video</span>
+              </Link>
+            </div>
           </div>
+          {creditShort && activeTab !== 'panduan' && (
+            <button
+              type="button"
+              onClick={() => switchTab('panduan')}
+              className="mt-2 text-[13px] font-medium text-[var(--accent-fg)] hover:underline"
+            >
+              Pakai Google Flow (gratis) →
+            </button>
+          )}
 
           <div className="mt-4 pt-4 border-t border-[var(--border-strong)] flex flex-wrap items-center justify-between gap-2">
             <SegmentedControl<WorkspaceTab>
               value={activeTab}
               onChange={switchTab}
               items={[
-                { value: 'panduan', label: 'Panduan langkah demi langkah' },
-                { value: 'adegan', label: `Semua prompt (${pack.scenes.length})` },
+                { value: 'adegan', label: `Naskah & prompt (${pack.scenes.length})` },
+                { value: 'panduan', label: 'Opsi Flow' },
               ]}
             />
 
@@ -458,6 +481,39 @@ export function ProjectDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Tab Google Flow: opsi cadangan + progres langkah */}
+        {activeTab === 'panduan' && (
+          <div className="fx-card rounded-2xl p-5">
+            <h2 className="font-display text-[17px] font-medium text-[var(--text-primary)]">Buat lewat Google Flow (opsional)</h2>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+              Cadangan kalau kredit habis: videonya dibuat di Google Flow pakai akun Google-mu, kami pandu langkah demi langkah.
+              Lebih cepat dan praktis tetap{' '}
+              <Link to={`/proyek/${project.id}/generate`} className="font-medium text-[var(--accent-fg)] hover:underline">
+                generate di sini
+              </Link>
+              .
+            </p>
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-center justify-between text-[12.5px]">
+                <span className="font-bold text-[var(--text-secondary)]">Langkah selesai</span>
+                <span className="font-bold text-[var(--text-primary)] tnum">
+                  {completedCount}/{totalSteps} selesai
+                </span>
+              </div>
+              <ProgressBar fraction={progressFraction} height={11} />
+            </div>
+            <a
+              href="https://flow.google.com/?hl=en"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+            >
+              <span>Buka Google Flow</span>
+              <ExternalLink size={15} strokeWidth={2} />
+            </a>
+          </div>
+        )}
 
         {/* Sebelum mulai: untuk orang yang belum pernah memakai Google Flow */}
         {activeTab === 'panduan' && completedCount === 0 && (
@@ -760,7 +816,7 @@ export function ProjectDetailPage() {
             <div className="fx-card rounded-2xl px-4 py-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                  Cukup <strong>1x Salin & Tempel</strong> per adegan — {pack.bible.sellingStyle === 'sinematik' ? 'kunci foto produk' : 'kunci karakter'} sudah otomatis menyatu di dalam setiap prompt.
+                  Naskah dan prompt tiap adegan. Tekan <strong>Generate Video</strong> di atas untuk membuatnya di sini.
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {pack.bible.sellingStyle !== 'sinematik' && (
