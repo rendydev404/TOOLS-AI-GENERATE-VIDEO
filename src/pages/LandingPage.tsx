@@ -23,6 +23,10 @@ interface Example {
 
 const EXAMPLES: Example[] = [
   { file: 'ugc-barmen', title: 'Iklan sabun cuci muka pria, 20 detik', full: 'hasil-iklan-barmen-20dtk.mp4', poster: 'hasil-iklan-barmen-poster.webp' },
+  { file: 'ugc-hijab-ngobrol-kamera', title: 'Ngobrol santai ke kamera, avatar berhijab', full: 'ugc-hijab-ngobrol-kamera-suara.mp4' },
+  { file: 'ugc-hijab-demo-aplikasi', title: 'Jelasin aplikasi sambil pegang HP', full: 'ugc-hijab-demo-aplikasi-suara.mp4' },
+  { file: 'ugc-hijab-kerja-laptop', title: 'Bagi tips kerja di depan laptop', full: 'ugc-hijab-kerja-laptop-suara.mp4' },
+  { file: 'ugc-hijab-mencatat', title: 'Jelasin langkah sambil mencatat', full: 'ugc-hijab-mencatat-suara.mp4' },
   { file: 'ugc-ngobrol-kamera', title: 'Review produk langsung ke kamera' },
   { file: 'ugc-demo-aplikasi', title: 'Demo aplikasi di HP' },
   { file: 'ugc-ngobrol-kamar', title: 'Rekomendasi santai dari kamar' },
