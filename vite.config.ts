@@ -3,19 +3,13 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
-const BASE_PATH = process.env.VITE_BASE_PATH || '/';
+// Modul kode alat (penyusun prompt, template, halaman alat). Chunk yang memuat salah satunya diberi awalan
+// "tool-" dan server Rust hanya mengirimnya ke pengguna yang punya akses (pembeli paket / Member Area).
+const TOOL_MODULE =
+  /[\\/](shared[\\/](director|templates|photo-director|llm-director|generate-plan|nexabot)\.ts|shared[\\/](templates|flow-guide)\.json|src[\\/](AppRoutes\.tsx|context[\\/]AppContext\.tsx|components[\\/]layout[\\/]AppShell\.tsx|lib[\\/](api|generate|storage|photos)\.ts|pages[\\/](Wizard|ProjectDetail|Projects|Templates|LibraryBrand|Batch|PhotoStudio|Settings|Generate)Page\.tsx))$/;
 
-export default defineConfig(({ command }) => ({
-  base: BASE_PATH,
-  define: {
-    __MEMBER_EMBED__: JSON.stringify(BASE_PATH.startsWith('/member/')),
-    // The video tool itself is only shipped in the Member Area build (behind login + purchase check)
-    // and in local dev. The public standalone build keeps only the landing page; the tool code is
-    // tree-shaken out so it cannot be loaded without going through the Member Area.
-    __STUDIOFLOW_TOOL__: JSON.stringify(
-      command === 'serve' || BASE_PATH.startsWith('/member/') || process.env.VITE_STANDALONE_TOOL === 'true'
-    ),
-  },
+export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -33,16 +27,16 @@ export default defineConfig(({ command }) => ({
           vendor: ['react', 'react-dom', 'react-router-dom'],
           icons: ['lucide-react'],
         },
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => TOOL_MODULE.test(id)) ? 'assets/tool-[name]-[hash].js' : 'assets/[name]-[hash].js',
       },
     },
   },
   server: {
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:8787',
-        changeOrigin: true,
-      },
+      // Server Rust (backend/): cargo run --manifest-path backend/Cargo.toml
+      '/api': { target: 'http://127.0.0.1:8787', changeOrigin: true },
     },
   },
-}));
+});

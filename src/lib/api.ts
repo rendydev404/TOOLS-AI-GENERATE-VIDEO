@@ -1,14 +1,15 @@
+import type { CreditInfo } from '@/lib/session';
 import { createOfflineSceneVariation, generateOfflinePack } from '@shared/director';
 import { getTemplateById } from '@shared/templates';
 import type { Answers, Pack, Scene } from '@shared/types';
 import type { PhotoAspect } from '@shared/photo-director';
+import { photoAspectToImageAspect } from '@shared/generate-plan';
 import { loadPhoto } from '@/lib/photos';
 
-import { IS_MEMBER_EMBED } from '@/lib/paths';
+import { API_BASE } from '@/lib/session';
 
-export { APP_BASE, IS_MEMBER_EMBED, resolveAssetUrl } from '@/lib/paths';
-
-export const API_BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, '');
+export { APP_BASE, resolveAssetUrl } from '@/lib/paths';
+export { API_BASE } from '@/lib/session';
 
 export interface ServerHealth {
   ok: boolean;
@@ -16,16 +17,15 @@ export interface ServerHealth {
   llmAvailable: boolean;
   provider: string | null;
   model: string;
-  /** true bila server punya PHOTO_GEN_API_KEY; selama false, tombol buat foto tampil "Segera hadir". */
+  /** true bila server bisa generate foto (NEXABOT_API_KEY terisi); selama false, tombol buat foto tampil "Segera hadir". */
   photoGenAvailable?: boolean;
+  /** true bila server punya NEXABOT_API_KEY (generate video & foto langsung di aplikasi). */
+  generateAvailable?: boolean;
 }
 
 export async function fetchServerHealth(): Promise<ServerHealth> {
   try {
     const res = await fetch(`${API_BASE}/health`, { method: 'GET', credentials: 'same-origin' });
-    if (res.status === 401 && IS_MEMBER_EMBED) {
-      window.location.href = '/member/masuk';
-    }
     if (!res.ok) throw new Error('Health not ok');
     return (await res.json()) as ServerHealth;
   } catch {
@@ -114,52 +114,21 @@ export function downloadTextFile(filename: string, content: string, mime = 'text
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => reject(new Error('Foto produk tidak bisa dibaca.'));
-    r.readAsDataURL(blob);
-  });
-}
 
-function base64ToBlob(base64: string, mime: string): Blob {
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
 
-/** Buat satu foto produk di server (API gambar). Foto produk dari browser ikut dikirim sebagai acuan. */
+/** Buat satu foto produk (1 kredit) lewat server. Foto produk dari browser ikut dikirim sebagai acuan. */
 export async function generateProductPhotoApi(
   prompt: string,
   aspect: PhotoAspect,
   productPhotoId?: string
-): Promise<{ blob: Blob; remaining?: number }> {
-  let image: { mime: string; base64: string } | undefined;
+): Promise<{ blob: Blob; credits?: CreditInfo }> {
+  const refs: Blob[] = [];
   if (productPhotoId) {
     const blob = await loadPhoto(productPhotoId);
     if (!blob) throw new Error('Foto produk tidak ada di browser ini. Unggah ulang fotonya.');
-    image = { mime: blob.type || 'image/jpeg', base64: await blobToBase64(blob) };
+    refs.push(blob);
   }
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/photo/generate`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ prompt, aspect, image }),
-    });
-  } catch {
-    throw new Error('Koneksi terputus. Cek internet lalu coba lagi.');
-  }
-  if (res.status === 401 && IS_MEMBER_EMBED) window.location.href = '/member/masuk';
-  const data = (await res.json().catch(() => ({}))) as {
-    ok?: boolean;
-    error?: string;
-    image?: { mime: string; base64: string };
-    remaining?: number;
-  };
-  if (!res.ok || !data.image) throw new Error(data.error || 'Gagal membuat foto. Coba lagi.');
-  return { blob: base64ToBlob(data.image.base64, data.image.mime), remaining: data.remaining };
+  const { generateImageApi } = await import('@/lib/generate');
+  const r = await generateImageApi(prompt, photoAspectToImageAspect(aspect), refs, 'photo');
+  return { blob: r.blob, credits: r.credits };
 }

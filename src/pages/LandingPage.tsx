@@ -1,240 +1,99 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Check,
-  CheckCheck,
-  Film,
-  Layers,
-  Megaphone,
-  MessageCircle,
-  MousePointerClick,
-  Package,
-  Play,
-  Quote,
-  ShieldCheck,
-  Table2,
-  Target,
-  Timer,
-  UserRoundCheck,
-  X,
-  Zap,
-} from 'lucide-react';
-import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
-import {
-  HERO_VIDEO_IDS,
-  SHOWCASE_STYLES,
-  SHOWCASE_VIDEOS,
-  showcaseFiles,
-  type ShowcaseStyle,
-  type ShowcaseVideo,
-} from '@/content/showcase';
-import { MEMBER_TOOL_URL, resolveAssetUrl, TOOL_ENABLED } from '@/lib/paths';
+// Landing page UGC Marketing — desain & susunan disalin dari akbaralatas.com/produk/ugc-marketing
+// (repo Member Area: public/ugc-marketing.html). Isinya disesuaikan dengan aplikasi ini: video langsung jadi
+// di aplikasi pakai kredit, tiga paket kredit, dan tombol menuju daftar / halaman Kredit.
+// Gaya ada di ./landing/landing.css, semuanya dibatasi di bawah kelas .lp supaya tidak bocor ke aplikasi.
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { DEFAULT_PACKAGES, DEFAULT_PAYMENT_METHODS, formatRupiah, useSession, type Package } from '@/lib/session';
+import './landing/landing.css';
 
-const APP_PATH = '/buat';
+const BASE = import.meta.env.BASE_URL;
+const m = (file: string) => `${BASE}lp/${file}`;
+const WA = 'https://wa.me/628212638792?text=' + encodeURIComponent('Halo, saya mau tanya soal UGC Marketing');
+const FONT_URL = 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;500;600;700;800&display=swap';
 
-/** Public build: the tool opens only from the Member Area (login + purchase check there). */
-function AppLink({ className, children }: { className: string; children: ReactNode }) {
-  if (TOOL_ENABLED) {
-    return (
-      <Link to={APP_PATH} className={className}>
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <a href={MEMBER_TOOL_URL} className={className}>
-      {children}
-    </a>
-  );
-}
+const WALL = [
+  ['ugc-ngobrol-kamera', 'Review produk langsung ke kamera'],
+  ['ugc-demo-aplikasi', 'Demo aplikasi di HP'],
+  ['ugc-ngobrol-kamar', 'Rekomendasi santai dari kamar'],
+  ['ugc-kerja-meja', 'Pakai produk sambil kerja di meja'],
+  ['ugc-barmen', 'Iklan sabun cuci muka pria'],
+  ['ugc-mencatat', 'Menjelaskan sambil mencatat'],
+  ['ugc-latar-polos', 'Ngomong ke kamera, latar polos'],
+  ['ugc-perpustakaan', 'Cerita pengalaman dari perpustakaan'],
+] as const;
 
-const NAV_LINKS = [
-  { href: '#hasil', label: 'Contoh Iklan' },
-  { href: '#kenapa-ugc', label: 'Kenapa UGC' },
-  { href: '#format', label: 'Format Jualan' },
-  { href: '#cara-kerja', label: 'Cara Kerja' },
-  { href: '#testimoni', label: 'Testimoni' },
-  { href: '#faq', label: 'FAQ' },
-];
-
-const HERO_FACTS = [
-  { value: 'Rp0', label: 'biaya kreator per video' },
-  { value: '10', label: 'format iklan jualan' },
-  { value: '6', label: 'jurus hook 3 detik' },
-  { value: '15–60', label: 'detik, siap TikTok & Reels' },
-];
-
-// Anchoring: the usual cost of a hired UGC creator, set against the UGC Marketing way.
-const OLD_WAY = [
-  'Rate kreator ratusan ribu sampai jutaan rupiah per video',
-  'Kirim produk, tunggu syuting, lalu revisi berhari-hari',
-  'Mau ganti hook atau angle? Bayar take ulang',
-  'Hak pakai videonya sering dibatasi waktu',
-];
-
-const NEW_WAY = [
-  'Biaya kreator Rp0, kuota generate dari akun Google Flow kamu',
-  'Naskah dan prompt per adegan siap dalam hitungan menit',
-  'Ganti hook atau angle, tinggal susun ulang',
-  'Kreator AI‑mu tetap sama, bisa dipakai di semua iklan',
-];
-
-const WHY_UGC = [
+const SHOTS = [
   {
-    icon: MessageCircle,
-    title: 'Terasa seperti saran teman',
-    desc: 'Penonton otomatis melewati video yang kelihatan seperti iklan. Kreator yang ngobrol santai ke kamera lolos dari filter itu karena terasa seperti rekomendasi orang biasa.',
+    tab: '1. Isi data',
+    file: 'tool-1-isi-data',
+    title: 'Isi nama produknya, sisanya boleh dilewati',
+    text: 'Cukup ketik nama produk. Masalah yang diselesaikan dan kelebihannya tinggal pilih, kalau dikosongkan diisi otomatis.',
+    alt: 'Langkah 1 tool UGC Marketing: isi nama produk dan kelebihannya',
   },
   {
-    icon: Timer,
-    title: '3 detik pertama menentukan',
-    desc: 'Lanjut nonton atau scroll diputuskan dalam sekejap. Setiap naskah dibuka dengan hook yang dirancang untuk menahan jempol penonton.',
+    tab: '2. Gaya video',
+    file: 'tool-2-gaya-video',
+    title: 'Pilih cara jualan dan gaya videonya',
+    text: 'Bercerita dulu, langsung promo, atau iklan ala TV. Gayanya ada contoh gambar, jadi tinggal pilih yang paling cocok.',
+    alt: 'Langkah 2 tool UGC Marketing: memilih cara jualan dan gaya video',
   },
   {
-    icon: Target,
-    title: 'Masalah dulu, produk belakangan',
-    desc: 'Orang tidak membeli fitur, mereka membeli lega dari masalahnya. Alur naskah menyentuh masalah penonton dulu, baru produkmu muncul sebagai jalan keluar.',
+    tab: '3. Ukuran & buat',
+    file: 'tool-3-ukuran',
+    title: 'Tentukan ukuran dan panjang video',
+    text: 'Tegak untuk TikTok, Reels, dan Shorts, atau mendatar untuk YouTube. Ada ringkasan lengkap sebelum videonya dibuat.',
+    alt: 'Langkah 3 tool UGC Marketing: ukuran, panjang video, dan ringkasan',
   },
   {
-    icon: Megaphone,
-    title: 'Satu ajakan yang jelas',
-    desc: 'Ajakan spesifik seperti "cek keranjang kuning" ditaruh di akhir, saat penonton sudah yakin. Satu langkah, tanpa membuat penonton bingung.',
-  },
-];
-
-// Paradox of choice: 10 formats split into three groups, with one recommended starting point.
-const FORMAT_GROUPS = [
-  {
-    title: 'Halus & anti-skip',
-    tag: 'Soft selling',
-    desc: 'Terasa seperti konten biasa, produk masuk secara alami. Cocok untuk affiliate dan audiens yang belum kenal produkmu.',
-    items: [
-      { name: 'Review jujur ala affiliate', desc: 'Kreator berbagi pengalaman pakai produk, akrab dan dipercaya.', recommended: true },
-      { name: 'Edukasi ke solusi produk', desc: 'Beri tips berguna dulu, lalu sambungkan ke produkmu.' },
-      { name: 'Cerita pengalaman harian', desc: 'Story selling santai, produk terselip tanpa kesan memaksa.' },
-      { name: 'POV relatable + penyelamat', desc: 'Sketsa masalah sehari-hari yang diselamatkan produkmu.' },
-    ],
+    tab: 'Panduan Google Flow',
+    file: 'tool-4-panduan-flow',
+    title: 'Mau bikin manual? Dipandu klik demi klik',
+    text: 'Selain generate langsung di aplikasi, prompt-nya juga bisa kamu bawa ke Google Flow. Setiap langkah ditulis jelas lengkap dengan gambar tombolnya.',
+    alt: 'Panduan Google Flow langkah demi langkah di dalam tool',
   },
   {
-    title: 'Langsung & promo',
-    tag: 'Hard selling',
-    desc: 'Produk tampil sejak awal dengan ajakan beli yang tegas. Cocok untuk promo, retargeting, dan audiens yang sudah tertarik.',
-    items: [
-      { name: 'Iklan konversi langsung', desc: 'Hook, tampilan produk, bukti keunggulan, ajakan beli.' },
-      { name: 'Bukti before vs after', desc: 'Kontras sebelum dan sesudah agar calon pembeli langsung yakin.' },
-      { name: 'Unboxing & detail kualitas', desc: 'Buka produk, tunjukkan kelengkapan dan detail dari dekat.' },
-      { name: 'Promo kilat', desc: 'Tempo cepat untuk diskon, launching, atau penawaran terbatas.' },
-    ],
+    tab: 'Prompt siap salin',
+    file: 'tool-5-prompt',
+    title: 'Prompt tiap adegan, tinggal klik',
+    text: 'Karakter dan produk sudah dikunci di setiap prompt supaya tampilannya sama dari awal sampai akhir. Generate di aplikasi atau salin dengan satu tombol.',
+    alt: 'Daftar prompt tiap adegan yang siap digenerate atau disalin',
   },
-  {
-    title: 'Sinematik produk',
-    tag: 'Dari foto produk',
-    desc: 'Foto produkmu jadi iklan ala TV. Tanpa presenter, suara narator, kemasan dan label dikunci sama persis dengan fotonya.',
-    items: [
-      { name: 'Iklan produk sinematik', desc: 'Reveal produk, close-up bahan, tekstur, momen pemakaian, packshot penutup.' },
-      { name: 'Hero packshot premium', desc: 'Siluet, sapuan cahaya, produk melayang, orbit 360°. Cocok untuk launching.' },
-    ],
-  },
-];
-
-const STEPS = [
-  {
-    title: 'Tulis produk & kelebihannya',
-    desc: 'Nama produk dan 2–3 keunggulan. Punya foto produk? Pakai sebagai referensi supaya tampilannya mirip aslinya.',
-  },
-  { title: 'Pilih format jualan', desc: 'Halus untuk affiliate, langsung untuk promo, atau sinematik dari foto produk. Ada 10 format siap pakai.' },
-  { title: 'Pilih kreator & hook', desc: 'Kunci wajah kreator AI‑mu dan jurus pembuka 3 detik pertama.' },
-  { title: 'Salin ke Google Flow', desc: 'Prompt per adegan siap tempel, lengkap dengan panduan kliknya.' },
-];
-
-const FEATURES = [
-  {
-    icon: UserRoundCheck,
-    title: 'Kreator AI yang konsisten',
-    desc: 'Satu wajah "brand ambassador" yang sama di semua iklanmu. Ciri wajah dan pakaiannya dikunci di setiap adegan, jadi orangnya tidak berganti di tengah video.',
-  },
-  {
-    icon: Zap,
-    title: 'Hook 3 detik',
-    desc: 'Enam jurus pembuka, dari curiosity gap sampai pattern interrupt, disusun otomatis di adegan pertama supaya penonton berhenti scroll.',
-  },
-  {
-    icon: MessageCircle,
-    title: 'Naskah bahasa kreator',
-    desc: 'Dialog ditulis seperti kreator ngobrol, bukan bahasa brosur. Pilih gaya halus untuk affiliate atau tegas untuk promo.',
-  },
-  {
-    icon: Package,
-    title: 'Foto produk jadi iklan ala TV',
-    desc: 'Unggah foto produkmu ke Google Flow. Setiap prompt mengunci bentuk kemasan, logo, dan tulisan label supaya sama persis dengan aslinya.',
-  },
-  {
-    icon: Table2,
-    title: 'Banyak variasi iklan sekaligus',
-    desc: 'Susun banyak iklan dari satu tabel CSV. Cocok untuk menguji beberapa angle sampai ketemu yang paling laku.',
-  },
-  {
-    icon: MousePointerClick,
-    title: 'Panduan klik Google Flow',
-    desc: 'Urutan langkah di Google Flow ditulis jelas, jadi pemula tidak bingung mau klik apa.',
-  },
-];
-
-const STYLES = [
-  { file: 'real-ugc', name: 'Rekaman HP Kreator' },
-  { file: 'iklan-studio', name: 'Iklan TV Sinematik' },
-  { file: 'real-live', name: 'Orang & Objek Realistis' },
-  { file: 'kartun-3d', name: '3D Video Kartun' },
-  { file: 'animasi-2d', name: '2D Video / Anime' },
-  { file: 'clay-stopmotion', name: 'Stop-Motion Clay' },
-  { file: 'miniatur-diorama', name: 'Dunia Miniatur' },
-  { file: 'minecraft-voxel', name: 'Style Minecraft' },
 ];
 
 // Testimoni asli pengguna (teks apa adanya). [[...]] = kalimat yang disorot.
-type Testimonial =
-  | { kind: 'quote'; name: string; role: string; channel?: string; color: string; text: string }
-  | { kind: 'chat'; name: string; role: string; channel: string; color: string; time: string; messages: string[] };
-
-const TESTIMONIALS: Testimonial[] = [
+const TESTIMONIALS = [
   {
-    kind: 'quote',
     name: 'Ihda Asna',
     role: 'Konten produk skincare',
     color: '#a8c7fa',
     text: 'Jujur awalnya ragu karena gaptek banget. Ternyata tinggal isi nama produk, pilih-pilih doang, prompt-nya langsung jadi. Tempel di Flow, videonya keluar. [[Seminggu ini udah 12 video buat produk skincare]] 😭',
   },
   {
-    kind: 'quote',
     name: 'Dewi Aryani',
     role: 'Pengguna UGC Marketing',
     color: '#6dd58c',
     text: 'Dulu tiap mau bikin konten harus nyuruh adek ngomong depan kamera, mood-moodan dia. Sekarang ga perlu lagi, [[videonya kayak orang review beneran.]] Temen gue aja ngira gue sewa talent wkwk',
   },
   {
-    kind: 'quote',
     name: 'Andrian Saputra',
     role: 'Konten produk kerudung',
     color: '#fdd663',
     text: "Yang paling ngebantu itu bisa pakai foto produk sendiri, jadi [[kerudungnya beneran dipakai sama modelnya.]] Ga asal tempel. Pembeli pada nanya 'ini endorse siapa kak?' padahal AI semua 🤭",
   },
   {
-    kind: 'quote',
     name: 'Laela Rahmadapasha',
     role: 'Pengguna UGC Marketing',
     color: '#f28b82',
     text: 'Gue paling males mikirin kalimat pembuka. Di tool ini udah dikasih hook 3 detik pertama, tinggal pilih. [[Views lumayan naik dibanding video gue yang lama,]] yang cuma slide foto doang.',
   },
   {
-    kind: 'quote',
     name: 'Ari Nugroho',
     role: 'Bikin konten dari HP',
     color: '#d7aefb',
     text: 'Aku ngerjainnya pakai HP aja sambil nunggu anak tidur. [[Panduan Flow-nya enak, ada gambarnya,]] jadi ga bingung harus klik mana. Sempet mentok sekali, tanya ke WA langsung dibantu.',
   },
   {
-    kind: 'quote',
     name: 'Zainal Arifin',
     role: 'Pegang konten klien',
     color: '#78d9ec',
@@ -242,678 +101,727 @@ const TESTIMONIALS: Testimonial[] = [
   },
 ];
 
-const FAQS = [
-  {
-    q: 'Apakah UGC Marketing langsung membuat videonya?',
-    a: 'Tidak. UGC Marketing menyusun naskah dan prompt per adegan beserta panduan langkahnya. Videonya kamu generate sendiri di Google Flow, cukup salin dan tempel prompt yang sudah jadi.',
-  },
-  {
-    q: 'Cocok untuk produk apa saja?',
-    a: 'Skincare, fashion, makanan dan minuman, gadget, perlengkapan rumah, aplikasi, jasa, sampai produk digital. Selama produknya bisa ditunjukkan atau diceritakan, bisa dibuatkan iklan UGC-nya.',
-  },
-  {
-    q: 'Apakah produk saya terlihat seperti aslinya?',
-    a: 'Unggah foto produkmu sebagai referensi di Google Flow. Di format Sinematik, setiap prompt mengunci bentuk kemasan, logo, dan tulisan label agar sama dengan foto. Hasil akhir tetap bergantung pada Google Flow, jadi periksa setiap adegan dan generate ulang kalau labelnya berubah.',
-  },
-  {
-    q: 'Boleh dipakai untuk iklan berbayar dan TikTok Affiliate?',
-    a: 'Boleh, untuk konten organik maupun iklan berbayar. Ikuti aturan platform soal penandaan konten AI (misalnya label konten AI di TikTok dan Meta), dan jangan menjanjikan hasil produk yang tidak benar.',
-  },
-  {
-    q: 'Harus jago menulis prompt atau copywriting?',
-    a: 'Tidak perlu. Kamu cukup menulis nama produk dan kelebihannya. Hook, alur jualan, dialog, kamera, dan pencahayaan disusun otomatis.',
-  },
-  {
-    q: 'Saya perlu akun apa saja?',
-    a: 'Akun Google yang bisa membuka Google Flow. Kuota generate video mengikuti akun Google Flow kamu, UGC Marketing tidak menjual kredit atau token.',
-  },
-  {
-    q: 'Durasi dan ukuran video apa saja yang didukung?',
-    a: 'Durasi 15, 20, 30, atau 60 detik, dengan ukuran 9:16 untuk TikTok, Reels, dan Shorts, atau 16:9 untuk YouTube. Semua langkah juga nyaman dipakai dari HP.',
-  },
-];
+function highlight(text: string): ReactNode {
+  return text.split(/(\[\[.*?\]\])/).map((part, i) =>
+    part.startsWith('[[') ? <mark key={i}>{part.slice(2, -2)}</mark> : <Fragment key={i}>{part}</Fragment>
+  );
+}
 
-/**
- * Silent preview: plays muted only while on screen, not clickable, and nothing
- * downloads before it scrolls into view.
- */
-function VideoTile({ video, className = '' }: { video: ShowcaseVideo; className?: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [near, setNear] = useState(false);
-  const isWide = video.aspect === '16:9';
-  const ready = video.ready !== false;
-  const files = showcaseFiles(video.id);
+const perVideo = (p: Package) => Math.round(p.priceIdr / p.credits / 10) * 10;
 
-  // Load the poster only once the tile is close to the viewport.
+/** Font halaman ini (sama dengan akbaralatas.com), dimuat hanya saat landing dibuka. */
+function useLandingFonts() {
   useEffect(() => {
-    const el = ref.current;
-    if (!el || !ready) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setNear(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: '400px 0px' }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ready]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !ready) return;
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) el.play().catch(() => undefined);
-        else el.pause();
-      },
-      { threshold: 0.35 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ready]);
-
-  const frame = `relative overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] ${
-    isWide ? 'aspect-video' : 'aspect-[9/16]'
-  } ${className}`;
-
-  if (!ready) {
-    return (
-      <div className={`${frame} !bg-[var(--bg-subtle)]`}>
-        <div className="absolute inset-2.5 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-soft)] p-3 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
-            <Film size={18} strokeWidth={2} />
-          </span>
-          <span className="text-[12px] font-bold text-[var(--text-secondary)]">Video menyusul</span>
-        </div>
-        <span className="absolute left-2.5 top-2.5 rounded-full fx-glass px-2.5 py-0.5 text-[11px] font-medium text-white">
-          {video.style}
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <div className={frame}>
-      <video
-        ref={ref}
-        src={resolveAssetUrl(files.preview)}
-        poster={near ? resolveAssetUrl(files.poster) : undefined}
-        muted
-        loop
-        playsInline
-        preload="none"
-        disablePictureInPicture
-        aria-label={video.title}
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-      />
-      <span className="absolute left-2.5 top-2.5 rounded-full fx-glass px-2.5 py-0.5 text-[11px] font-medium text-white">
-        {video.style}
-      </span>
-    </div>
-  );
-}
-
-function initials(name: string) {
-  return name
-    .replace(/^Bu\s+/i, '')
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
-}
-
-function Highlighted({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/(\[\[.*?\]\])/g).map((part, i) =>
-        part.startsWith('[[') ? (
-          <span
-            key={i}
-            className="text-[var(--text-primary)] underline decoration-[var(--accent)] decoration-2 underline-offset-[5px]"
-          >
-            {part.slice(2, -2)}
-          </span>
-        ) : (
-          <span key={i}>{part}</span>
-        )
-      )}
-    </>
-  );
-}
-
-function Avatar({ name, color, size = 40 }: { name: string; color: string; size?: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ backgroundColor: color, width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-[#111111]"
-    >
-      {initials(name)}
-    </span>
-  );
-}
-
-function TestimonialCard({ t }: { t: Testimonial }) {
-  if (t.kind === 'chat') {
-    return (
-      <figure className="fx-card flex h-full w-[300px] flex-col rounded-2xl p-5 sm:w-[340px]">
-        <div className="flex items-center gap-3 border-b border-[var(--border-soft)] pb-3.5">
-          <Avatar name={t.name} color={t.color} size={34} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-medium">{t.name}</div>
-            <div className="truncate text-[12px] text-[var(--text-tertiary)]">{t.role}</div>
-          </div>
-          <span className="rounded-full border border-[var(--border-soft)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
-            via {t.channel}
-          </span>
-        </div>
-        <blockquote className="mt-4 flex flex-1 flex-col items-start gap-1.5">
-          {t.messages.map((m, i) => (
-            <p
-              key={m}
-              className={`max-w-[92%] bg-[var(--bg-subtle)] px-3.5 py-2 text-[14px] leading-snug text-[var(--text-primary)] ${
-                i === 0 ? 'rounded-2xl rounded-tl-md' : 'rounded-2xl rounded-l-md'
-              }`}
-            >
-              {m}
-            </p>
-          ))}
-        </blockquote>
-        <figcaption className="mt-3 flex items-center justify-end gap-1 text-[11.5px] text-[var(--text-tertiary)] tnum">
-          {t.time}
-          <CheckCheck size={14} strokeWidth={2} className="text-[var(--accent-fg)]" />
-        </figcaption>
-      </figure>
-    );
-  }
-
-  return (
-    <figure className="fx-card flex h-full w-[300px] flex-col rounded-2xl p-5 sm:w-[360px]">
-      <Quote size={22} strokeWidth={2} className="text-[var(--accent-fg)]" aria-hidden="true" />
-      <blockquote className="mt-3 flex-1 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-        <Highlighted text={t.text} />
-      </blockquote>
-      <figcaption className="mt-5 flex items-center gap-3">
-        <Avatar name={t.name} color={t.color} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14.5px] font-medium">{t.name}</div>
-          <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">{t.role}</div>
-        </div>
-        {t.channel && (
-          <span className="shrink-0 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
-            {t.channel}
-          </span>
-        )}
-      </figcaption>
-    </figure>
-  );
-}
-
-/** Infinite row of cards. Pauses on hover/focus; static and scrollable with reduced motion. */
-function TestimonialRow({ items, reverse = false, duration }: { items: Testimonial[]; reverse?: boolean; duration: number }) {
-  const renderSet = (dup: boolean) =>
-    items.map((t) => (
-      <li key={`${dup ? 'd' : 'o'}-${t.name}`} className={`shrink-0 pr-4 ${dup ? 'fx-marquee-dup' : ''}`} aria-hidden={dup || undefined}>
-        <TestimonialCard t={t} />
-      </li>
-    ));
-  return (
-    <div className="fx-marquee overflow-hidden py-2">
-      <ul
-        className="fx-marquee-track items-stretch"
-        data-reverse={reverse}
-        style={{ ['--marquee-duration' as string]: `${duration}s` }}
-      >
-        {renderSet(false)}
-        {renderSet(true)}
-      </ul>
-    </div>
-  );
-}
-
-function SectionHeading({ eyebrow, title, desc }: { eyebrow: string; title: string; desc?: string }) {
-  return (
-    <div className="mx-auto max-w-[720px] text-center">
-      <div className=" text-[12px] font-bold text-[var(--accent-fg)]">
-        {eyebrow}
-      </div>
-      <h2 className="mt-3 text-[30px] font-bold leading-[1.1] sm:text-[40px]">{title}</h2>
-      {desc && (
-        <p className="mt-4 text-[16px] leading-relaxed text-[var(--text-secondary)] sm:text-[17px]">{desc}</p>
-      )}
-    </div>
-  );
-}
-
-function PrimaryCta({ label = 'Bikin Iklan UGC Pertamaku', size = 'lg' }: { label?: string; size?: 'md' | 'lg' }) {
-  return (
-    <AppLink
-      className={`inline-flex items-center justify-center gap-2 rounded-full bg-[var(--brand-primary)] font-medium text-[#111111] transition-colors hover:bg-[var(--brand-hover)] ${
-        size === 'lg' ? 'h-13 px-7 text-[16px]' : 'h-10 px-4.5 text-[14px]'
-      }`}
-    >
-      {label}
-      <ArrowRight size={size === 'lg' ? 19 : 16} strokeWidth={2} />
-    </AppLink>
-  );
+    if (document.querySelector(`link[href="${FONT_URL}"]`)) return;
+    for (const href of ['https://fonts.googleapis.com', 'https://fonts.gstatic.com']) {
+      const l = document.createElement('link');
+      l.rel = 'preconnect';
+      l.href = href;
+      if (href.includes('gstatic')) l.crossOrigin = '';
+      document.head.appendChild(l);
+    }
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = FONT_URL;
+    document.head.appendChild(css);
+  }, []);
 }
 
 export function LandingPage() {
-  // UGC first: the page leads with product ads, other styles stay one tap away.
-  const [styleFilter, setStyleFilter] = useState<ShowcaseStyle | null>('UGC');
-  const heroVideos = HERO_VIDEO_IDS.map((id) => SHOWCASE_VIDEOS.find((v) => v.id === id)!);
-  const gridVideos = styleFilter ? SHOWCASE_VIDEOS.filter((v) => v.style === styleFilter) : SHOWCASE_VIDEOS;
-  const filterOptions: Array<{ value: ShowcaseStyle | null; label: string; count: number }> = [
-    ...SHOWCASE_STYLES.map((s) => ({
-      value: s,
-      label: s,
-      count: SHOWCASE_VIDEOS.filter((v) => v.style === s).length,
-    })),
-    { value: null, label: 'Semua', count: SHOWCASE_VIDEOS.length },
-  ];
+  const { user, config } = useSession();
+  const navigate = useNavigate();
+  const packages = config?.packages ?? DEFAULT_PACKAGES;
+  const methods = config?.paymentMethods ?? DEFAULT_PAYMENT_METHODS;
+  const cheapest = packages.reduce((a, b) => (b.priceIdr < a.priceIdr ? b : a), packages[0]);
+  const bonusVideos = config?.memberBonusVideos ?? 5;
+  const bonusImages = config?.memberBonusImages ?? 5;
+
+  const [shot, setShot] = useState(0);
+  const [barHidden, setBarHidden] = useState(false);
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const wallRef = useRef<HTMLDivElement>(null);
+  const toolRef = useRef<HTMLElement>(null);
+  const priceRef = useRef<HTMLDivElement>(null);
+  const lbRef = useRef<HTMLDialogElement>(null);
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && matchMedia('(max-width:700px)').matches);
+
+  useLandingFonts();
 
   useEffect(() => {
-    const prev = document.title;
-    document.title = 'UGC Marketing — Bikin Video Iklan UGC Produkmu Sendiri Pakai AI';
+    document.title = 'UGC Marketing — Video Jualan ala Review Asli Pakai AI, Tanpa Kamera';
+    document.documentElement.style.scrollBehavior = 'smooth';
+    const mq = matchMedia('(max-width:700px)');
+    const onMq = () => setIsPhone(mq.matches);
+    mq.addEventListener('change', onMq);
     return () => {
-      document.title = prev;
+      document.documentElement.style.scrollBehavior = '';
+      mq.removeEventListener('change', onMq);
     };
   }, []);
 
+  // Video contoh: diunduh & diputar hanya saat terlihat, dijeda saat keluar layar (hemat kuota & baterai).
+  // Bar beli disembunyikan saat kotak harga terlihat. Foto tab tool lain diambil saat bagian itu mendekat.
+  useEffect(() => {
+    const vids = document.querySelectorAll<HTMLVideoElement>('.lp .wall video, .lp .unggul video');
+    if (!('IntersectionObserver' in window)) {
+      vids.forEach((v) => {
+        v.src = v.dataset.src ?? '';
+        v.autoplay = true;
+      });
+      return;
+    }
+    const io = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          const v = e.target as HTMLVideoElement;
+          if (e.isIntersecting) {
+            if (!v.getAttribute('src') && v.dataset.src) v.src = v.dataset.src;
+            v.play().catch(() => undefined);
+          } else if (!v.paused) v.pause();
+        }),
+      { rootMargin: '0px 200px', threshold: 0.35 }
+    );
+    vids.forEach((v) => io.observe(v));
+    const pre = new IntersectionObserver(
+      (es, o) => {
+        if (!es[0].isIntersecting) return;
+        SHOTS.slice(1).forEach((s) => {
+          const i = new Image();
+          i.src = m(`${s.file}${matchMedia('(max-width:700px)').matches ? '-hp' : ''}.webp`);
+        });
+        o.disconnect();
+      },
+      { rootMargin: '400px' }
+    );
+    if (toolRef.current) pre.observe(toolRef.current);
+    const bar = new IntersectionObserver((es) => es.forEach((e) => setBarHidden(e.isIntersecting)), { threshold: 0.15 });
+    if (priceRef.current) bar.observe(priceRef.current);
+    return () => {
+      io.disconnect();
+      pre.disconnect();
+      bar.disconnect();
+    };
+  }, []);
+
+  // Dinding video: kartu muncul berurutan saat terlihat, lalu kolomnya bergerak berlawanan arah mengikuti scroll.
+  useEffect(() => {
+    const wall = wallRef.current;
+    if (!wall) return;
+    const cards = Array.from(wall.children) as HTMLElement[];
+    cards.forEach((k, i) => ((k.firstElementChild as HTMLElement).style.transitionDelay = `${i * 0.08}s`));
+    const lessMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!('IntersectionObserver' in window) || lessMotion) {
+      wall.classList.add('masuk');
+      return;
+    }
+    let delayTimer: ReturnType<typeof setTimeout> | undefined;
+    const enter = new IntersectionObserver(
+      (es, o) => {
+        if (!es[0].isIntersecting) return;
+        wall.classList.add('masuk');
+        o.disconnect();
+        // jeda berurutan hanya untuk animasi masuk; sesudahnya hover langsung responsif
+        delayTimer = setTimeout(() => cards.forEach((k) => ((k.firstElementChild as HTMLElement).style.transitionDelay = '')), 1600);
+      },
+      { threshold: 0.12 }
+    );
+    enter.observe(wall);
+
+    const AMP = [-1, 1, -0.6, 1.2]; // arah & kekuatan gerak tiap kolom
+    let cols: number[] = [];
+    let dist = 0;
+    let visible = false;
+    let queued = false;
+    const move = () => {
+      queued = false;
+      const r = wall.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height))) - 0.5;
+      cards.forEach((k, i) => {
+        const c = cols[i] || 0;
+        const base = c % 2 ? 56 : 0; // kolom genap turun sedikit: susunan ala masonry
+        k.style.transform = `translate3d(0,${(base + p * dist * AMP[c % AMP.length]).toFixed(1)}px,0)`;
+      });
+    };
+    const measure = () => {
+      const xs: number[] = [];
+      cards.forEach((k) => {
+        if (!xs.includes(k.offsetLeft)) xs.push(k.offsetLeft);
+      });
+      xs.sort((a, b) => a - b);
+      cols = cards.map((k) => xs.indexOf(k.offsetLeft));
+      dist = xs.length > 2 ? 140 : 90;
+      move();
+    };
+    const ask = () => {
+      if (visible && !queued) {
+        queued = true;
+        requestAnimationFrame(move);
+      }
+    };
+    const seen = new IntersectionObserver(
+      (es) => {
+        visible = es[0].isIntersecting;
+        if (visible) ask();
+      },
+      { rootMargin: '200px 0px' }
+    );
+    seen.observe(wall);
+    const onResize = () => requestAnimationFrame(measure);
+    addEventListener('scroll', ask, { passive: true });
+    addEventListener('resize', onResize);
+    measure();
+    return () => {
+      clearTimeout(delayTimer);
+      enter.disconnect();
+      seen.disconnect();
+      removeEventListener('scroll', ask);
+      removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  // Pop-up foto tool: tetap di halaman ini.
+  useEffect(() => {
+    const lb = lbRef.current;
+    if (!lb) return;
+    if (lightbox && !lb.open) {
+      lb.showModal();
+      document.body.classList.add('lb-buka');
+      document.body.style.overflow = 'hidden';
+    }
+    if (!lightbox && lb.open) lb.close();
+  }, [lightbox]);
+
+  const current = SHOTS[shot];
+  const shotSrc = m(`${current.file}.webp`);
+  const shotBig = m(`${current.file}${isPhone ? '-hp' : ''}.webp`);
+  const buy = () => navigate(user ? '/kredit' : '/daftar');
+
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* ==================== HEADER ==================== */}
-      <header className="sticky top-0 z-40 bg-[var(--bg-canvas)]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
-          <a href="#top" className="flex items-center gap-2.5">
-            <StudioFlowLogo size={28} />
-            <span className="font-display text-[17px] font-medium">UGC Marketing</span>
-          </a>
-          <nav aria-label="Navigasi halaman" className="hidden items-center gap-1 lg:flex">
-            {NAV_LINKS.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className="rounded-full px-3.5 py-1.5 text-[14px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]"
-              >
-                {l.label}
-              </a>
-            ))}
-          </nav>
-          <PrimaryCta label="Bikin Iklan" size="md" />
-        </div>
-      </header>
-
-      <main id="top">
-        {/* ==================== HERO ==================== */}
-        <section className="mx-auto grid max-w-[1180px] items-center gap-12 px-4 pb-16 pt-10 sm:px-6 md:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pb-24">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-[11.5px] font-bold">
-              <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-              Video iklan UGC AI · untuk seller & affiliate
-            </span>
-            <h1 className="mt-6 text-[38px] font-bold leading-[1.16] sm:text-[52px] lg:text-[58px]">
-              Bikin video iklan UGC produkmu sendiri,{' '}
-              <span className="inline-block whitespace-nowrap rounded-lg border border-[var(--border-default)] bg-[var(--brand-primary)] px-2 pb-[0.06em] leading-[1] text-[#111111]">
-                tanpa sewa
-              </span>{' '}
-              kreator
-            </h1>
-            <p className="mt-6 max-w-[560px] text-[17px] leading-relaxed text-[var(--text-secondary)] sm:text-[18px]">
-              Orang lebih percaya rekomendasi “orang biasa” daripada iklan yang kelihatan iklan. UGC Marketing
-              menyusun naskah, hook 3 detik, dan prompt per adegan supaya kreator AI‑mu membawakan produkmu
-              dengan gaya review jujur ala TikTok. Salin ke Google Flow, iklannya jadi.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <PrimaryCta />
-              <a
-                href="#hasil"
-                className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] px-6 text-[16px] font-medium transition-colors hover:bg-[var(--state-hover)]"
-              >
-                <Play size={17} strokeWidth={2} /> Lihat contoh iklan
-              </a>
-            </div>
-            <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] font-semibold text-[var(--text-secondary)]">
-              {['Tanpa syuting', 'Tanpa API key', 'Pakai akun Google Flow kamu sendiri'].map((t) => (
-                <li key={t} className="inline-flex items-center gap-1.5">
-                  <ShieldCheck size={15} strokeWidth={2} className="text-[var(--accent-fg)]" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <dl className="mt-9 grid max-w-[580px] grid-cols-2 gap-3 sm:grid-cols-4">
-              {HERO_FACTS.map((f) => (
-                <div
-                  key={f.label}
-                  className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5"
-                >
-                  <dt className="sr-only">{f.label}</dt>
-                  <dd className="font-display text-[24px] font-bold leading-none tnum">{f.value}</dd>
-                  <dd className="mt-1 text-[12.5px] font-semibold leading-snug text-[var(--text-tertiary)]">{f.label}</dd>
-                </div>
-              ))}
-            </dl>
+    <div className="lp">
+      <div className="wrap">
+        <header className="top">
+          <Link className="logo" to="/">
+            <b>
+              akbaralatas<span>.</span>
+            </b>
+            <small>UGC Marketing · Video iklan AI</small>
+          </Link>
+          <div className="aksi">
+            <a className="tanya" href={WA} target="_blank" rel="noreferrer">
+              Tanya dulu
+            </a>
+            {user ? (
+              <Link className="masuk" to={user.hasAccess ? '/buat' : '/kredit'}>
+                {user.hasAccess ? 'Buka alat' : 'Pilih paket'}
+              </Link>
+            ) : (
+              <Link className="masuk" to="/masuk">
+                Masuk
+              </Link>
+            )}
           </div>
+        </header>
+      </div>
 
-          {/* Hero video stack */}
-          <div className="relative mx-auto grid w-full max-w-[520px] grid-cols-3 items-center gap-3 sm:gap-4">
-            <VideoTile video={heroVideos[0]} className="-rotate-3" />
-            <VideoTile video={heroVideos[1]} className="z-10 scale-[1.12]" />
-            <VideoTile video={heroVideos[2]} className="rotate-3" />
-          </div>
-        </section>
-
-        {/* ==================== COST CONTRAST ==================== */}
-        <section id="biaya" className="scroll-mt-20 border-y border-[var(--border-strong)] bg-[var(--bg-surface)] py-16 sm:py-24">
-          <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-            <SectionHeading
-              eyebrow="Hitung-hitungan iklan"
-              title="Satu video UGC bisa makan ratusan ribu. Padahal iklan butuh banyak variasi."
-              desc="Iklan jarang menang di percobaan pertama. Seller yang serius menguji banyak hook dan angle sampai ketemu yang laku. Kalau setiap video harus sewa kreator, budget habis sebelum pemenangnya ketemu."
-            />
-            <div className="mx-auto mt-12 grid max-w-[980px] gap-5 md:grid-cols-2">
-              <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-6">
-                <div className=" text-[12px] font-bold text-[var(--text-tertiary)]">
-                  Cara lama
-                </div>
-                <h3 className="mt-2 text-[22px] font-bold">Sewa kreator UGC</h3>
-                <ul className="mt-5 space-y-3">
-                  {OLD_WAY.map((t) => (
-                    <li key={t} className="flex items-start gap-3 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)]">
-                        <X size={14} strokeWidth={3} />
-                      </span>
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="fx-card rounded-2xl !bg-[var(--brand-primary)] p-6 text-[#111111]">
-                <div className=" text-[12px] font-bold opacity-70">
-                  Cara UGC Marketing
-                </div>
-                <h3 className="mt-2 text-[22px] font-bold">Kreator AI milikmu sendiri</h3>
-                <ul className="mt-5 space-y-3">
-                  {NEW_WAY.map((t) => (
-                    <li key={t} className="flex items-start gap-3 text-[15px] font-semibold leading-relaxed">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[var(--border-default)] bg-[#111111] text-[var(--brand-primary)]">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ==================== SHOWCASE ==================== */}
-        <section id="hasil" className="mx-auto max-w-[1180px] scroll-mt-20 px-4 py-16 sm:px-6 sm:py-24">
-          <SectionHeading
-            eyebrow="Contoh hasil"
-            title="Terlihat seperti direkam pakai HP, padahal tanpa syuting"
-            desc="Semua video di bawah digenerate di Google Flow dari prompt UGC Marketing. Gaya kreator yang natural, dan wajah karakternya tetap sama dari adegan ke adegan."
-          />
-          <div role="group" aria-label="Filter style video" className="mt-10 flex flex-wrap justify-center gap-2">
-            {filterOptions.map((o) => {
-              const active = styleFilter === o.value;
-              return (
-                <button
-                  key={o.label}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setStyleFilter(o.value)}
-                  className={`inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] px-4 text-[14px] font-bold transition-transform ${
-                    active
-                      ? 'bg-[var(--state-active)] text-[var(--text-primary)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {o.label}
-                  <span className=" text-[12px] opacity-60 tnum">{o.count}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {gridVideos.map((v) => (
-              <VideoTile key={v.id} video={v} className={v.aspect === '16:9' ? 'col-span-2' : ''} />
-            ))}
-          </div>
-        </section>
-
-        {/* ==================== WHY UGC ==================== */}
-        <section id="kenapa-ugc" className="scroll-mt-20 border-y border-[var(--border-soft)] bg-[var(--bg-surface)] py-16 text-[var(--text-primary)] sm:py-24">
-          <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-            <div className="mx-auto max-w-[720px] text-center">
-              <div className=" text-[12px] font-bold text-[var(--brand-primary)]">
-                Kenapa UGC
-              </div>
-              <h2 className="mt-3 text-[30px] font-bold leading-[1.1] sm:text-[40px]">
-                Orang membeli dari orang, bukan dari brosur
-              </h2>
-              <p className="mt-4 text-[16px] leading-relaxed opacity-75 sm:text-[17px]">
-                Iklan gaya UGC bekerja karena mengikuti cara otak penonton memutuskan. UGC Marketing menanamkan
-                empat prinsip ini di setiap naskah, jadi kamu tidak perlu menghafalnya.
+      <main>
+        <div className="wrap">
+          <section className="hero">
+            <div>
+              <h1>
+                <span className="cap">Video jualan</span>
+                <br />
+                <span className="cap">kayak review asli.</span>
+                <br />
+                <span className="cap">Tanpa kamera.</span>
+              </h1>
+              <p className="lead">
+                Ga perlu tampil, ga perlu sewa kreator, ga perlu jago edit. Kamu tinggal isi nama produknya, tool ini susun naskah dan
+                perintah tiap adegan, lalu videonya langsung jadi di aplikasi.
               </p>
+              <div className="acts">
+                <a className="btn" href="#caranya">
+                  Lihat caranya ↓
+                </a>
+                <a className="btn o" href="#harga">
+                  Lihat harga
+                </a>
+              </div>
+              <a className="bonus-pil" href="#harga">
+                <em>MULAI</em>
+                <b>
+                  {cheapest.credits} video AI cuma {formatRupiah(cheapest.priceIdr)}
+                </b>
+              </a>
+              <p className="note">Buat affiliate, penjual online, dan pemilik usaha</p>
             </div>
-            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {WHY_UGC.map((f, i) => {
-                const Icon = f.icon;
-                return (
-                  <div key={f.title} className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-6">
-                    <div className="flex items-center justify-between">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--brand-primary)] text-[#111111]">
-                        <Icon size={20} strokeWidth={2} />
-                      </span>
-                      <span className=" text-[13px] font-bold opacity-50">0{i + 1}</span>
-                    </div>
-                    <h3 className="mt-4 text-[19px] font-bold">{f.title}</h3>
-                    <p className="mt-2 text-[14.5px] leading-relaxed opacity-75">{f.desc}</p>
-                  </div>
-                );
-              })}
+            <div className="hero-vis">
+              <img className="hv-lap" src={m('mockup-laptop.webp')} alt="" width={1100} height={710} decoding="async" fetchPriority="high" />
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
-        {/* ==================== SALES FORMATS ==================== */}
-        <section id="format" className="mx-auto max-w-[1180px] scroll-mt-20 px-4 py-16 sm:px-6 sm:py-24">
-          <SectionHeading
-            eyebrow="10 format jualan"
-            title="Pilih cara jualan yang cocok dengan produkmu"
-            desc="Bingung mulai dari mana? Mulai dari Review Jujur ala Affiliate, format paling aman untuk hampir semua produk."
-          />
-          <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {FORMAT_GROUPS.map((g) => (
-              <div key={g.title} className="fx-card rounded-2xl p-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-[22px] font-bold">{g.title}</h3>
-                  <span className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold">
-                    {g.tag}
-                  </span>
+        <div className="dark">
+          <div className="wrap">
+            <section className="sec" id="contoh">
+              <h2>
+                Semua video ini <span className="cap">ga ada yang direkam</span>
+              </h2>
+              <p className="lead">Ga ada kamera, ga ada talent, ga ada studio. Semuanya dibuat AI dari naskah dan prompt yang disusun tool ini.</p>
+              <div className="unggul">
+                <div className="hp">
+                  <video
+                    data-src={m('hasil-iklan-barmen-20dtk.mp4')}
+                    poster={m('hasil-iklan-barmen-poster.webp')}
+                    muted
+                    loop
+                    playsInline
+                    preload="none"
+                    aria-label="Contoh hasil: iklan UGC 20 detik untuk sabun cuci muka pria"
+                  />
                 </div>
-                <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">{g.desc}</p>
-                <ul className="mt-5 space-y-2.5">
-                  {g.items.map((it) => (
-                    <li
-                      key={it.name}
-                      className={`rounded-xl border px-4 py-3 ${
-                        it.recommended
-                          ? 'fx-selected'
-                          : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[15.5px] font-bold">{it.name}</span>
-                        {it.recommended && (
-                          <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#111111]">
-                            Mulai dari sini
-                          </span>
-                        )}
-                      </div>
-                      <p
-                        className={`mt-0.5 text-[13.5px] leading-relaxed ${
-                          it.recommended ? 'opacity-80' : 'text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {it.desc}
-                      </p>
-                    </li>
-                  ))}
+                <div className="txt">
+                  <span className="lbl">Hasil asli dari tool ini</span>
+                  <h3>Iklan 20 detik, ga ada satu pun yang direkam</h3>
+                  <p>
+                    Cowok yang ngomong, suaranya, gerakannya, dan cara dia nunjukin produk semuanya dibuat AI. Bahannya cuma nama produk dan satu
+                    foto produk.
+                  </p>
+                  <div className="fakta">
+                    <div>
+                      <b>1 foto</b>
+                      <span>foto produk</span>
+                    </div>
+                    <div>
+                      <b>4 video AI</b>
+                      <span>@ 5 detik, disambung</span>
+                    </div>
+                    <div>
+                      <b>0 kamera</b>
+                      <span>tanpa talent, tanpa studio</span>
+                    </div>
+                    <div>
+                      <b>Siap posting</b>
+                      <span>tegak 9:16</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p className="sub-h">Contoh gaya UGC lainnya</p>
+              <div className="wall" ref={wallRef} aria-label="Contoh hasil video UGC">
+                {WALL.map(([file, label]) => (
+                  <div className="kartu" key={file}>
+                    <div className="isi">
+                      <video data-src={m(`${file}-preview.mp4`)} poster={m(`${file}.webp`)} muted loop playsInline preload="none" aria-label={label} />
+                      <i>UGC</i>
+                      <b>{label}</b>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div className="wrap">
+          <section className="sec">
+            <h2>
+              Kenapa link affiliate kamu <span className="cap">sepi?</span>
+            </h2>
+            <div className="pain">
+              <div>
+                <b>"Malu kalau harus tampil."</b>
+                <p>Padahal video yang laku hampir semuanya ada orang yang ngomong dan nunjukin produknya.</p>
+              </div>
+              <div>
+                <b>"Ga sempat rekam tiap hari."</b>
+                <p>Satu video bisa makan waktu berjam-jam: rekam ulang, edit, kasih teks. Besoknya harus bikin lagi.</p>
+              </div>
+              <div>
+                <b>"Bayar kreator mahal."</b>
+                <p>Sekali video bisa ratusan ribu. Belum tentu laku, dan harus bayar lagi buat video berikutnya.</p>
+              </div>
+            </div>
+            <p className="lead">Masalahnya bukan produk kamu. Masalahnya kamu kurang video.</p>
+          </section>
+        </div>
+
+        <div className="wrap">
+          <section className="sec" id="caranya">
+            <h2>
+              Semudah <span className="cap">ini.</span>
+            </h2>
+            <div className="cara-grid">
+              <div className="cara-hp">
+                <img src={m('mockup-phone-tool.webp')} alt="Tampilan UGC Marketing di HP" width={380} height={793} loading="lazy" decoding="async" />
+              </div>
+              <div className="steps">
+                <div className="step">
+                  <b>Ceritakan produknya</b>
+                  <p>Isi nama produk, pilih kelebihannya, dan pilih gaya video. Sekitar 2 menit, ga ada kolom prompt yang wajib diketik.</p>
+                </div>
+                <div className="step">
+                  <b>Tool susun naskahnya</b>
+                  <p>
+                    Keluar naskah lengkap dengan kalimat pembuka yang bikin orang berhenti scroll, plus prompt tiap adegan dengan karakter yang sama
+                    di semua adegan.
+                  </p>
+                </div>
+                <div className="step">
+                  <b>Klik generate, video jadi</b>
+                  <p>
+                    Videonya dibuat langsung di aplikasi, tinggal unduh dan posting. Lebih suka bikin sendiri di Google Flow? Prompt-nya tinggal
+                    disalin, ada panduan klik demi klik.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="tutor">
+              <p className="sub-h">Tonton prosesnya dari awal sampai jadi, 1 menit</p>
+              <div className="bingkai">
+                <video
+                  src={m('tutorial-1-menit.mp4')}
+                  poster={m('tutorial-1-menit-poster.webp')}
+                  controls
+                  playsInline
+                  preload="none"
+                  aria-label="Tutorial 1 menit membuat iklan UGC"
+                />
+              </div>
+              <p>Dari tulis nama produk di tool sampai iklan 20 detik di atas jadi dan siap diunduh.</p>
+            </div>
+          </section>
+        </div>
+
+        <div className="wrap">
+          <section className="sec" id="isi-tool" ref={toolRef}>
+            <h2>
+              Begini <span className="cap">isi tool-nya</span>
+            </h2>
+            <p className="lead">Ini tampilan asli tool yang kamu pakai setelah beli. Bisa dibuka di browser HP maupun laptop.</p>
+            <div className="tool">
+              <div className="tabs" role="tablist" aria-label="Tampilan tool">
+                {SHOTS.map((s, i) => (
+                  <button key={s.file} className="tab" type="button" role="tab" aria-selected={i === shot} onClick={() => setShot(i)}>
+                    {s.tab}
+                  </button>
+                ))}
+              </div>
+              <a
+                className="layar"
+                href={shotBig}
+                aria-label="Perbesar foto tool"
+                onClick={(e) => {
+                  if (!lbRef.current?.showModal) return;
+                  e.preventDefault();
+                  setLightbox(shotBig);
+                }}
+              >
+                <picture>
+                  <source media="(max-width:700px)" srcSet={m(`${current.file}-hp.webp`)} width={390} height={760} />
+                  <img src={shotSrc} width={1280} height={820} alt={current.alt} loading="lazy" decoding="async" />
+                </picture>
+              </a>
+              <div className="ket" aria-live="polite">
+                <b>{current.title}</b>
+                <p>{current.text}</p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div className="wrap">
+          <section className="sec">
+            <h2>
+              Yang kamu <span className="cap">dapat</span>
+            </h2>
+            <div className="get">
+              <div className="item big">
+                <span className="tag">Tool</span>
+                <h3>UGC Marketing, penyusun video iklan</h3>
+                <ul>
+                  <li>Naskah video 15 detik, 20 detik, 30 detik, atau 1 menit</li>
+                  <li>Cara jualan: bercerita dulu, langsung promo, atau iklan ala TV</li>
+                  <li>Pilihan gaya: rekaman HP kreator (UGC), realistis, 3D kartun, dan lainnya</li>
+                  <li>Prompt tiap adegan, karakter dan produk tetap sama dari awal sampai akhir</li>
                 </ul>
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="item big">
+                <span className="tag">Generate</span>
+                <h3>Video AI langsung jadi di aplikasi</h3>
+                <ul>
+                  <li>Klik generate, videonya dibuat tanpa pindah aplikasi</li>
+                  <li>Pakai foto produk sendiri biar produknya beneran sama</li>
+                  <li>Gambar karakter & produk buat bahan video gratis</li>
+                  <li>Gagal generate? Kredit balik otomatis</li>
+                </ul>
+              </div>
+              <div className="item">
+                <span className="tag">Bonus</span>
+                <h3>Kalimat pembuka 3 detik pertama</h3>
+                <p>Jurus pembuka yang bikin orang berhenti scroll sudah dipasang otomatis di adegan pertama. Tinggal pilih jenisnya.</p>
+              </div>
+              <div className="item">
+                <span className="tag">Bonus</span>
+                <h3>Bikin banyak video sekaligus</h3>
+                <p>Punya banyak produk? Masukkan lewat CSV dan tool siapkan paket video untuk semuanya.</p>
+              </div>
+            </div>
+          </section>
+        </div>
 
-        {/* ==================== HOW IT WORKS ==================== */}
-        <section id="cara-kerja" className="scroll-mt-20 border-y border-[var(--border-strong)] bg-[var(--bg-surface)] py-16 sm:py-24">
-          <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-            <SectionHeading
-              eyebrow="Cara kerja"
-              title="Empat langkah, iklan siap digenerate"
-              desc="Kamu cukup kenal produkmu. Naskah jualan, kamera, dan gerakan di setiap adegan disusun UGC Marketing."
-            />
-            <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className="fx-card rounded-2xl p-5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--brand-primary)] text-[16px] font-bold text-[#111111]">
-                    {i + 1}
-                  </div>
-                  <h3 className="mt-4 text-[18px] font-bold">{s.title}</h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-secondary)]">{s.desc}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <div className="wrap">
+          <section className="sec">
+            <h2>
+              Cocok <span className="cap">buat siapa?</span>
+            </h2>
+            <div className="who">
+              <div>
+                <b>Affiliate Shopee dan TikTok</b>
+                <p>Bikin banyak video buat banyak produk tanpa harus beli dan rekam produknya satu-satu.</p>
+              </div>
+              <div>
+                <b>Penjual online dan UMKM</b>
+                <p>Punya video iklan rutin tanpa bayar kreator tiap minggu.</p>
+              </div>
+              <div>
+                <b>Kreator dan penyedia jasa</b>
+                <p>Jual jasa bikin video UGC ke toko lain, kerjanya lebih cepat.</p>
+              </div>
+            </div>
+          </section>
+        </div>
 
-        {/* ==================== FEATURES ==================== */}
-        <section id="fitur" className="mx-auto max-w-[1180px] scroll-mt-20 px-4 py-16 sm:px-6 sm:py-24">
-          <SectionHeading
-            eyebrow="Fitur"
-            title="Semua yang dibutuhkan iklan UGC yang menjual"
-          />
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => {
-              const Icon = f.icon;
-              return (
-                <div key={f.title} className="fx-card rounded-2xl p-6">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--brand-primary)] text-[#111111]">
-                    <Icon size={20} strokeWidth={2} />
-                  </span>
-                  <h3 className="mt-4 text-[19px] font-bold">{f.title}</h3>
-                  <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">{f.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ==================== STYLES ==================== */}
-        <section className="border-t border-[var(--border-strong)] bg-[var(--bg-surface)] py-16 sm:py-24">
-          <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-            <SectionHeading
-              eyebrow="Di luar UGC"
-              title="Butuh gaya lain? Ada 8 style visual"
-              desc="Dari rekaman HP kreator sampai iklan TV sinematik, kartun 3D, dan clay. Cocok untuk variasi kreatif atau konten edukasi brand. Gaya yang dipilih ikut terkunci di setiap adegan."
-            />
-            <div className="mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-              {STYLES.map((s) => (
-                <figure key={s.file} className="fx-card overflow-hidden rounded-2xl">
-                  <img
-                    src={resolveAssetUrl(`/style-previews/${s.file}.webp`)}
-                    alt={`Contoh style ${s.name}`}
-                    loading="lazy"
-                    decoding="async"
-                    width={400}
-                    height={300}
-                    className="aspect-[4/3] w-full border-b border-[var(--border-strong)] object-cover"
-                  />
-                  <figcaption className="flex items-start gap-2 px-3 py-2.5 text-[13.5px] font-bold leading-snug">
-                    <Layers size={14} strokeWidth={2} className="mt-[3px] shrink-0 text-[var(--accent-fg)]" />
-                    <span>{s.name}</span>
+        <div className="wrap">
+          <section className="sec">
+            <h2>
+              Kata yang <span className="cap">sudah pakai</span>
+            </h2>
+            <div className="tsm">
+              {TESTIMONIALS.map((t) => (
+                <figure key={t.name}>
+                  <blockquote>{highlight(t.text)}</blockquote>
+                  <figcaption>
+                    <i style={{ background: t.color }}>{t.name.charAt(0)}</i>
+                    <span>
+                      <b>{t.name}</b>
+                      <small>{t.role}</small>
+                    </span>
                   </figcaption>
                 </figure>
               ))}
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
-        {/* ==================== TESTIMONIALS ==================== */}
-        <section id="testimoni" className="scroll-mt-20 overflow-hidden border-t border-[var(--border-strong)] py-16 sm:py-24">
-          <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
-            <SectionHeading
-              eyebrow="Kata mereka"
-              title="Dari yang gaptek sampai yang pegang 20 produk klien"
-              desc="Cerita pengguna setelah bikin video UGC sendiri, ditulis apa adanya."
-            />
-          </div>
-          <div className="mt-12">
-            <TestimonialRow items={TESTIMONIALS} duration={60} />
-          </div>
-          <div className="mx-auto mt-10 flex max-w-[1180px] flex-col items-center gap-4 px-4 text-center sm:px-6">
-            <p className="text-[15px] text-[var(--text-secondary)]">Giliran produkmu yang dibikinin iklannya.</p>
-            <PrimaryCta label="Coba Bikin Sekarang" size="md" />
-          </div>
-        </section>
-
-        {/* ==================== FAQ ==================== */}
-        <section id="faq" className="scroll-mt-20 border-t border-[var(--border-strong)] py-16 sm:py-24">
-          <div className="mx-auto max-w-[780px] px-4 sm:px-6">
-            <SectionHeading eyebrow="FAQ" title="Yang sering ditanyakan" />
-            <div className="mt-10 space-y-3">
-              {FAQS.map((f) => (
-                <details
-                  key={f.q}
-                  className="group rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[16px] font-bold [&::-webkit-details-marker]:hidden">
-                    {f.q}
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] group-open:bg-[var(--brand-primary)] group-open:text-[#111111]">
-                      <span className=" text-[16px] leading-none transition-transform group-open:rotate-45">+</span>
-                    </span>
-                  </summary>
-                  <p className="px-5 pb-5 text-[15px] leading-relaxed text-[var(--text-secondary)]">{f.a}</p>
-                </details>
-              ))}
+        <div className="wrap">
+          <section className="sec">
+            <h2>
+              Yang sering <span className="cap">ditanya</span>
+            </h2>
+            <div className="faq">
+              <details open>
+                <summary>Saya gaptek, bisa ikut?</summary>
+                <p>
+                  Bisa. Tool-nya tinggal isi dan pilih, ga ada prompt yang harus diketik sendiri. Videonya tinggal klik generate. Kalau mentok,
+                  dibantu lewat WhatsApp sampai bisa.
+                </p>
+              </details>
+              <details>
+                <summary>Bisa dikerjakan pakai HP?</summary>
+                <p>Bisa. Semuanya jalan di browser HP dan laptop, termasuk generate videonya. Laptop bikin kerja lebih cepat, tapi ga wajib.</p>
+              </details>
+              <details>
+                <summary>Perlu bayar aplikasi lain?</summary>
+                <p>
+                  Ga perlu. Videonya dibuat langsung di aplikasi ini pakai kredit dari paket yang kamu beli: 1 kredit = 1 video AI (5–8 detik),
+                  tinggal disambung jadi iklan sepanjang yang kamu mau. Mau bikin manual di Google Flow pakai akun Google sendiri juga bisa.
+                </p>
+              </details>
+              <details>
+                <summary>Bayarnya langganan bulanan?</summary>
+                <p>
+                  Bukan. Beli paket kredit sekali, bukan langganan otomatis. Kreditnya berlaku 30 hari, dan prompt & naskah bisa dibuat tanpa batas.
+                  Kredit habis? Tinggal beli paket lagi kapan saja.
+                </p>
+              </details>
+              <details>
+                <summary>Sudah beli UGC Marketing di Member Area?</summary>
+                <p>
+                  Buka UGC Marketing dari Member Area akbaralatas.com atau daftar di sini pakai email yang sama, kamu langsung dapat {bonusVideos} video
+                  + {bonusImages} gambar gratis.
+                </p>
+              </details>
+              <details>
+                <summary>Cocok buat produk apa aja?</summary>
+                <p>
+                  Hampir semua produk: skincare, makanan, fashion, alat rumah tangga, gadget, sampai aplikasi dan jasa. Produk yang butuh klaim
+                  kesehatan perlu lebih hati-hati dengan kalimatnya.
+                </p>
+              </details>
+              <details>
+                <summary>Aman buat akun saya?</summary>
+                <p>
+                  Platform seperti TikTok minta konten AI ditandai. Nyalakan label konten AI saat upload, dan hindari klaim berlebihan, supaya akun
+                  dan komisi kamu tetap aman.
+                </p>
+              </details>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
-        {/* ==================== FINAL CTA ==================== */}
-        <section className="border-y border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
-          <div className="mx-auto flex max-w-[1180px] flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h2 className="text-[30px] font-bold leading-[1.1] sm:text-[38px]">
-                Produkmu layak dapat iklan yang ditonton sampai habis.
+        <div className="price" id="harga" ref={priceRef}>
+          <div className="wrap">
+            <section className="sec">
+              <h2 style={{ textAlign: 'center' }}>
+                Mulai bikin video <span className="cap">hari ini</span>
               </h2>
-              <p className="mt-2 text-[16px] text-[var(--text-secondary)]">
-                Tulis nama produknya, pilih format jualan, salin prompt ke Google Flow. Iklan UGC pertamamu bisa jadi hari ini.
+              <div className="pgrid">
+                {packages.map((p) => (
+                  <div key={p.id} className={`pbox${p.highlight ? ' hot' : ''}`}>
+                    {p.highlight && <span className="pita">Paling laris</span>}
+                    <h3>Paket {p.name}</h3>
+                    <div>
+                      <div className="now">{formatRupiah(p.priceIdr)}</div>
+                      <div className="jml">
+                        {p.credits} video AI · cuma ±{formatRupiah(perVideo(p))}/video
+                      </div>
+                      <div className="sekali">Sekali beli, bukan langganan · berlaku {p.days} hari</div>
+                    </div>
+                    <ul>
+                      <li>
+                        <span>
+                          Bikin sampai {p.credits} video AI
+                          <small>5–8 detik per video, sambung jadi iklan sepanjang yang kamu mau</small>
+                        </span>
+                      </li>
+                      <li>Naskah & prompt jualan tanpa batas</li>
+                      <li>Gambar karakter & produk gratis, pakai foto sendiri juga bisa</li>
+                      <li>Bebas tukar jadi {p.credits} foto produk ala studio</li>
+                      <li>Gagal generate? Kredit balik otomatis</li>
+                    </ul>
+                    <button type="button" className={`btn${p.highlight ? ' y' : ''}`} style={{ width: '100%' }} onClick={buy}>
+                      {user ? 'Beli paket' : 'Daftar & beli paket'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="paylogo" aria-label="Metode pembayaran">
+                {methods.map((pm) => (
+                  <span key={pm.id} title={pm.name}>
+                    <img src={`${BASE}bayar/${pm.id}.webp`} alt={pm.name} loading="lazy" decoding="async" />
+                  </span>
+                ))}
+              </div>
+              <p className="pay-ket">
+                Bayar pakai QRIS (semua e-wallet & m-banking) atau transfer bank. Masih ragu?{' '}
+                <a href={WA} target="_blank" rel="noreferrer">
+                  Tanya lewat WhatsApp
+                </a>
               </p>
-            </div>
-            <AppLink className="inline-flex h-13 shrink-0 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-7 text-[16px] font-medium text-[#111111] transition-colors hover:bg-[var(--brand-hover)]">
-              Bikin Iklan UGC Sekarang <ArrowRight size={19} strokeWidth={2} />
-            </AppLink>
+            </section>
           </div>
-        </section>
+        </div>
       </main>
 
-      <footer className="mx-auto flex max-w-[1180px] flex-col items-center justify-between gap-3 px-4 py-8 text-[13px] font-semibold text-[var(--text-tertiary)] sm:flex-row sm:px-6">
-        <div className="flex items-center gap-2">
-          <StudioFlowLogo size={22} />
-          <span>UGC Marketing · Video iklan AI untuk Google Flow</span>
+      <footer className="aa-ft" style={{ ['--ft-bg' as string]: '#101114' }}>
+        <div className="ft-isi">
+          <div className="ft-merek">
+            <b>akbaralatas</b>
+            <p>Semua cara cuan pakai AI, ada di sini</p>
+          </div>
+          <nav aria-label="Informasi">
+            <h3>Informasi</h3>
+            <div className="ft-nav">
+              <a href="https://akbaralatas.com/#produk">Semua produk</a>
+              <a href="https://akbaralatas.com/member">Member Area</a>
+              <a href="https://akbaralatas.com/faq">FAQ</a>
+              <a href="https://akbaralatas.com/kebijakan-refund">Refund</a>
+              <a href="https://akbaralatas.com/syarat-ketentuan">Syarat &amp; Ketentuan</a>
+              <a href="https://akbaralatas.com/kontak">Kontak</a>
+            </div>
+          </nav>
+          <div className="ft-kontak">
+            <h3>Hubungi kami</h3>
+            <ul>
+              <li>
+                <a className="ft-baris" href={WA} target="_blank" rel="noreferrer">
+                  <span className="ft-ic">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6L3 21z" />
+                      <path d="M9 9.5c.3 2.2 2.3 4.2 4.6 4.6l1.2-1.2-1.8-1-.9.7a3.6 3.6 0 0 1-1.7-1.7l.7-.9-1-1.8L9 9.5z" />
+                    </svg>
+                  </span>
+                  <span>
+                    <small>WhatsApp</small>
+                    <b>0821-2638-792</b>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a className="ft-baris" href="mailto:email@akbaralatas.com">
+                  <span className="ft-ic">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                      <path d="M4 7.5l8 6 8-6" />
+                    </svg>
+                  </span>
+                  <span>
+                    <small>Email</small>
+                    <b>email@akbaralatas.com</b>
+                  </span>
+                </a>
+              </li>
+              <li className="ft-alamat">
+                <span className="ft-ic">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
+                    <circle cx="12" cy="9.5" r="2.6" />
+                  </svg>
+                </span>
+                <span>
+                  <small>Alamat</small>
+                  <b>Bogor, Indonesia</b>
+                </span>
+              </li>
+            </ul>
+          </div>
         </div>
-        <span>Google Flow adalah layanan milik Google.</span>
+        <div className="ft-bawah">
+          <div>
+            <span>&copy; 2026 Akbar Alatas. Google Flow adalah layanan milik Google.</span>
+            <span>Pembayaran aman lewat QRIS &amp; transfer bank</span>
+          </div>
+        </div>
       </footer>
+
+      <dialog
+        className="lb"
+        ref={lbRef}
+        aria-label="Foto tool diperbesar"
+        onClose={() => {
+          setLightbox(null);
+          document.body.classList.remove('lb-buka');
+          document.body.style.overflow = '';
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setLightbox(null);
+        }}
+      >
+        <button className="lb-tutup" type="button" aria-label="Tutup" onClick={() => setLightbox(null)}>
+          &times;
+        </button>
+        <div className="lb-isi">{lightbox && <img src={lightbox} alt={current.alt} />}</div>
+      </dialog>
+
+      <div className={`bar${barHidden ? ' hide' : ''}`}>
+        <div>
+          <b>UGC Marketing</b>
+          <small>
+            {cheapest.credits} video AI · mulai <span>{formatRupiah(cheapest.priceIdr)}</span>
+          </small>
+        </div>
+        <a href="#harga">Lihat harga</a>
+      </div>
     </div>
   );
 }

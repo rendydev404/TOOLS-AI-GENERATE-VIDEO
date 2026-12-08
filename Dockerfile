@@ -1,26 +1,35 @@
 # syntax=docker/dockerfile:1
-FROM node:22-alpine AS builder
-WORKDIR /app
+# UGC Marketing v2: frontend React (Vite) + server Rust (axum) + PostgreSQL.
 
+# 1) Frontend + bundle mesin director untuk QuickJS
+FROM node:22-alpine AS web
+WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runner
+# 2) Server Rust
+FROM rust:1-bookworm AS server
+WORKDIR /app/backend
+COPY backend/Cargo.toml backend/Cargo.lock ./
+# Cache dependensi: build kosong dulu, lalu kode asli.
+RUN mkdir -p src js && echo 'fn main() {}' > src/main.rs && touch js/director-core.js \
+    && cargo build --release && rm -rf src target/release/deps/ugc_server* target/release/ugc-server*
+COPY backend/ ./
+COPY --from=web /app/backend/js/director-core.js ./js/director-core.js
+RUN cargo build --release
+
+# 3) Runtime kecil
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=8787
-
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-
-COPY --from=builder /app/dist ./dist
-
+COPY --from=server /app/backend/target/release/ugc-server /app/ugc-server
+COPY --from=web /app/dist/client /app/dist/client
+ENV PORT=8787 STATIC_DIR=/app/dist/client RUST_LOG=ugc_server=info,tower_http=warn
 EXPOSE 8787
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8787/api/health || exit 1
-
-USER node
-CMD ["node", "dist/server/index.mjs"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8787/api/health || exit 1
+USER ugc
+CMD ["/app/ugc-server"]

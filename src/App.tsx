@@ -1,44 +1,62 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageFallback } from '@/components/ui/PageFallback';
 import { LandingPage } from '@/pages/LandingPage';
-import { IS_MEMBER_EMBED, MEMBER_TOOL_URL, TOOL_ENABLED } from '@/lib/paths';
+import { SessionProvider, useSession } from '@/lib/session';
 
-// `TOOL_ENABLED` is a build-time constant: in the public build this import is removed entirely.
-const AppRoutes = TOOL_ENABLED ? lazy(() => import('@/AppRoutes')) : null;
+// Kode alat (wizard, director, template) dimuat terpisah sebagai chunk "tool-*" yang hanya dikirim server
+// ke pengguna yang punya akses. Halaman masuk/daftar/kredit tidak memuatnya.
+const AppRoutes = lazy(() => import('@/AppRoutes'));
+const AuthPages = {
+  Masuk: lazy(() => import('@/pages/auth/AuthPages').then((m) => ({ default: m.MasukPage }))),
+  Daftar: lazy(() => import('@/pages/auth/AuthPages').then((m) => ({ default: m.DaftarPage }))),
+  Lupa: lazy(() => import('@/pages/auth/AuthPages').then((m) => ({ default: m.LupaPasswordPage }))),
+  Reset: lazy(() => import('@/pages/auth/AuthPages').then((m) => ({ default: m.ResetPasswordPage }))),
+};
+const KreditPage = lazy(() => import('@/pages/KreditPage').then((m) => ({ default: m.KreditPage })));
+// Dashboard admin: chunk terpisah, hanya diunduh saat /admin dibuka.
+const AdminApp = lazy(() => import('@/pages/admin/AdminApp'));
 
 const ROUTER_BASENAME = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '') || undefined;
 
-/** Public build: every tool URL sends the visitor to the Member Area, which handles login and purchase. */
-function GoToMemberArea() {
-  useEffect(() => {
-    window.location.replace(MEMBER_TOOL_URL);
-  }, []);
-  return <PageFallback />;
+/** Wajib login. `access` = wajib punya paket / pembeli Member Area. */
+function RequireUser({ access, children }: { access?: boolean; children: ReactNode }) {
+  const { user, loading } = useSession();
+  const location = useLocation();
+  if (loading) return <PageFallback />;
+  if (!user) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/masuk?next=${next}`} replace />;
+  }
+  if (access && !user.hasAccess) return <Navigate to="/kredit?locked=1" replace />;
+  return <>{children}</>;
+}
+
+/** Sudah login: halaman masuk/daftar langsung diteruskan. */
+function GuestOnly({ children }: { children: ReactNode }) {
+  const { user, loading } = useSession();
+  if (loading) return <PageFallback />;
+  if (user) return <Navigate to={user.hasAccess ? '/buat' : '/kredit'} replace />;
+  return <>{children}</>;
 }
 
 export function App() {
   return (
     <BrowserRouter basename={ROUTER_BASENAME}>
-      <Routes>
-        {/* Members already own the tool, so the Member Area build opens straight into it. */}
-        <Route
-          path="/"
-          element={IS_MEMBER_EMBED ? <Navigate to="/buat" replace /> : <LandingPage />}
-        />
-        <Route
-          path="/*"
-          element={
-            AppRoutes ? (
-              <Suspense fallback={<PageFallback />}>
-                <AppRoutes />
-              </Suspense>
-            ) : (
-              <GoToMemberArea />
-            )
-          }
-        />
-      </Routes>
+      <SessionProvider>
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/masuk" element={<GuestOnly><AuthPages.Masuk /></GuestOnly>} />
+            <Route path="/daftar" element={<GuestOnly><AuthPages.Daftar /></GuestOnly>} />
+            <Route path="/lupa-password" element={<AuthPages.Lupa />} />
+            <Route path="/reset-password" element={<AuthPages.Reset />} />
+            <Route path="/kredit" element={<RequireUser><KreditPage /></RequireUser>} />
+            <Route path="/admin/*" element={<RequireUser><AdminApp /></RequireUser>} />
+            <Route path="/*" element={<RequireUser access><AppRoutes /></RequireUser>} />
+          </Routes>
+        </Suspense>
+      </SessionProvider>
     </BrowserRouter>
   );
 }

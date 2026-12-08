@@ -1,0 +1,9 @@
+# Khusus pengembangan di Windows (toolchain GNU): MinGW di folder tanpa spasi (junction D:\mingw),
+# karena linker MinGW gagal bila path berisi spasi ("C:\Users\Creator MPB\..."). Tidak berpengaruh di Linux/Docker.
+[target.x86_64-pc-windows-gnu]
+linker = "D:/mingw64/bin/x86_64-w64-mingw32-gcc.exe"
+ar = "D:/mingw64/bin/ar.exe"
+
+[env]
+CC_x86_64_pc_windows_gnu = "D:/mingw64/bin/gcc.exe"
+AR_x86_64_pc_windows_gnu = "D:/mingw64/bin/ar.exe"

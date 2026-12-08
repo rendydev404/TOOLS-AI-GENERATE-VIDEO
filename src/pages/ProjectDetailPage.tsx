@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Clapperboard,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -369,7 +370,7 @@ export function ProjectDetailPage() {
                   <Tag>Tanpa Karakter</Tag>
                 )}
                 <Tag>
-                  {pack.settings.aspect === '9:16' ? 'Tegak (HP)' : 'Mendatar'} · ±{pack.settings.creditsTotal} kredit Flow
+                  {pack.settings.aspect === '9:16' ? 'Tegak (HP)' : 'Mendatar'} · ±{pack.scenes.length} kredit
                 </Tag>
               </div>
               <h1 className="font-display text-[22px] sm:text-[24px] font-bold text-[var(--text-primary)]">
@@ -389,13 +390,20 @@ export function ProjectDetailPage() {
                   {pack.bible.characterLock ? 'Ganti Karakter' : '+ Pasang Karakter'}
                 </Button>
               )}
+              <Link
+                to={`/proyek/${project.id}/generate`}
+                className="fx-btn inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 text-[13.5px] font-bold text-[#111111]"
+              >
+                <Clapperboard size={15} strokeWidth={2} />
+                <span>Generate Video</span>
+              </Link>
               <a
                 href="https://flow.google.com/?hl=en"
                 target="_blank"
                 rel="noreferrer"
-                className="fx-btn inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 text-[13.5px] font-bold text-[#111111]"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] px-4 text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
               >
-                <span>Buka Google Flow</span>
+                <span>Google Flow</span>
                 <ExternalLink size={15} strokeWidth={2} />
               </a>
             </div>

@@ -1,0 +1,235 @@
+/* Dashboard admin: token tema terang & gelap (menimpa token aplikasi hanya di dalam .adm, jadi primitif seperti
+   Button/Chip/Tag ikut berganti warna), plus bentuk sidebar dengan tab aktif yang menyatu ke panel konten. */
+
+.adm {
+  --frame: #0e0f11;
+  --frame-ink: rgba(255, 255, 255, 0.5);
+  --frame-ink-hover: rgba(255, 255, 255, 0.85);
+  --panel: #ffffff;
+
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f5f5f7;
+  --bg-muted: #ececf0;
+  --bg-elevated: #ffffff;
+  --bg-inverse: #111114;
+  --card-strong: #16161a;
+  --card-strong-ink: #f4f4f6;
+
+  --border-default: #e8e8ed;
+  --border-strong: #d7d7df;
+  --border-soft: #f0f0f3;
+
+  --text-primary: #121215;
+  --text-secondary: #5f616c;
+  --text-tertiary: #9497a3;
+  --text-on-brand: #ffffff;
+
+  --brand-primary: #121215;
+  --brand-hover: #2a2a30;
+  --brand-soft: #f1f1f4;
+  --brand-on-soft: #121215;
+
+  --accent: #6a4dff;
+  --accent-soft: rgba(106, 77, 255, 0.1);
+  --accent-fg: #5a3df0;
+
+  --state-hover: rgba(18, 18, 21, 0.045);
+  --state-active: rgba(18, 18, 21, 0.09);
+
+  --success-fg: #12805c;
+  --success-soft: rgba(18, 128, 92, 0.1);
+  --warning-fg: #a15c07;
+  --warning-soft: rgba(161, 92, 7, 0.1);
+  --danger-fg: #c4321f;
+  --danger-soft: rgba(196, 50, 31, 0.09);
+
+  --chart-grid: #ededf2;
+  --focus-ring: 0 0 0 2px rgba(106, 77, 255, 0.45);
+
+  color-scheme: light;
+  background: var(--frame);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.adm[data-theme='dark'] {
+  --frame: #000000;
+  --panel: #121214;
+
+  --bg-canvas: #121214;
+  --bg-surface: #18181b;
+  --bg-subtle: #1e1e22;
+  --bg-muted: #26262b;
+  --bg-elevated: #1c1c20;
+  --bg-inverse: #f4f4f6;
+  --card-strong: #222228;
+  --card-strong-ink: #f4f4f6;
+
+  --border-default: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-soft: rgba(255, 255, 255, 0.05);
+
+  --text-primary: #f2f2f5;
+  --text-secondary: rgba(242, 242, 245, 0.66);
+  --text-tertiary: rgba(242, 242, 245, 0.42);
+  --text-on-brand: #121214;
+
+  --brand-primary: #f2f2f5;
+  --brand-hover: #dcdce2;
+  --brand-soft: rgba(255, 255, 255, 0.07);
+  --brand-on-soft: #f2f2f5;
+
+  --accent: #8b74ff;
+  --accent-soft: rgba(139, 116, 255, 0.16);
+  --accent-fg: #a897ff;
+
+  --state-hover: rgba(255, 255, 255, 0.05);
+  --state-active: rgba(255, 255, 255, 0.1);
+
+  --success-fg: #5fd39a;
+  --success-soft: rgba(95, 211, 154, 0.13);
+  --warning-fg: #f3c35b;
+  --warning-soft: rgba(243, 195, 91, 0.13);
+  --danger-fg: #f2897d;
+  --danger-soft: rgba(242, 137, 125, 0.13);
+
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  color-scheme: dark;
+}
+
+.adm,
+.adm * {
+  transition-property: background-color, border-color, color;
+  transition-duration: 0.2s;
+}
+.adm svg * {
+  transition: none;
+}
+
+/* ---------------- sidebar: tab aktif "menonjol" ke panel ---------------- */
+.adm-nav {
+  position: relative;
+}
+.adm-tab {
+  position: absolute;
+  left: 14px;
+  right: -1px; /* menempel ke panel tanpa celah */
+  top: 0;
+  height: 60px;
+  background: var(--panel);
+  border-radius: 30px 0 0 30px;
+  transition: transform 0.5s cubic-bezier(0.65, 0, 0.25, 1), background-color 0.2s;
+  pointer-events: none;
+}
+/* lengkung cekung di atas & bawah tab, warnanya sama dengan panel */
+.adm-tab::before,
+.adm-tab::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  transition: box-shadow 0.2s;
+}
+.adm-tab::before {
+  top: -22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: 11px 11px 0 11px var(--panel);
+}
+.adm-tab::after {
+  bottom: -22px;
+  border-top-right-radius: 22px;
+  box-shadow: 11px -11px 0 11px var(--panel);
+}
+.adm-nav-btn {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 60px;
+  color: var(--frame-ink);
+  transition: color 0.3s;
+}
+.adm-nav-btn:hover {
+  color: var(--frame-ink-hover);
+}
+.adm-nav-btn[aria-current='page'] {
+  color: var(--text-primary);
+}
+.adm-nav-btn .adm-nav-ic {
+  transform: translateX(7px); /* sejajar dengan tengah tab */
+  transition: transform 0.4s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.adm-nav-btn:not([aria-current='page']) .adm-nav-ic {
+  transform: translateX(0);
+}
+.adm-tip {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translate(-4px, -50%);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+  background: var(--bg-inverse);
+  color: var(--panel);
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 30;
+}
+.adm-nav-btn:not([aria-current='page']):hover .adm-tip,
+.adm-nav-btn:not([aria-current='page']):focus-visible .adm-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* ---------------- bottom nav (HP) ---------------- */
+.adm-bnav-pill {
+  position: absolute;
+  top: 8px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--panel);
+  transition: transform 0.45s cubic-bezier(0.65, 0, 0.25, 1), background-color 0.2s;
+}
+
+/* angka rapi */
+.adm .num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@keyframes adm-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.adm-enter {
+  animation: adm-fade-up 0.35s ease both;
+}
+@keyframes adm-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.adm-live {
+  animation: adm-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm *,
+  .adm-tab,
+  .adm-bnav-pill {
+    animation: none !important;
+    transition: none !important;
+  }
+}

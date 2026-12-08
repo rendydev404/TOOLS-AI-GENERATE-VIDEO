@@ -17,7 +17,7 @@ jobs:
   build:
     name: Build, Smoke Test & Push GHCR
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
 
     steps:
       - name: Checkout repository
@@ -50,7 +50,11 @@ jobs:
       - name: Smoke test StudioFlow container (/api/health & /)
         run: |
           set -euo pipefail
-          docker run -d --name smoke -p 8787:8787 studioflow:ci
+          # Server Rust butuh PostgreSQL: jalankan Postgres sementara di jaringan yang sama.
+          docker network create smoke-net
+          docker run -d --name smoke-db --network smoke-net -e POSTGRES_USER=ugc -e POSTGRES_PASSWORD=ugc -e POSTGRES_DB=ugc postgres:17-alpine
+          for i in $(seq 1 30); do docker exec smoke-db pg_isready -U ugc -d ugc && break; sleep 1; done
+          docker run -d --name smoke --network smoke-net -p 8787:8787             -e DATABASE_URL=postgres://ugc:ugc@smoke-db:5432/ugc -e APP_URL=http://127.0.0.1:8787 studioflow:ci
           CODE=000
           for i in $(seq 1 20); do
             CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/api/health || true)
@@ -62,7 +66,10 @@ jobs:
           UI_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/)
           echo "/ -> HTTP $UI_CODE"
           [ "$UI_CODE" = "200" ] || { docker logs smoke; exit 1; }
-          docker rm -f smoke
+          LOGIN_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/masuk)
+          echo "/masuk -> HTTP $LOGIN_CODE"
+          [ "$LOGIN_CODE" = "200" ] || { docker logs smoke; exit 1; }
+          docker rm -f smoke smoke-db
 
       - name: Push Docker image to GHCR
         uses: docker/build-push-action@v6

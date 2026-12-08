@@ -1,0 +1,165 @@
+//! UGC Marketing server (Rust): API + penyajian frontend. Database PostgreSQL.
+mod admin;
+mod auth;
+mod config;
+mod credits;
+mod director;
+mod error;
+mod generate;
+mod google;
+mod mail;
+mod member;
+mod midtrans;
+mod nexabot;
+mod payments;
+mod state;
+mod util;
+mod web;
+
+use axum::extract::{DefaultBodyLimit, State};
+use axum::routing::{get, post};
+use axum::{middleware, Json, Router};
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tower_http::compression::CompressionLayer;
+use tower_http::services::{ServeDir, ServeFile};
+
+async fn health(State(state): State<state::AppState>) -> Json<Value> {
+    let db_ok = sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.db).await.is_ok();
+    Json(json!({
+        "ok": db_ok,
+        "version": env!("CARGO_PKG_VERSION"),
+        "llmAvailable": state.cfg.llm.is_some(),
+        "generateAvailable": state.cfg.generate_enabled(),
+        "photoGenAvailable": state.cfg.generate_enabled(),
+        "provider": null,
+        "model": if state.cfg.llm.is_some() { "active" } else { "local" },
+    }))
+}
+
+fn api_router() -> Router<state::AppState> {
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/config", get(payments::public_config))
+        // Akun
+        .route("/api/auth/register", post(auth::register))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/me", get(auth::me))
+        .route("/api/auth/forgot", post(auth::forgot))
+        .route("/api/auth/reset", post(auth::reset))
+        .route("/api/auth/google", get(google::start))
+        .route("/api/auth/google/callback", get(google::callback))
+        .route("/api/auth/member-sso", get(member::sso))
+        .route("/api/me/member-check", post(auth::member_check))
+        // Kredit & pembayaran
+        .route("/api/credits", get(payments::credit_history))
+        .route("/api/orders", get(payments::list_orders).post(payments::create_order))
+        .route("/api/orders/{id}", get(payments::get_order))
+        .route("/api/orders/{id}/qr", get(payments::order_qr))
+        .route("/api/orders/{id}/dev-pay", post(payments::dev_pay))
+        .route("/api/payments/midtrans/notify", post(payments::midtrans_notify))
+        // Dashboard admin
+        .route("/api/admin/overview", get(admin::overview))
+        .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
+        .route("/api/admin/users/{id}", get(admin::get_user).patch(admin::update_user).delete(admin::delete_user))
+        .route("/api/admin/users/{id}/ban", post(admin::ban_user))
+        .route("/api/admin/users/{id}/unban", post(admin::unban_user))
+        .route("/api/admin/users/{id}/credits", post(admin::adjust_credits))
+        .route("/api/admin/orders", get(admin::list_orders))
+        .route("/api/admin/packages", get(admin::get_packages).put(admin::put_packages))
+        .route("/api/admin/pricing", get(admin::get_pricing).put(admin::put_pricing))
+        .route("/api/admin/audit", get(admin::list_audit))
+        // Prompt (AI)
+        .route("/api/director/enrich", post(director::enrich))
+        .route("/api/director/variation", post(director::variation))
+        // Generate
+        .route("/api/generate/status", get(generate::status))
+        .route("/api/generate/video", post(generate::submit_video).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
+        .route("/api/generate/image", post(generate::generate_image).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
+        .route("/api/generate/jobs/{engine}/{id}", get(generate::job_status))
+        .route("/api/generate/jobs/{engine}/{id}/file", get(generate::job_file))
+}
+
+async fn cleanup_loop(db: sqlx::PgPool) {
+    let mut tick = tokio::time::interval(Duration::from_secs(3600));
+    loop {
+        tick.tick().await;
+        for q in [
+            "DELETE FROM sessions WHERE expires_at < now()",
+            "DELETE FROM sso_nonces WHERE expires_at < now()",
+            "DELETE FROM password_resets WHERE expires_at < now() - interval '1 day'",
+            "UPDATE orders SET status = 'expired', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day'",
+        ] {
+            if let Err(err) = sqlx::query(q).execute(&db).await {
+                tracing::warn!(error = %err, "pembersihan berkala gagal");
+            }
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    config::load_dotenv();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "ugc_server=info,tower_http=warn".into()))
+        .init();
+    // ring dipilih (bukan aws-lc-rs) supaya bisa dikompilasi di Windows tanpa cmake/nasm.
+    #[allow(deprecated)]
+    rustls::crypto::ring::default_provider().install_default().map_err(|_| anyhow::anyhow!("rustls provider"))?;
+
+    let cfg = config::Config::from_env()?;
+    let db = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(std::env::var("DATABASE_MAX_CONNECTIONS").ok().and_then(|v| v.parse().ok()).filter(|n| *n > 0).unwrap_or(10))
+        .min_connections(1)
+        .acquire_timeout(Duration::from_secs(5))
+        .connect(&cfg.database_url)
+        .await?;
+    sqlx::migrate!("./migrations").run(&db).await?;
+    let packages = credits::load_packages(&db).await?;
+    admin::bootstrap_admins(&db, &cfg.admin_emails, &std::env::var("ADMIN_INITIAL_PASSWORD").unwrap_or_default()).await?;
+
+    let http = reqwest::Client::builder().user_agent("ugc-marketing-server").connect_timeout(Duration::from_secs(10)).build()?;
+    let director = director::DirectorHandle::spawn()?;
+    let static_dir = cfg.static_dir.clone();
+    let port = cfg.port;
+    tracing::info!(
+        app_url = %cfg.app_url, llm = cfg.llm.is_some(), generate = cfg.generate_enabled(),
+        google = cfg.google.is_some(), midtrans = cfg.midtrans.is_some(), dev = cfg.dev_mode, "konfigurasi dimuat"
+    );
+
+    let state = state::AppState {
+        cfg: Arc::new(cfg),
+        db: db.clone(),
+        http,
+        director,
+        limiter: Arc::new(util::RateLimiter::new()),
+        job_cache: Arc::new(Mutex::new(Default::default())),
+        packages: Arc::new(std::sync::RwLock::new(packages)),
+        nexabot_balance: Arc::new(Mutex::new(None)),
+    };
+    tokio::spawn(cleanup_loop(db));
+    tokio::spawn(payments::reconcile_loop(state.clone()));
+    // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.
+    tokio::task::spawn_blocking(|| auth::dummy_hash().len());
+
+    // `fallback` (bukan not_found_service) supaya rute SPA seperti /masuk dijawab 200, bukan 404.
+    let spa = ServeDir::new(&static_dir).fallback(ServeFile::new(static_dir.join("index.html")));
+    let app = api_router()
+        .fallback_service(spa)
+        .layer(middleware::from_fn_with_state(state.clone(), web::asset_guard))
+        .layer(middleware::from_fn_with_state(state.clone(), web::origin_guard))
+        .layer(middleware::from_fn(web::security_headers))
+        .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
+        .layer(CompressionLayer::new())
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
+    tracing::info!("UGC Marketing server di http://0.0.0.0:{port}");
+    axum::serve(listener, app).with_graceful_shutdown(async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await?;
+    Ok(())
+}

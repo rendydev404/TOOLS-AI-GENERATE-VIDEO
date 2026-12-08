@@ -41,6 +41,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button, Chip, ProgressBar, SegmentedControl, Tag } from '@/components/ui/Primitives';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { generateProductPhotoApi } from '@/lib/api';
+import { GenerateError } from '@/lib/generate';
+import { useCreditUpdater } from '@/lib/session';
 import { copyPhoto, deletePhoto, downloadPhoto, photoFileName, saveBlob, usePhotoUrl } from '@/lib/photos';
 
 const STORE_KEY = 'ugc_foto_produk_v1';
@@ -283,7 +285,8 @@ function LockedNotice() {
 export function PhotoStudioPage() {
   const navigate = useNavigate();
   const { pushToast, health } = useApp();
-  // undefined = status server belum dicek. Fitur terbuka otomatis begitu server punya PHOTO_GEN_API_KEY.
+  const updateCredits = useCreditUpdater();
+  // undefined = status server belum dicek. Fitur terbuka otomatis begitu server bisa generate (NEXABOT_API_KEY).
   const genState = health.photoGenAvailable === undefined ? 'cek' : health.photoGenAvailable ? 'buka' : 'kunci';
   const locked = genState !== 'buka';
   const initial = useMemo(loadSaved, []);
@@ -328,7 +331,8 @@ export function PhotoStudioPage() {
     setBusy((b) => ({ ...b, [shotId]: true }));
     setErrors((e) => ({ ...e, [shotId]: '' }));
     try {
-      const { blob } = await generateProductPhotoApi(prompt, answers.aspect, answers.productPhotoId);
+      const { blob, credits } = await generateProductPhotoApi(prompt, answers.aspect, answers.productPhotoId);
+      updateCredits(credits);
       const id = await saveBlob(blob);
       setResults((r) => {
         const list = [id, ...(r[shotId] ?? [])];
@@ -337,7 +341,11 @@ export function PhotoStudioPage() {
       });
       return true;
     } catch (err) {
-      setErrors((e) => ({ ...e, [shotId]: err instanceof Error ? err.message : 'Gagal membuat foto.' }));
+      const noCredits = err instanceof GenerateError && err.code === 'no_credits';
+      setErrors((e) => ({
+        ...e,
+        [shotId]: noCredits ? 'Kredit habis. Beli paket di menu Kredit untuk lanjut (1 foto = 1 kredit).' : err instanceof Error ? err.message : 'Gagal membuat foto.',
+      }));
       return false;
     } finally {
       setBusy((b) => ({ ...b, [shotId]: false }));

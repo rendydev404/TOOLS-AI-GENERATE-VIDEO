@@ -49,7 +49,7 @@ const BUTTON_SIZES = {
 };
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-[var(--brand-primary)] text-[#111111] hover:bg-[var(--brand-hover)]',
+  primary: 'bg-[var(--brand-primary)] text-[var(--text-on-brand)] hover:bg-[var(--brand-hover)]',
   accent: 'bg-[var(--accent)] text-white hover:brightness-110',
   tonal: 'bg-[var(--brand-soft)] text-[var(--text-primary)] hover:bg-[var(--state-active)]',
   secondary:

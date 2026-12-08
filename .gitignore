@@ -6,3 +6,5 @@ dist/
 .DS_Store
 design/
 video-tutorial/
+backend/target/
+docs/screenshots/

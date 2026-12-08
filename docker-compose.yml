@@ -1,19 +1,56 @@
+# UGC Marketing v2 di VPS 3: aplikasi (Rust) + PostgreSQL. Isi nilai rahasia di file .env di samping file ini.
 services:
-  rangkai:
+  app:
     build:
       context: .
       dockerfile: Dockerfile
     ports:
       - "${PORT:-8787}:8787"
     environment:
-      - NODE_ENV=production
-      - PORT=8787
-      - RATE_LIMIT_PER_MIN=${RATE_LIMIT_PER_MIN:-30}
-      - AI_PROVIDER_NAME=${AI_PROVIDER_NAME:-Hermes · 9Router (VPS 3)}
-      - AI_BASE_URL=${AI_BASE_URL:-}
-      - AI_API_KEY=${AI_API_KEY:-}
-      - AI_MODEL=${AI_MODEL:-}
-      - AI_TIMEOUT_MS=${AI_TIMEOUT_MS:-45000}
-      - MEMBER_TOOL_URL=${MEMBER_TOOL_URL:-https://akbaralatas.com/member/studioflow}
-      - ALLOW_STANDALONE_TOOL=${ALLOW_STANDALONE_TOOL:-false}
+      PORT: 8787
+      DATABASE_URL: postgres://ugc:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}@db:5432/ugc
+      APP_URL: ${APP_URL:?isi APP_URL, mis. https://studioflow.akbaralatas.com}
+      NEXABOT_API_KEY: ${NEXABOT_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-45000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-false}
+      MIDTRANS_SIGNATURE_KEY: ${MIDTRANS_SIGNATURE_KEY:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      MIDTRANS_METODE_NONAKTIF: ${MIDTRANS_METODE_NONAKTIF:-}
+      MEMBER_SSO_SECRET: ${MEMBER_SSO_SECRET:-}
+      MEMBER_AREA_URL: ${MEMBER_AREA_URL:-https://akbaralatas.com}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-UGC Marketing <info@akbaralatas.com>}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      ADMIN_NOTIFY_EMAIL: ${ADMIN_NOTIFY_EMAIL:-}
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ugc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      POSTGRES_DB: ugc
+    volumes:
+      - ugc-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ugc -d ugc"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  ugc-db:

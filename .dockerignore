@@ -1,6 +1,10 @@
 node_modules
 dist
 design
+video-tutorial
 .git
 .env
 *.log
+backend/target
+.cargo
+.screens

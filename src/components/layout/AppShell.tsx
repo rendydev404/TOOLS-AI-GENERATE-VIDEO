@@ -1,17 +1,18 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  ArrowLeft,
   Bookmark,
   Camera,
   Clapperboard,
+  Coins,
   ExternalLink,
   Folder,
+  LogOut,
   SlidersHorizontal,
   Table2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { IS_MEMBER_EMBED } from '@/lib/api';
+import { useSession } from '@/lib/session';
 import { ToastViewport } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 
@@ -52,6 +53,8 @@ export function AppShell({
 }) {
   const location = useLocation();
   const { projects, toasts, health } = useApp();
+  const { user, logout } = useSession();
+  const balance = user?.credits.balance ?? 0;
   // Foto Produk dikunci "Segera hadir" selama server belum punya kunci API gambar.
   const fotoLocked = health.photoGenAvailable === false;
 
@@ -109,11 +112,31 @@ export function AppShell({
               <ExternalLink size={19} strokeWidth={1.75} />
               <span>Buka Google Flow</span>
             </a>
-            {IS_MEMBER_EMBED && (
-              <a href="/member" className={`${navItemClass(false)} whitespace-nowrap !text-[14px] text-[var(--text-secondary)]`}>
-                <ArrowLeft size={19} strokeWidth={1.75} />
-                <span>Kembali ke Member Area</span>
-              </a>
+            {user && (
+              <div className="mt-2 rounded-2xl border border-[var(--border-default)] p-3">
+                <div className="truncate text-[13px] text-[var(--text-secondary)]" title={user.email}>
+                  {user.name || user.email}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <Link
+                    to="/kredit"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-active)]"
+                  >
+                    <Coins size={14} /> {balance} kredit
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logout();
+                      window.location.href = '/';
+                    }}
+                    aria-label="Keluar"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-tertiary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]"
+                  >
+                    <LogOut size={15} />
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -124,15 +147,6 @@ export function AppShell({
         {/* Mobile Top Header */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-[var(--bg-canvas)]/90 px-3 backdrop-blur md:hidden">
           <div className="flex shrink-0 items-center gap-1">
-            {IS_MEMBER_EMBED && (
-              <a
-                href="/member"
-                aria-label="Kembali ke Member Area"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
-              >
-                <ArrowLeft size={20} strokeWidth={1.75} />
-              </a>
-            )}
             <Link to="/" className="flex items-center gap-2.5 px-1">
               <StudioFlowLogo size={26} />
               <span className={`font-display text-[16px] font-medium ${actions ? 'sr-only' : ''}`}>UGC Marketing</span>
@@ -141,6 +155,13 @@ export function AppShell({
 
           <div className="flex min-w-0 items-center gap-2">
             {actions}
+            <Link
+              to="/kredit"
+              aria-label={`${balance} kredit`}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-3 text-[13px] font-medium text-[var(--text-primary)]"
+            >
+              <Coins size={14} /> {balance}
+            </Link>
             <a
               href={FLOW_URL}
               target="_blank"
