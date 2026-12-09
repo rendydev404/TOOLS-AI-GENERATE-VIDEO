@@ -18,6 +18,7 @@ import {
   type PaymentMethod,
   type SessionUser,
 } from '@/lib/session';
+import { trackMeta, trackPurchaseOnce } from '@/lib/metaPixel';
 
 interface Order {
   id: string;
@@ -69,7 +70,10 @@ function OrderStatus({
       const d = await apiFetch<{ order: Order }>(`/orders/${encodeURIComponent(orderId)}`);
       setOrder(d.order);
       setError(null);
-      if (d.order.status === 'paid') onPaid();
+      if (d.order.status === 'paid') {
+        trackPurchaseOnce(d.order);
+        onPaid();
+      }
       return d.order;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Status pesanan tidak bisa dicek.');
@@ -235,6 +239,7 @@ export function KreditPage() {
     setError(null);
     setPickError(null);
     setPicking(pkg);
+    trackMeta('InitiateCheckout', { value: pkg.priceIdr, currency: 'IDR', content_ids: [pkg.id], content_type: 'product', num_items: 1 });
   };
 
   const pay = async (method: string) => {
@@ -246,6 +251,11 @@ export function KreditPage() {
         method: 'POST',
         body: JSON.stringify({ packageId: picking.id, method }),
       });
+      trackMeta(
+        'AddPaymentInfo',
+        { value: picking.priceIdr, currency: 'IDR', content_ids: [picking.id], content_type: 'product', payment_method: method },
+        `pay-${d.orderId}`
+      );
       setPicking(null);
       setParams(d.dev ? { order: d.orderId, dev: '1' } : { order: d.orderId });
       window.scrollTo({ top: 0, behavior: 'smooth' });

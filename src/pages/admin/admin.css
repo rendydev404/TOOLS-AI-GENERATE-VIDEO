@@ -215,7 +215,8 @@
   }
 }
 .adm-enter {
-  animation: adm-fade-up 0.35s ease both;
+  /* backwards (bukan both): setelah selesai tidak menyisakan transform, supaya bar `fixed` di dalamnya tetap menempel ke layar */
+  animation: adm-fade-up 0.35s ease backwards;
 }
 @keyframes adm-pulse {
   50% {

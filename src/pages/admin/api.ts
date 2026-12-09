@@ -102,6 +102,23 @@ export interface PricingSettings {
   scenesPerVideo: number;
 }
 
+export interface MetaPixel {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface TrackingSettings {
+  metaPixels: MetaPixel[];
+}
+
+/** Terima ID polos atau kode pixel yang ditempel utuh (fbq('init', '123…') / ?id=123…). */
+export function extractPixelId(text: string): string {
+  const m = text.match(/fbq\(\s*['"]init['"]\s*,\s*['"]?(\d{5,20})/) || text.match(/[?&]id=(\d{5,20})/);
+  if (m) return m[1];
+  return text.replace(/\D/g, '').slice(0, 20);
+}
+
 export interface AdminPackage extends Package {
   active: boolean;
   sort: number;
@@ -151,6 +168,8 @@ export const adminApi = {
   savePackages: (packages: AdminPackage[]) => apiFetch<{ packages: AdminPackage[] }>('/admin/packages', { method: 'PUT', body: JSON.stringify({ packages }) }),
   pricing: () => apiFetch<{ pricing: PricingSettings; defaults: PricingSettings }>('/admin/pricing'),
   savePricing: (p: PricingSettings) => apiFetch<{ pricing: PricingSettings }>('/admin/pricing', { method: 'PUT', body: JSON.stringify(p) }),
+  tracking: () => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking'),
+  saveTracking: (t: TrackingSettings) => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking', { method: 'PUT', body: JSON.stringify(t) }),
   audit: async (page: number): Promise<Paged<AuditItem>> => {
     const d = await apiFetch<{ items: AuditItem[]; total: number; page: number; pageSize: number }>(`/admin/audit?page=${page}`);
     return d;

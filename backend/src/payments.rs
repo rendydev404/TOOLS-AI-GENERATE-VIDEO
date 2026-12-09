@@ -34,6 +34,7 @@ pub async fn public_config(State(state): State<AppState>) -> Json<Value> {
         "devPayments": state.cfg.midtrans.is_none() && state.cfg.dev_mode,
         "generateEnabled": state.cfg.generate_enabled(),
         "paymentMethods": state.cfg.payment_methods,
+        "metaPixelIds": state.tracking.read().unwrap_or_else(|e| e.into_inner()).active_pixel_ids(),
     }))
 }
 

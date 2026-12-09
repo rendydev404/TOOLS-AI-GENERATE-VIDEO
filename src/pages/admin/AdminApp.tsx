@@ -2,13 +2,14 @@
 // mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, History, LayoutGrid, Moon, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import { ArrowLeft, History, LayoutGrid, Megaphone, Moon, ReceiptText, Sun, Tags, Users } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { OverviewPage } from './OverviewPage';
 import { UsersPage } from './UsersPage';
 import { PricingPage } from './PricingPage';
 import { OrdersPage } from './OrdersPage';
 import { AuditPage } from './AuditPage';
+import { AdsPage } from './AdsPage';
 import './admin.css';
 
 type Theme = 'light' | 'dark';
@@ -19,6 +20,7 @@ const NAV = [
   { to: '/admin/pengguna', label: 'Pengguna', icon: Users },
   { to: '/admin/harga', label: 'Harga', icon: Tags },
   { to: '/admin/pesanan', label: 'Pesanan', icon: ReceiptText },
+  { to: '/admin/iklan', label: 'Iklan', icon: Megaphone },
   { to: '/admin/log', label: 'Log', icon: History },
 ] as const;
 
@@ -106,7 +108,7 @@ function BottomNav({ index }: { index: number }) {
       className="fixed inset-x-0 bottom-0 z-40 bg-[var(--frame)] px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden"
       aria-label="Menu admin"
     >
-      <div className="relative grid grid-cols-5">
+      <div className="relative grid" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
         <span className="adm-bnav-pill" style={{ width: `calc(${100 / NAV.length}% - 12px)`, left: 6, transform: `translateX(calc(${index * 100}% + ${index * 12}px))` }} aria-hidden />
         {NAV.map((n) => (
           <NavLink
@@ -183,6 +185,7 @@ export default function AdminApp() {
                   <Route path="pengguna" element={<UsersPage />} />
                   <Route path="harga" element={<PricingPage />} />
                   <Route path="pesanan" element={<OrdersPage />} />
+                  <Route path="iklan" element={<AdsPage />} />
                   <Route path="log" element={<AuditPage />} />
                   <Route path="*" element={<OverviewPage />} />
                 </Routes>

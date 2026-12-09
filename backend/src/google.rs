@@ -121,6 +121,11 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
     }
     let name: String = info.name.unwrap_or_default().trim().chars().take(80).collect();
 
+    // Akun baru? Dipakai untuk event "daftar" pixel iklan (/mulai?daftar=google). Kena indeks lower(email).
+    let is_new: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($1))")
+        .bind(&email)
+        .fetch_one(&state.db)
+        .await?;
     // Cari berdasarkan akun Google dulu, lalu email (akun lama yang daftar pakai password ditautkan).
     let user = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
         "INSERT INTO users AS u (email, name, google_sub, avatar_url) VALUES ($1, $2, $3, $4) \
@@ -142,5 +147,5 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
     }
     let user = member::refresh_member_status(&state, user, false).await;
     let session = auth::start_session(&state, user.id, &headers).await?;
-    Ok(redirect("/mulai", vec![clear, session]))
+    Ok(redirect(if is_new { "/mulai?daftar=google" } else { "/mulai" }, vec![clear, session]))
 }

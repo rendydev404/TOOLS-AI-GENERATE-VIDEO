@@ -14,6 +14,7 @@ const ACTION_LABEL: Record<string, string> = {
   'user.credits': 'Mengatur kredit',
   'packages.update': 'Mengubah paket & harga',
   'pricing.update': 'Mengubah asumsi biaya',
+  'tracking.update': 'Mengubah pixel iklan Meta',
 };
 
 function summary(it: AuditItem): string {

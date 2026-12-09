@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageFallback } from '@/components/ui/PageFallback';
 import { LandingPage } from '@/pages/LandingPage';
 import { SessionProvider, useSession } from '@/lib/session';
+import { initMetaPixel, trackMeta } from '@/lib/metaPixel';
 
 // Kode alat (wizard, director, template) dimuat terpisah sebagai chunk "tool-*" yang hanya dikirim server
 // ke pengguna yang punya akses. Halaman masuk/daftar/kredit tidak memuatnya.
@@ -40,10 +41,26 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Meta Pixel: dipasang setelah config & status login diketahui, PageView tiap pindah halaman. Admin tidak dilacak. */
+function MetaPixelTracker() {
+  const { config, user, loading } = useSession();
+  const { pathname } = useLocation();
+  const ids = config?.metaPixelIds;
+  useEffect(() => {
+    if (loading || !ids?.length || pathname.startsWith('/admin')) return;
+    initMetaPixel(ids, user);
+    trackMeta('PageView');
+    // `user` sengaja tidak jadi dependensi: saldo yang berubah tidak boleh memicu PageView lagi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, loading, ids]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter basename={ROUTER_BASENAME}>
       <SessionProvider>
+        <MetaPixelTracker />
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />

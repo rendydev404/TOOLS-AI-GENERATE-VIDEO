@@ -70,6 +70,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/admin/orders", get(admin::list_orders))
         .route("/api/admin/packages", get(admin::get_packages).put(admin::put_packages))
         .route("/api/admin/pricing", get(admin::get_pricing).put(admin::put_pricing))
+        .route("/api/admin/tracking", get(admin::get_tracking).put(admin::put_tracking))
         .route("/api/admin/audit", get(admin::list_audit))
         // Prompt (AI)
         .route("/api/director/enrich", post(director::enrich))
@@ -141,6 +142,7 @@ async fn main() -> anyhow::Result<()> {
     sqlx::migrate!("./migrations").run(&db).await?;
     tracing::info!("migrasi database selesai");
     let packages = credits::load_packages(&db).await?;
+    let tracking = admin::load_tracking(&db).await?;
     admin::bootstrap_admins(&db, &cfg.admin_emails, &std::env::var("ADMIN_INITIAL_PASSWORD").unwrap_or_default()).await?;
 
     let http = reqwest::Client::builder().user_agent("ugc-marketing-server").connect_timeout(Duration::from_secs(10)).build()?;
@@ -161,6 +163,7 @@ async fn main() -> anyhow::Result<()> {
         limiter: Arc::new(util::RateLimiter::new()),
         job_cache: Arc::new(Mutex::new(Default::default())),
         packages: Arc::new(std::sync::RwLock::new(packages)),
+        tracking: Arc::new(std::sync::RwLock::new(tracking)),
         nexabot_balance: Arc::new(Mutex::new(None)),
     };
     tokio::spawn(cleanup_loop(db));

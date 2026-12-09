@@ -158,6 +158,79 @@ pub async fn put_pricing(State(state): State<AppState>, AdminUser(admin): AdminU
     Ok(Json(json!({ "ok": true, "pricing": p })))
 }
 
+// ---------------------------------------------------------------- Meta Pixel (iklan)
+
+pub const MAX_PIXELS: usize = 10;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MetaPixel {
+    /// ID pixel / dataset dari Meta Events Manager (angka saja).
+    pub id: String,
+    /// Nama bebas supaya admin ingat pixel ini untuk iklan apa.
+    pub name: String,
+    pub active: bool,
+}
+
+/// Pixel iklan yang dipasang di halaman publik & aplikasi (bukan di /admin). Disimpan di app_settings 'tracking'
+/// dan di memori (AppState.tracking) supaya /api/config tidak perlu ke database.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TrackingSettings {
+    pub meta_pixels: Vec<MetaPixel>,
+}
+
+pub type TrackingCache = std::sync::Arc<std::sync::RwLock<TrackingSettings>>;
+
+impl TrackingSettings {
+    /// Rapikan isian (spasi, nama kosong) lalu periksa. ID pixel Meta berupa 15–16 digit; diberi kelonggaran 5–20.
+    fn normalize(mut self) -> Result<Self, &'static str> {
+        if self.meta_pixels.len() > MAX_PIXELS {
+            return Err("Maksimal 10 pixel.");
+        }
+        let mut seen = std::collections::HashSet::new();
+        for p in &mut self.meta_pixels {
+            p.id = p.id.trim().to_string();
+            p.name = p.name.trim().chars().take(40).collect();
+            if !(5..=20).contains(&p.id.len()) || !p.id.bytes().all(|b| b.is_ascii_digit()) {
+                return Err("ID pixel harus berupa angka (biasanya 15–16 digit) dari Meta Events Manager.");
+            }
+            if !seen.insert(p.id.clone()) {
+                return Err("Ada ID pixel yang sama dua kali.");
+            }
+        }
+        Ok(self)
+    }
+
+    pub fn active_pixel_ids(&self) -> Vec<String> {
+        self.meta_pixels.iter().filter(|p| p.active).map(|p| p.id.clone()).collect()
+    }
+}
+
+pub async fn load_tracking(db: &sqlx::PgPool) -> Result<TrackingSettings, sqlx::Error> {
+    let v: Option<Value> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = 'tracking'").fetch_optional(db).await?;
+    Ok(v.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default())
+}
+
+pub async fn get_tracking(State(state): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {
+    Ok(Json(json!({ "ok": true, "tracking": load_tracking(&state.db).await? })))
+}
+
+pub async fn put_tracking(State(state): State<AppState>, AdminUser(admin): AdminUser, Json(t): Json<TrackingSettings>) -> ApiResult<Json<Value>> {
+    let t = t.normalize().map_err(AppError::bad_request)?;
+    let before = load_tracking(&state.db).await?;
+    sqlx::query(
+        "INSERT INTO app_settings (key, value) VALUES ('tracking', $1) \
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+    )
+    .bind(serde_json::to_value(&t).map_err(|_| AppError::internal())?)
+    .execute(&state.db)
+    .await?;
+    *state.tracking.write().unwrap_or_else(|e| e.into_inner()) = t.clone();
+    audit(&state, &admin, "tracking.update", "tracking", json!({ "before": before, "after": t })).await;
+    Ok(Json(json!({ "ok": true, "tracking": t })))
+}
+
 // ---------------------------------------------------------------- Paket
 
 pub async fn get_packages(State(state): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {
@@ -885,5 +958,18 @@ mod tests {
         let partial: PricingSettings = serde_json::from_value(json!({ "costOmni": 0.25 })).unwrap();
         assert_eq!(partial.cost_omni, 0.25);
         assert_eq!(partial.nexabot_idr_per_credit, 1000.0);
+    }
+
+    #[test]
+    fn pixel_divalidasi() {
+        let px = |id: &str, active: bool| MetaPixel { id: id.into(), name: " Iklan  ".into(), active };
+        let ok = TrackingSettings { meta_pixels: vec![px(" 1234567890123456 ", true), px("987654321098765", false)] }.normalize().unwrap();
+        assert_eq!(ok.meta_pixels[0].id, "1234567890123456");
+        assert_eq!(ok.meta_pixels[0].name, "Iklan");
+        assert_eq!(ok.active_pixel_ids(), vec!["1234567890123456".to_string()]);
+        assert!(TrackingSettings { meta_pixels: vec![px("12ab", true)] }.normalize().is_err());
+        assert!(TrackingSettings { meta_pixels: vec![px("1234567890", true), px("1234567890", true)] }.normalize().is_err());
+        assert!(TrackingSettings { meta_pixels: (0..11).map(|i| px(&format!("1234567890{i}"), true)).collect() }.normalize().is_err());
+        assert_eq!(TrackingSettings::default().normalize().unwrap().active_pixel_ids().len(), 0);
     }
 }

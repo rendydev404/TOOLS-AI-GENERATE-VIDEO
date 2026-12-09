@@ -1,6 +1,7 @@
 // Akun & sesi di browser. Sengaja TIDAK mengimpor kode alat (director, template), supaya halaman masuk,
 // daftar, dan kredit tetap ringan dan bisa dibuka pengguna yang belum membeli paket.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { trackMeta } from '@/lib/metaPixel';
 
 export const API_BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, '');
 
@@ -28,6 +29,8 @@ export interface PublicConfig {
   generateEnabled: boolean;
   /** Metode bayar Midtrans yang didukung (sama dengan Member Area), urut sesuai tampilan. */
   paymentMethods: PaymentMethod[];
+  /** ID Meta Pixel aktif (diatur admin di /admin/iklan). */
+  metaPixelIds?: string[];
 }
 
 export interface PaymentMethod {
@@ -175,6 +178,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
+    trackMeta('CompleteRegistration', { content_name: 'email' });
     setUser(d.user);
     return d.user;
   }, []);
