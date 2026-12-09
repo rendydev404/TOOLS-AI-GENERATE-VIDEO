@@ -106,7 +106,13 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
     require_access(&state, &user).await?;
     let req = nexabot::parse_video_request(&body).map_err(AppError::bad_request)?;
     if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
-        return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
+        // Bisa jadi status di database sudah basi (video sudah selesai tapi belum dicek, atau kiriman terputus).
+        // Segarkan dulu sebelum menolak.
+        fail_orphans(&state, Some(user.id)).await?;
+        refresh_active(&state, Some(user.id), state.cfg.max_active_jobs).await?;
+        if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
+            return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
+        }
     }
     let job_id = reserve(&state, user.id, "video", "scene", req.engine.as_str(), SCENE_CREDITS).await?;
     match nexabot::submit_video(&state, &req).await {
@@ -129,6 +135,103 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
             // (risiko biaya ditanggung kita, bukan pengguna).
             fail_and_refund(&state, job_id, user.id, &err.message).await?;
             Err(err)
+        }
+    }
+}
+
+/// Simpan status terbaru dari Nexabot ke gen_jobs (gagal = kredit dikembalikan sekali).
+async fn apply_status(state: &AppState, job_id: i64, user_id: i64, old_state: &str, refunded: bool, status: &Value) -> Result<(), sqlx::Error> {
+    let new_state = status["state"].as_str().unwrap_or("processing");
+    if new_state == old_state {
+        return Ok(());
+    }
+    if new_state == "failed" {
+        if !refunded {
+            fail_and_refund(state, job_id, user_id, status["error"].as_str().unwrap_or("gagal")).await?;
+        }
+        return Ok(());
+    }
+    sqlx::query("UPDATE gen_jobs SET state = $2, finished_at = CASE WHEN $2 IN ('done','failed') THEN now() ELSE finished_at END WHERE id = $1")
+        .bind(job_id)
+        .bind(new_state)
+        .execute(&state.db)
+        .await?;
+    Ok(())
+}
+
+/// Batas umur baris job yang masih memakai ID sementara (`pending-…`). Lebih lama dari batas waktu kirim ke Nexabot
+/// (video 120 dtk, gambar pro 540 dtk), jadi baris seperti ini pasti terputus (mis. server restart saat deploy).
+const ORPHAN_VIDEO_MINUTES: i32 = 5;
+const ORPHAN_IMAGE_MINUTES: i32 = 15;
+
+#[derive(sqlx::FromRow)]
+struct ActiveRow {
+    id: i64,
+    user_id: i64,
+    engine: String,
+    upstream_id: String,
+    state: String,
+    refunded: bool,
+}
+
+/// Tandai gagal + kembalikan kredit untuk job yang tidak pernah sampai ke Nexabot.
+async fn fail_orphans(state: &AppState, user: Option<i64>) -> Result<usize, sqlx::Error> {
+    let rows: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT id, user_id FROM gen_jobs WHERE state = 'queued' AND refunded = FALSE AND upstream_id LIKE 'pending-%' \
+         AND ($1::BIGINT IS NULL OR user_id = $1) \
+         AND created_at < now() - make_interval(mins => CASE WHEN kind = 'video' THEN $2 ELSE $3 END) \
+         ORDER BY id LIMIT 200",
+    )
+    .bind(user)
+    .bind(ORPHAN_VIDEO_MINUTES)
+    .bind(ORPHAN_IMAGE_MINUTES)
+    .fetch_all(&state.db)
+    .await?;
+    for (id, user_id) in &rows {
+        fail_and_refund(state, *id, *user_id, "Terputus sebelum sampai ke layanan AI. Kredit dikembalikan.").await?;
+    }
+    Ok(rows.len())
+}
+
+/// Cek ke Nexabot status video yang di database masih queued/processing, supaya status tetap benar walau browser
+/// pengguna sudah ditutup (biasanya status hanya diperbarui saat halaman Generate mengecek).
+async fn refresh_active(state: &AppState, user: Option<i64>, limit: i64) -> Result<(), sqlx::Error> {
+    let rows = sqlx::query_as::<_, ActiveRow>(
+        "SELECT id, user_id, engine, upstream_id, state, refunded FROM gen_jobs \
+         WHERE kind = 'video' AND state IN ('queued', 'processing') AND upstream_id NOT LIKE 'pending-%' \
+         AND ($1::BIGINT IS NULL OR user_id = $1) \
+         AND created_at > now() - interval '6 hours' AND created_at < now() - interval '30 seconds' \
+         ORDER BY created_at LIMIT $2",
+    )
+    .bind(user)
+    .bind(limit)
+    .fetch_all(&state.db)
+    .await?;
+    for row in rows {
+        let Some(engine) = Engine::parse(&row.engine) else { continue };
+        match nexabot::job_status(state, engine, &row.upstream_id).await {
+            Ok(status) => apply_status(state, row.id, row.user_id, &row.state, row.refunded, &status).await?,
+            Err(err) => tracing::warn!(job = row.id, error = ?err.message, "cek status video berkala gagal"),
+        }
+    }
+    Ok(())
+}
+
+/// Tiap menit: bereskan job yang terputus dan perbarui status video yang masih berjalan.
+pub async fn reconcile_loop(state: AppState) {
+    if !state.cfg.generate_enabled() {
+        return;
+    }
+    let mut tick = tokio::time::interval(Duration::from_secs(60));
+    loop {
+        tick.tick().await;
+        match fail_orphans(&state, None).await {
+            Ok(n) if n > 0 => tracing::warn!(jobs = n, "job terputus ditandai gagal, kredit dikembalikan"),
+            Ok(_) => {}
+            Err(err) => tracing::warn!(error = %err, "bereskan job terputus gagal"),
+        }
+        if let Err(err) = refresh_active(&state, None, 100).await {
+            tracing::warn!(error = %err, "cek video berjalan gagal");
         }
     }
 }
@@ -167,18 +270,7 @@ pub async fn job_status(
         }
     }
     let status = nexabot::job_status(&state, engine, &id).await?;
-    let new_state = status["state"].as_str().unwrap_or("processing").to_string();
-    if new_state != job.state {
-        if new_state == "failed" && !job.refunded {
-            fail_and_refund(&state, job.id, user.id, status["error"].as_str().unwrap_or("gagal")).await?;
-        } else {
-            sqlx::query("UPDATE gen_jobs SET state = $2, finished_at = CASE WHEN $2 IN ('done','failed') THEN now() ELSE finished_at END WHERE id = $1")
-                .bind(job.id)
-                .bind(&new_state)
-                .execute(&state.db)
-                .await?;
-        }
-    }
+    apply_status(&state, job.id, user.id, &job.state, job.refunded, &status).await?;
     {
         let mut cache = state.job_cache.lock().unwrap_or_else(|e| e.into_inner());
         if cache.len() > 5000 {

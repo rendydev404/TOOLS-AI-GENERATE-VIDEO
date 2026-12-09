@@ -165,6 +165,7 @@ async fn main() -> anyhow::Result<()> {
     };
     tokio::spawn(cleanup_loop(db));
     tokio::spawn(payments::reconcile_loop(state.clone()));
+    tokio::spawn(generate::reconcile_loop(state.clone()));
     // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.
     tokio::task::spawn_blocking(|| auth::dummy_hash().len());
 
@@ -181,9 +182,32 @@ async fn main() -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("UGC Marketing server di http://0.0.0.0:{port}");
-    axum::serve(listener, app).with_graceful_shutdown(async {
-        let _ = tokio::signal::ctrl_c().await;
-    })
-    .await?;
+    axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await?;
+    tracing::info!("server berhenti dengan rapi");
     Ok(())
+}
+
+/// Ctrl+C, atau SIGTERM dari `docker stop` saat deploy. Tanpa SIGTERM, proses PID 1 di kontainer diabaikan lalu
+/// dibunuh paksa setelah masa tenggang, sehingga permintaan generate yang sedang dikirim ke Nexabot terputus
+/// (kredit sudah terpotong, job tak pernah terkirim). Dengan ini permintaan yang sedang jalan diselesaikan dulu.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = term => {},
+    }
+    tracing::info!("sinyal berhenti diterima, menyelesaikan permintaan yang sedang berjalan");
 }

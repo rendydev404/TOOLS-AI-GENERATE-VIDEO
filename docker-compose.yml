@@ -36,6 +36,8 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    # Beri waktu permintaan generate yang sedang dikirim ke Nexabot selesai saat deploy (server berhenti rapi pada SIGTERM).
+    stop_grace_period: 90s
 
   db:
     image: postgres:17-alpine
