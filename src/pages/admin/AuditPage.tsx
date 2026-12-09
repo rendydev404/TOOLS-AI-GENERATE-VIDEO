@@ -15,6 +15,7 @@ const ACTION_LABEL: Record<string, string> = {
   'packages.update': 'Mengubah paket & harga',
   'pricing.update': 'Mengubah asumsi biaya',
   'tracking.update': 'Mengubah pixel iklan Meta',
+  'order.test': 'Membuat pesanan uji (tanpa bayar)',
 };
 
 function summary(it: AuditItem): string {

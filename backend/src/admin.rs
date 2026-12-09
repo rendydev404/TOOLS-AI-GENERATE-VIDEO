@@ -231,6 +231,42 @@ pub async fn put_tracking(State(state): State<AppState>, AdminUser(admin): Admin
     Ok(Json(json!({ "ok": true, "tracking": t })))
 }
 
+// ---------------------------------------------------------------- Pesanan uji
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TestOrderBody {
+    email: String,
+    #[serde(default)]
+    package_id: Option<String>,
+}
+
+/// Pesanan uji tanpa uang: lunas seketika lewat jalur yang sama dengan pembayaran asli (kredit masuk, email terima kasih,
+/// tercatat di admin akbaralatas.com). Nominal Rp1 + payment_type 'test'; di Member Area tercatat atas nama "Tes Sistem"
+/// (data tes: tidak dikirim ke Meta, bisa dihapus lewat "Hapus data tes"). Akun dibuat bila email belum terdaftar.
+pub async fn create_test_order(State(state): State<AppState>, AdminUser(admin): AdminUser, Json(b): Json<TestOrderBody>) -> ApiResult<Json<Value>> {
+    let email = normalize_email(&b.email).ok_or_else(|| AppError::bad_request("Alamat email tidak valid."))?;
+    if !state.limiter.check(&format!("test-order:{}", admin.id), 5, Duration::from_secs(600)) {
+        return Err(AppError::too_many("Terlalu banyak pesanan uji. Tunggu sebentar."));
+    }
+    let pkg_id = b.package_id.as_deref().unwrap_or("coba");
+    let pkg = credits::find_package(&state.packages, pkg_id).ok_or_else(|| AppError::bad_request("Paket tidak ditemukan."))?;
+    let name = email.split('@').next().unwrap_or("").to_string();
+    sqlx::query("INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(&email).bind(&name).execute(&state.db).await?;
+    let user_id: i64 = sqlx::query_scalar("SELECT id FROM users WHERE lower(email) = lower($1)").bind(&email).fetch_one(&state.db).await?;
+    let order_id = format!("UGC-{}-{}", Utc::now().format("%y%m%d"), crate::util::random_hex(5).to_uppercase());
+    sqlx::query("INSERT INTO orders (id, user_id, package_id, credits, amount_idr, pay_method) VALUES ($1, $2, $3, $4, 1, 'test')")
+        .bind(&order_id)
+        .bind(user_id)
+        .bind(&pkg.id)
+        .bind(pkg.credits)
+        .execute(&state.db)
+        .await?;
+    crate::payments::mark_paid(&state, &order_id, Some("test")).await?;
+    audit(&state, &admin, "order.test", &order_id, json!({ "email": email, "package": pkg.id, "credits": pkg.credits })).await;
+    Ok(Json(json!({ "ok": true, "orderId": order_id, "email": email, "credits": pkg.credits })))
+}
+
 // ---------------------------------------------------------------- Paket
 
 pub async fn get_packages(State(state): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {

@@ -68,6 +68,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/admin/users/{id}/unban", post(admin::unban_user))
         .route("/api/admin/users/{id}/credits", post(admin::adjust_credits))
         .route("/api/admin/orders", get(admin::list_orders))
+        .route("/api/admin/orders/test", post(admin::create_test_order))
         .route("/api/admin/packages", get(admin::get_packages).put(admin::put_packages))
         .route("/api/admin/pricing", get(admin::get_pricing).put(admin::put_pricing))
         .route("/api/admin/tracking", get(admin::get_tracking).put(admin::put_tracking))

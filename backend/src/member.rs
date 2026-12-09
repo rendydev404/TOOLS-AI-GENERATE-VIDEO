@@ -136,18 +136,20 @@ pub fn sign_order(secret: &str, ts: i64, body: &str) -> String {
     hex::encode(hmac_sha256(secret.as_bytes(), format!("order:{ts}:{body}").as_bytes()))
 }
 
-type SyncRow = (String, String, i32, i32, Option<String>, Option<chrono::DateTime<chrono::Utc>>, String, String);
+type SyncRow = (String, String, i32, i32, Option<String>, Option<chrono::DateTime<chrono::Utc>>, String, String, Option<String>);
 
 /// Isi permintaan untuk satu pesanan lunas. None = pesanan tidak ada / belum lunas.
 async fn order_payload(state: &AppState, order_id: &str) -> Result<Option<serde_json::Value>, sqlx::Error> {
     let row: Option<SyncRow> = sqlx::query_as(
-        "SELECT o.id, o.package_id, o.credits, o.amount_idr, o.pay_method, o.paid_at, u.email, u.name \
+        "SELECT o.id, o.package_id, o.credits, o.amount_idr, o.pay_method, o.paid_at, u.email, u.name, o.payment_type \
          FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1 AND o.status = 'paid'",
     )
     .bind(order_id)
     .fetch_optional(&state.db)
     .await?;
-    let Some((id, package_id, order_credits, amount, pay_method, paid_at, email, name)) = row else { return Ok(None) };
+    let Some((id, package_id, order_credits, amount, pay_method, paid_at, email, name, payment_type)) = row else { return Ok(None) };
+    // Pesanan uji dari admin (tanpa uang): Member Area mencatatnya sebagai data tes "Tes Sistem"
+    let test = payment_type.as_deref() == Some("test");
     let pkg = credits::find_package(&state.packages, &package_id);
     let method_name = pay_method
         .as_deref()
@@ -167,6 +169,7 @@ async fn order_payload(state: &AppState, order_id: &str) -> Result<Option<serde_
         "methodName": method_name,
         "paidAt": paid_at.map(|t| t.to_rfc3339()),
         "appUrl": state.cfg.app_url,
+        "test": test,
     })))
 }
 
