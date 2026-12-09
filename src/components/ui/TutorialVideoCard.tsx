@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ChevronDown, PlayCircle } from 'lucide-react';
 
-// Video yang sama dengan di halaman produk akbaralatas.com/produk/ugc-marketing. Dipakai langsung dari sana
-// (satu domain dengan Member Area) supaya tidak ada dua salinan video. preload="none": tidak ada byte video
-// yang diunduh sebelum tombol putar diklik, hanya poster ±19 KB.
-const VIDEO_SRC = 'https://akbaralatas.com/assets/ugc/tutorial-1-menit.mp4';
-const POSTER_SRC = 'https://akbaralatas.com/assets/ugc/tutorial-1-menit-poster.webp';
+// Video yang sama dengan di landing page (public/lp), satu salinan untuk keduanya. preload="none": tidak ada byte
+// video yang diunduh sebelum tombol putar diklik, hanya poster ±34 KB.
+const VIDEO_SRC = `${import.meta.env.BASE_URL}lp/tutorial-1-menit.mp4`;
+const POSTER_SRC = `${import.meta.env.BASE_URL}lp/tutorial-1-menit-poster.webp`;
 const HIDE_KEY = 'ugc.tutorialHidden';
 
 function readHidden(): boolean {
@@ -40,7 +39,7 @@ export function TutorialVideoCard() {
           <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
             {hidden
               ? 'Tonton tutorial 1 menit dari isi nama produk sampai iklan jadi.'
-              : 'Tonton dulu 1 menit ini: isi nama produk di sini, tempel prompt di Google Flow, iklannya jadi dan siap diunduh.'}
+              : 'Tonton dulu 1 menit ini: isi data produk, pilih gaya dan avatar, klik Generate, videonya jadi dan siap diunduh.'}
           </p>
         </div>
         <button
@@ -73,7 +72,7 @@ export function TutorialVideoCard() {
             playsInline
             preload="none"
             className="block aspect-video w-full"
-            aria-label="Tutorial 1 menit membuat iklan UGC dengan tool ini dan Google Flow"
+            aria-label="Tutorial 1 menit membuat iklan UGC langsung di aplikasi ini"
           />
         </div>
       )}
