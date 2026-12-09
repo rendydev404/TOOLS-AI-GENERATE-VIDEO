@@ -176,37 +176,31 @@ interface UseCase {
 const TESTIMONIALS = [
   {
     name: 'Bagas Pratama',
-    role: 'Seller TikTok Shop',
     color: '#a8c7fa',
     text: 'bagus bgt sih, [[gaperlu pindah2 web lagi]], langsung jadi videonya disini',
   },
   {
     name: 'Siti Rahmawati',
-    role: 'Jualan produk skincare',
     color: '#6dd58c',
     text: 'alhamdulillah kebantu banget buat jualan harian. [[lumayan bgt ngirit biaya endorse]] hehe',
   },
   {
     name: 'Dimas Saputra',
-    role: 'Pengguna UGC Marketing',
     color: '#fdd663',
     text: 'cocok bgt buat yg mager syuting tp tetep butuh video tiap hari wkwk. [[simple, cepet, hasilnya jg oke buat iklan]]',
   },
   {
     name: 'Dewi Anggraini',
-    role: 'Jualan online sendiri',
     color: '#f28b82',
     text: 'alhamdulillah nemu ini, soalnya jualan sendiri gaada tim jd biasanya keteteran banget bikin konten. [[sekarang tiap malem tinggal generate beberapa video buat stok besok]], cepet bgt gak makan waktu',
   },
   {
     name: 'Fitri Handayani',
-    role: 'Konten produk fashion',
     color: '#d7aefb',
     text: 'bismillah moga makin laris jualannya. selama ini paling males kalo udah disuruh bikin video iklan soalnya gak pede depan kamera, [[pake ini bisa tetep rutin posting tanpa harus syuting sendiri]]',
   },
   {
     name: 'Yusuf Hakim',
-    role: 'Pengguna UGC Marketing',
     color: '#78d9ec',
     text: 'jujur paling enak pake ini sih soalnya gak usah ribet pindah-pindah aplikasi lagi, [[dari ide sampe jadi videonya langsung beres di satu tempat]]. buat orang awam kayak saya juga gampang ngertinya',
   },
@@ -749,7 +743,6 @@ export function LandingPage() {
                   <i style={{ background: t.color }}>{t.name.charAt(0)}</i>
                   <span>
                     <b>{t.name}</b>
-                    <small>{t.role}</small>
                   </span>
                 </figcaption>
               </figure>
