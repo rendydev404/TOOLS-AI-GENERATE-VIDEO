@@ -9,6 +9,7 @@ mod generate;
 mod google;
 mod mail;
 mod member;
+mod invoice;
 mod ipaymu;
 mod midtrans;
 mod nexabot;
@@ -62,6 +63,8 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/orders/{id}/dev-pay", post(payments::dev_pay))
         .route("/api/payments/midtrans/notify", post(payments::midtrans_notify))
         .route("/api/payments/ipaymu/notify", post(payments::ipaymu_notify))
+        // Invoice pembelian (HTML siap cetak), tautan bertoken dari email & halaman Kredit
+        .route("/invoice/{id}", get(invoice::page))
         // Dashboard admin
         .route("/api/admin/overview", get(admin::overview))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))

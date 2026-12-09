@@ -54,12 +54,13 @@ struct OrderRow {
     charge_id: Option<String>,
     charge_attempt: i32,
     gateway: String,
+    invoice_token: Option<String>,
     paid_at: Option<chrono::DateTime<chrono::Utc>>,
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
 const ORDER_COLUMNS: &str =
-    "id, user_id, package_id, credits, amount_idr, status, redirect_url, pay_method, pay_info, charge_id, charge_attempt, gateway, paid_at, created_at";
+    "id, user_id, package_id, credits, amount_idr, status, redirect_url, pay_method, pay_info, charge_id, charge_attempt, gateway, invoice_token, paid_at, created_at";
 
 /// Kode QRIS bisa dibuat ulang paling banyak sekian kali per pesanan (QRIS Midtrans berlaku 15 menit).
 const MAX_CHARGE_ATTEMPTS: i32 = 30;
@@ -108,6 +109,8 @@ fn order_json(o: &OrderRow) -> Value {
         "payment": payment,
         "paidAt": o.paid_at,
         "createdAt": o.created_at,
+        "methodName": o.method().map(|m| m.name),
+        "invoiceUrl": o.invoice_token.as_deref().filter(|_| o.status == "paid").map(|t| crate::invoice::path(&o.id, t)),
     })
 }
 
@@ -396,11 +399,12 @@ pub fn decide_status(transaction_status: &str, fraud_status: Option<&str>) -> Op
 pub async fn mark_paid(state: &AppState, order_id: &str, payment_type: Option<&str>) -> ApiResult<bool> {
     let mut tx = state.db.begin().await?;
     let row: Option<(i64, String, i32)> = sqlx::query_as(
-        "UPDATE orders SET status = 'paid', paid_at = now(), payment_type = $2, updated_at = now() \
+        "UPDATE orders SET status = 'paid', paid_at = now(), payment_type = $2, invoice_token = COALESCE(invoice_token, $3), updated_at = now() \
          WHERE id = $1 AND status IN ('pending', 'expired', 'failed', 'cancelled') RETURNING user_id, package_id, credits",
     )
     .bind(order_id)
     .bind(payment_type)
+    .bind(random_hex(16))
     .fetch_optional(&mut *tx)
     .await?;
     let Some((user_id, package_id, order_credits)) = row else {
@@ -477,6 +481,26 @@ pub fn paid_email(p: &PaidEmail) -> mail::Email {
     }
 }
 
+/// Email invoice (bukti pembelian) dengan tombol ke halaman invoice yang bisa dicetak / disimpan PDF.
+pub fn invoice_email(inv: &crate::invoice::Invoice, url: &str) -> mail::Email {
+    mail::Email {
+        badge: "Invoice".into(),
+        heading: "Invoice pembelianmu".into(),
+        preheader: format!("{} · {} · Lunas", inv.id, crate::invoice::rupiah(inv.amount)),
+        lines: vec![format!("Berikut invoice untuk {}. Simpan sebagai bukti pembelian.", inv.package_name)],
+        summary: vec![
+            ("No. invoice".into(), inv.id.clone()),
+            ("Paket".into(), format!("{} · {} kredit", inv.package_name, inv.credits)),
+            ("Metode".into(), inv.method.clone()),
+            ("Dibayar".into(), format!("{}, {}", crate::invoice::tanggal(inv.paid_at), crate::invoice::jam(inv.paid_at))),
+            ("Total".into(), crate::invoice::rupiah(inv.amount)),
+        ],
+        buttons: vec![("Lihat & unduh invoice".into(), url.to_string())],
+        note: "Invoice juga bisa dibuka kapan saja dari halaman Kredit. Ada pertanyaan? Cukup balas email ini.".into(),
+        ..Default::default()
+    }
+}
+
 /// Email terima kasih ke pembeli. Notifikasi penjualan untuk admin dikirim Member Area akbaralatas.com setelah pesanan
 /// tercatat di sana (member::push_order); email admin dari sini hanya bila tautan Member Area belum diatur.
 async fn send_paid_emails(state: &AppState, order_id: &str) -> Result<(), sqlx::Error> {
@@ -492,6 +516,17 @@ async fn send_paid_emails(state: &AppState, order_id: &str) -> Result<(), sqlx::
     let first_name = name.split_whitespace().next().unwrap_or("").to_string();
     let buyer = PaidEmail { app_url: app, first_name: &first_name, credits: order_credits, order_id };
     mail::send_bg(state, email.clone(), "Terima kasih, selamat membuat video!".into(), paid_email(&buyer));
+    match crate::invoice::load(state, order_id, None).await {
+        Ok(Some(inv)) => {
+            let token: Option<String> = sqlx::query_scalar("SELECT invoice_token FROM orders WHERE id = $1").bind(order_id).fetch_one(&state.db).await?;
+            if let Some(token) = token {
+                let url = format!("{app}{}", crate::invoice::path(order_id, &token));
+                mail::send_bg(state, email.clone(), format!("Invoice {order_id} · UGC Marketing"), invoice_email(&inv, &url));
+            }
+        }
+        Ok(None) => {}
+        Err(err) => tracing::warn!(error = %err, order_id, "invoice untuk email gagal dimuat"),
+    }
     if crate::member::order_sync_enabled(state) {
         return Ok(());
     }
@@ -718,6 +753,31 @@ mod tests {
         if let Ok(dir) = std::env::var("EMAIL_PREVIEW_DIR") {
             std::fs::write(format!("{dir}/email-lunas.html"), html).unwrap();
             std::fs::write(format!("{dir}/email-atur-password.html"), mail::render(&reset).1).unwrap();
+        }
+    }
+
+    #[test]
+    fn email_invoice() {
+        let paid = chrono::DateTime::parse_from_rfc3339("2026-12-09T08:32:00Z").unwrap().with_timezone(&chrono::Utc);
+        let inv = crate::invoice::Invoice {
+            id: "UGC-261209-A7F3C91E02".into(),
+            buyer_name: "Rizky".into(),
+            buyer_email: "rizky@contoh.com".into(),
+            package_name: "Paket Laris".into(),
+            credits: 150,
+            days: 30,
+            amount: 149_000,
+            method: "GoPay".into(),
+            reference: "-".into(),
+            paid_at: paid,
+            expires_at: None,
+        };
+        let mut e = invoice_email(&inv, "https://studioflow.akbaralatas.com/invoice/UGC-261209-A7F3C91E02?t=abc");
+        e.logo_url = "https://studioflow.akbaralatas.com/email/logo.png".into();
+        let (text, html) = mail::render(&e);
+        assert!(text.contains("Rp149.000") && text.contains("UGC-261209-A7F3C91E02") && html.contains("/invoice/UGC-261209-A7F3C91E02?t=abc"));
+        if let Ok(dir) = std::env::var("EMAIL_PREVIEW_DIR") {
+            std::fs::write(format!("{dir}/email-invoice.html"), html).unwrap();
         }
     }
 

@@ -12,6 +12,7 @@ import {
   LogOut,
   PenLine,
   Plus,
+  ReceiptText,
   RefreshCw,
   RotateCcw,
   Store,
@@ -27,6 +28,7 @@ import {
   DEFAULT_PACKAGES,
   DEFAULT_PAYMENT_METHODS,
   formatDate,
+  formatRupiah,
   useSession,
   type Package,
   type PaymentMethod,
@@ -46,6 +48,9 @@ interface Order {
   payment: OrderPayment | null;
   paidAt: string | null;
   createdAt: string;
+  methodName?: string | null;
+  /** Halaman invoice (hanya pesanan lunas). */
+  invoiceUrl?: string | null;
 }
 
 interface HistoryItem {
@@ -121,8 +126,23 @@ function OrderStatus({
   if (!order) return null;
   if (order.status === 'paid') {
     return (
-      <Notice kind="success" title="Pembayaran berhasil">
-        {order.credits} kredit sudah masuk ke akunmu. Selamat bikin video!
+      <Notice
+        kind="success"
+        title="Pembayaran berhasil"
+        action={
+          order.invoiceUrl ? (
+            <a
+              href={order.invoiceUrl}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+            >
+              <ReceiptText size={14} /> Lihat invoice
+            </a>
+          ) : undefined
+        }
+      >
+        {order.credits} kredit sudah masuk ke akunmu. Invoice juga sudah dikirim ke email. Selamat bikin video!
       </Notice>
     );
   }
@@ -330,6 +350,45 @@ function MemberBanner({
   );
 }
 
+/** Pembelian yang sudah lunas, masing-masing dengan tautan invoice (bukti pembelian). */
+function Purchases({ orders, packages }: { orders: Order[]; packages: Package[] }) {
+  const paid = orders.filter((o) => o.status === 'paid' && o.invoiceUrl);
+  if (paid.length === 0) return null;
+  const name = (id: string) => packages.find((p) => p.id === id)?.name ?? id;
+  return (
+    <section>
+      <h2 className="mb-3 text-[18px] font-medium text-[var(--text-primary)]">Riwayat pembelian</h2>
+      <div className="divide-y divide-[var(--border-soft)] overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
+        {paid.map((o) => (
+          <div key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-[14px] sm:flex-nowrap">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+              <ReceiptText size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[var(--text-primary)]">
+                Paket {name(o.packageId)} · {o.credits} kredit
+              </div>
+              <div className="truncate text-[12.5px] text-[var(--text-tertiary)]">
+                {new Date(o.paidAt ?? o.createdAt).toLocaleDateString('id-ID', { dateStyle: 'medium' })}
+                {o.methodName ? ` · ${o.methodName}` : ''} · <span className="font-mono">{o.id}</span>
+              </div>
+            </div>
+            <div className="shrink-0 font-medium tabular-nums text-[var(--text-primary)]">{formatRupiah(o.amountIdr)}</div>
+            <a
+              href={o.invoiceUrl ?? '#'}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--state-hover)]"
+            >
+              Invoice
+            </a>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const HISTORY_ICON = { grant: Plus, spend: Clapperboard, refund: RotateCcw } as const;
 const HISTORY_PREVIEW = 8;
 
@@ -386,6 +445,7 @@ export function KreditPage() {
   const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<string | null>(null);
   const orderId = params.get('order');
@@ -397,11 +457,18 @@ export function KreditPage() {
       .catch(() => setHistory([]));
   }, []);
   useEffect(loadHistory, [loadHistory]);
+  const loadOrders = useCallback(() => {
+    apiFetch<{ orders: Order[] }>('/orders')
+      .then((d) => setOrders(d.orders))
+      .catch(() => setOrders([]));
+  }, []);
+  useEffect(loadOrders, [loadOrders]);
 
   const onPaid = useCallback(() => {
     void refresh();
     loadHistory();
-  }, [refresh, loadHistory]);
+    loadOrders();
+  }, [refresh, loadHistory, loadOrders]);
 
   if (!user) return null;
 
@@ -556,6 +623,8 @@ export function KreditPage() {
             <PaymentMethods methods={methods} />
           </div>
         </section>
+
+        <Purchases orders={orders} packages={packages} />
 
         {history && history.length > 0 && <History items={history} />}
       </main>
