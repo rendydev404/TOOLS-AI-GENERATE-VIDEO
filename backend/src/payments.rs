@@ -87,7 +87,8 @@ fn order_json(o: &OrderRow) -> Value {
         (Some(m), Some(info)) if o.status == "pending" => json!({
             "method": m.id,
             "name": m.name,
-            "kind": match m.id { "qris" => "qris", "mandiri" => "bill", _ => "va" },
+            "kind": match m.id { "qris" => "qris", "gopay" => "ewallet", "mandiri" => "bill", _ => "va" },
+            "deeplink": nonempty(&info.deeplink),
             "vaNumber": nonempty(&info.va_number),
             "billerCode": nonempty(&info.biller_code),
             "billKey": nonempty(&info.bill_key),
@@ -201,6 +202,7 @@ pub async fn create_order(State(state): State<AppState>, CurrentUser(user): Curr
         return Ok(Json(json!({ "ok": true, "orderId": order_id, "dev": true })));
     };
 
+    let callback_url = format!("{}/kredit?order={}", state.cfg.app_url, urlencoding::encode(&order_id));
     let req = midtrans::ChargeRequest {
         charge_id: &order_id,
         amount: pkg.price_idr,
@@ -209,6 +211,7 @@ pub async fn create_order(State(state): State<AppState>, CurrentUser(user): Curr
         buyer_name,
         buyer_email: &user.email,
         method,
+        callback_url: &callback_url,
     };
     match midtrans::charge(&state.http, &mt, &req).await {
         Ok(info) => {
@@ -280,6 +283,7 @@ async fn refresh_pending(state: &AppState, mut order: OrderRow) -> ApiResult<Ord
     let email: Option<(String, String)> = sqlx::query_as("SELECT name, email FROM users WHERE id = $1").bind(order.user_id).fetch_optional(&state.db).await?;
     let (name, email) = email.unwrap_or_default();
     let buyer_name = if name.trim().is_empty() { email.split('@').next().unwrap_or("Pembeli").to_string() } else { name.trim().to_string() };
+    let callback_url = format!("{}/kredit?order={}", state.cfg.app_url, urlencoding::encode(&order.id));
     let req = midtrans::ChargeRequest {
         charge_id: &charge_id,
         amount: order.amount_idr,
@@ -288,6 +292,7 @@ async fn refresh_pending(state: &AppState, mut order: OrderRow) -> ApiResult<Ord
         buyer_name: &buyer_name,
         buyer_email: &email,
         method,
+        callback_url: &callback_url,
     };
     match midtrans::charge(&state.http, &mt, &req).await {
         Ok(info) => {

@@ -27,6 +27,9 @@ pub struct PayInfo {
     pub expiry: Option<DateTime<FixedOffset>>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub trx: String,
+    /// GoPay: tautan yang membuka aplikasi Gojek/GoPay di HP pembeli.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub deeplink: String,
 }
 
 pub struct ChargeRequest<'a> {
@@ -38,6 +41,8 @@ pub struct ChargeRequest<'a> {
     pub buyer_name: &'a str,
     pub buyer_email: &'a str,
     pub method: PaymentMethod,
+    /// GoPay: halaman yang dibuka lagi setelah pembeli selesai di aplikasi Gojek/GoPay.
+    pub callback_url: &'a str,
 }
 
 fn auth(mt: &MidtransConfig) -> String {
@@ -60,6 +65,10 @@ pub fn charge_body(r: &ChargeRequest) -> Value {
         "qris" => {
             body["payment_type"] = json!("qris");
             body["qris"] = json!({ "acquirer": "gopay" });
+        }
+        "gopay" => {
+            body["payment_type"] = json!("gopay");
+            body["gopay"] = json!({ "enable_callback": !r.callback_url.is_empty(), "callback_url": r.callback_url });
         }
         "mandiri" => {
             body["payment_type"] = json!("echannel");
@@ -90,16 +99,30 @@ pub fn parse_charge(method: &PaymentMethod, data: &Value) -> Result<PayInfo, Str
         trx: data["transaction_id"].as_str().unwrap_or_default().to_string(),
         ..PayInfo::default()
     };
+    let action = |name: &str| -> String {
+        data["actions"]
+            .as_array()
+            .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.contains(name))))
+            .and_then(|x| x["url"].as_str())
+            .unwrap_or_default()
+            .to_string()
+    };
     match method.id {
         "qris" => {
-            info.qr_url = data["actions"]
-                .as_array()
-                .and_then(|a| a.iter().find(|x| x["name"].as_str().is_some_and(|n| n.contains("generate-qr-code"))))
-                .and_then(|x| x["url"].as_str())
-                .unwrap_or_default()
-                .to_string();
+            info.qr_url = action("generate-qr-code");
             if info.qr_url.is_empty() {
                 return Err("tanpa kode QRIS".into());
+            }
+        }
+        "gopay" => {
+            info.qr_url = action("generate-qr-code");
+            // Hanya tautan https atau skema aplikasi Gojek yang diteruskan ke browser.
+            let link = action("deeplink-redirect");
+            if link.starts_with("https://") || link.starts_with("gojek://") {
+                info.deeplink = link;
+            }
+            if info.qr_url.is_empty() && info.deeplink.is_empty() {
+                return Err("tanpa kode QR / tautan GoPay".into());
             }
         }
         "mandiri" => {
@@ -215,6 +238,7 @@ mod tests {
             buyer_name: "Ani",
             buyer_email: "a@b.co",
             method: method(id),
+            callback_url: "https://studioflow.akbaralatas.com/kredit?order=UGC-1",
         }
     }
 
@@ -226,6 +250,10 @@ mod tests {
         assert_eq!(q["transaction_details"]["gross_amount"], 29_000);
         let m = charge_body(&req("mandiri"));
         assert_eq!(m["payment_type"], "echannel");
+        let g = charge_body(&req("gopay"));
+        assert_eq!(g["payment_type"], "gopay");
+        assert_eq!(g["gopay"]["enable_callback"], true);
+        assert_eq!(g["gopay"]["callback_url"], "https://studioflow.akbaralatas.com/kredit?order=UGC-1");
         let b = charge_body(&req("bni"));
         assert_eq!(b["payment_type"], "bank_transfer");
         assert_eq!(b["bank_transfer"]["bank"], "bni");
@@ -247,6 +275,17 @@ mod tests {
         assert_eq!((m.biller_code.as_str(), m.bill_key.as_str()), ("70012", "123456"));
         assert!(parse_charge(&method("bni"), &json!({ "status_code": "402", "status_message": "Payment channel is not activated." })).is_err());
         assert!(parse_charge(&method("qris"), &json!({ "status_code": "201" })).is_err());
+        // GoPay (bentuk jawaban dari transaksi uji produksi 9 Des 2026)
+        let gopay = json!({ "status_code": "201", "transaction_id": "t2", "expiry_time": "2026-12-09 16:19:33", "actions": [
+            { "name": "generate-qr-code", "url": "https://api.midtrans.com/v2/gopay/t2/qr-code" },
+            { "name": "generate-qr-code-v2", "url": "https://api.midtrans.com/v2/gopay/t2/qr-code-v2" },
+            { "name": "deeplink-redirect", "url": "https://gopay.co.id/app/merchanttransfer?tref=X" },
+            { "name": "get-status", "url": "https://api.midtrans.com/v2/t2/status" } ] });
+        let g = parse_charge(&method("gopay"), &gopay).unwrap();
+        assert!(g.qr_url.ends_with("/qr-code"));
+        assert!(g.deeplink.starts_with("https://gopay.co.id/"));
+        let bad_link = json!({ "status_code": "201", "actions": [{ "name": "deeplink-redirect", "url": "javascript:alert(1)" }] });
+        assert!(parse_charge(&method("gopay"), &bad_link).is_err());
     }
 
     #[test]

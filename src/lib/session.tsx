@@ -43,6 +43,7 @@ export interface PaymentMethod {
 /** Cadangan bila server belum terjangkau: sama dengan bawaan server (BCA disembunyikan). */
 export const DEFAULT_PAYMENT_METHODS: PaymentMethod[] = [
   { id: 'qris', name: 'QRIS' },
+  { id: 'gopay', name: 'GoPay' },
   { id: 'bni', name: 'BNI Virtual Account' },
   { id: 'bri', name: 'BRI Virtual Account' },
   { id: 'mandiri', name: 'Mandiri Bill Payment' },

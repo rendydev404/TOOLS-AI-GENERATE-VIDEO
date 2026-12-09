@@ -1,21 +1,27 @@
 // Tampilan bayar sendiri (Midtrans Core API + iPaymu Direct Payment untuk BCA), sama dengan Member Area akbaralatas.com:
 // pembeli memilih metode di sini, lalu QRIS / nomor VA tampil di halaman Kredit tanpa pindah ke halaman gerbang.
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, Copy, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, ExternalLink, X } from 'lucide-react';
 import { Button } from '@/components/ui/Primitives';
 import { API_BASE, formatRupiah, type Package, type PaymentMethod } from '@/lib/session';
 
 export interface OrderPayment {
   method: string;
   name: string;
-  kind: 'qris' | 'va' | 'bill';
+  kind: 'qris' | 'ewallet' | 'va' | 'bill';
   vaNumber: string | null;
   billerCode: string | null;
   billKey: string | null;
   /** Path gambar QRIS di server kita (relatif terhadap API_BASE). */
   qrPath: string | null;
+  /** GoPay: tautan yang membuka aplikasi Gojek/GoPay di HP. */
+  deeplink?: string | null;
   expiry: string | null;
 }
+
+const EWALLET = new Set(['gopay']);
+/** HP/tablet: tombol buka aplikasi didahulukan, QR tetap ada untuk dipindai dari HP lain. */
+const isTouch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
 const QRIS_NOTE = 'GoPay, DANA, OVO, ShopeePay, LinkAja, dan semua m-banking';
 const PHONE_KEY = 'ugc-wa';
@@ -87,7 +93,8 @@ export function MethodPicker({
   };
 
   const qris = methods.filter((m) => m.id === 'qris');
-  const banks = methods.filter((m) => m.id !== 'qris');
+  const wallets = methods.filter((m) => EWALLET.has(m.id));
+  const banks = methods.filter((m) => m.id !== 'qris' && !EWALLET.has(m.id));
   const row = (m: PaymentMethod) => (
     <button
       key={m.id}
@@ -100,6 +107,7 @@ export function MethodPicker({
       <span className="min-w-0 flex-1">
         <span className="block text-[14.5px] font-medium text-[var(--text-primary)]">{m.name}</span>
         {m.id === 'qris' && <span className="block text-[12.5px] text-[var(--text-secondary)]">{QRIS_NOTE}</span>}
+        {m.id === 'gopay' && <span className="block text-[12.5px] text-[var(--text-secondary)]">Langsung buka aplikasi Gojek / GoPay</span>}
       </span>
       {busy === m.id && <span className="text-[12.5px] text-[var(--text-secondary)]">Membuat…</span>}
     </button>
@@ -182,6 +190,12 @@ export function MethodPicker({
                 <div className="space-y-2">{qris.map(row)}</div>
               </>
             )}
+            {wallets.length > 0 && (
+              <>
+                <div className="mb-2 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">E-Wallet</div>
+                <div className="space-y-2">{wallets.map(row)}</div>
+              </>
+            )}
             {banks.length > 0 && (
               <>
                 <div className="mb-2 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">Transfer bank / Virtual Account</div>
@@ -235,8 +249,13 @@ export function PaymentInstructions({ payment, amountIdr }: { payment: OrderPaym
   const [qrFailed, setQrFailed] = useState(false);
   useEffect(() => setQrFailed(false), [payment.qrPath]);
 
+  const touch = isTouch();
   const steps =
-    payment.kind === 'qris'
+    payment.kind === 'ewallet'
+      ? payment.deeplink && touch
+        ? ['Ketuk "Bayar di aplikasi GoPay" di atas.', 'Aplikasi Gojek / GoPay terbuka, cek nominalnya.', 'Masukkan PIN untuk membayar, lalu kembali ke halaman ini.']
+        : ['Buka aplikasi Gojek atau GoPay di HP.', 'Ketuk Bayar / Scan, lalu arahkan ke kode QR ini.', 'Cek nominal dan masukkan PIN.']
+      : payment.kind === 'qris'
       ? ['Buka aplikasi e-wallet atau m-banking (GoPay, DANA, OVO, ShopeePay, BCA, dll).', 'Pilih Scan / Bayar, lalu arahkan ke kode QR.', 'Cek nominal dan konfirmasi pembayaran.']
       : payment.kind === 'bill'
         ? ["Buka Livin' by Mandiri atau ATM Mandiri, pilih Bayar > Multipayment.", 'Masukkan kode perusahaan, lalu kode pembayaran.', 'Cek nominal dan konfirmasi pembayaran.']
@@ -257,13 +276,25 @@ export function PaymentInstructions({ payment, amountIdr }: { payment: OrderPaym
     </ol>
   );
 
-  if (payment.kind === 'qris' && payment.qrPath) {
+  const appButton =
+    payment.kind === 'ewallet' && payment.deeplink ? (
+      <a
+        href={payment.deeplink}
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 text-[14.5px] font-medium text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-hover)] sm:w-auto"
+      >
+        Bayar di aplikasi {payment.name} <ExternalLink size={15} />
+      </a>
+    ) : null;
+
+  if ((payment.kind === 'qris' || payment.kind === 'ewallet') && payment.qrPath) {
+    const wallet = payment.kind === 'ewallet';
     return (
       <div className="rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center gap-3">
-          <MethodLogo id="qris" name="QRIS" size="sm" />
-          <h3 className="text-[16px] font-medium text-[var(--text-primary)]">Scan QRIS untuk membayar</h3>
+          <MethodLogo id={wallet ? payment.method : 'qris'} name={wallet ? payment.name : 'QRIS'} size="sm" />
+          <h3 className="text-[16px] font-medium text-[var(--text-primary)]">{wallet ? `Bayar pakai ${payment.name}` : 'Scan QRIS untuk membayar'}</h3>
         </div>
+        {wallet && touch && appButton && <div className="mt-4">{appButton}</div>}
         <div className="mt-4 grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
           <div className="mx-auto flex size-[232px] items-center justify-center rounded-2xl bg-white p-3">
             {qrFailed ? (
@@ -274,7 +305,7 @@ export function PaymentInstructions({ payment, amountIdr }: { payment: OrderPaym
               <img
                 key={payment.qrPath}
                 src={`${API_BASE}${payment.qrPath}`}
-                alt="Kode QRIS"
+                alt={wallet ? `Kode QR ${payment.name}` : 'Kode QRIS'}
                 width={208}
                 height={208}
                 className="size-[208px] object-contain"
@@ -286,8 +317,24 @@ export function PaymentInstructions({ payment, amountIdr }: { payment: OrderPaym
             {amount}
             {list}
             {deadline}
+            {wallet && !touch && appButton && <p className="text-[12.5px] text-[var(--text-tertiary)]">Buka halaman ini di HP untuk langsung membuka aplikasi {payment.name}.</p>}
           </div>
         </div>
+      </div>
+    );
+  }
+  if (payment.kind === 'ewallet') {
+    // Tanpa gambar QR (jarang): cukup tombol buka aplikasi.
+    return (
+      <div className="space-y-3 rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5">
+        <div className="flex items-center gap-3">
+          <MethodLogo id={payment.method} name={payment.name} size="sm" />
+          <h3 className="text-[16px] font-medium text-[var(--text-primary)]">Bayar pakai {payment.name}</h3>
+        </div>
+        {amount}
+        {appButton}
+        {list}
+        {deadline}
       </div>
     );
   }

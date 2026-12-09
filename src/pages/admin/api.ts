@@ -215,6 +215,7 @@ export const dateTime = (iso: string | null) =>
 
 export const METHOD_LABEL: Record<string, string> = {
   qris: 'QRIS',
+  gopay: 'GoPay',
   bank_transfer: 'Transfer VA',
   echannel: 'Mandiri Bill',
   dev: 'Uji (dev)',

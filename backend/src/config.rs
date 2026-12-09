@@ -68,8 +68,10 @@ const fn ipaymu(id: &'static str, name: &'static str, method: &'static str, chan
     PaymentMethod { id, name, snap: "", gateway: Gateway::Ipaymu, channel: (method, channel), needs_phone: true }
 }
 
-pub const PAYMENT_METHODS: [PaymentMethod; 7] = [
+pub const PAYMENT_METHODS: [PaymentMethod; 8] = [
     midtrans("qris", "QRIS", "other_qris"),
+    // GoPay: di HP langsung membuka aplikasi Gojek/GoPay (deeplink), di laptop berupa kode QR. Kode berlaku 15 menit.
+    midtrans("gopay", "GoPay", "gopay"),
     midtrans("bca", "BCA Virtual Account", "bca_va"),
     midtrans("bni", "BNI Virtual Account", "bni_va"),
     midtrans("bri", "BRI Virtual Account", "bri_va"),
@@ -338,9 +340,9 @@ mod tests {
     #[test]
     fn metode_bayar_sama_dengan_member_area() {
         let ids = |v: Vec<PaymentMethod>| v.iter().map(|m| m.id).collect::<Vec<_>>();
-        assert_eq!(ids(active_payment_methods("")), vec!["qris", "bni", "bri", "mandiri", "permata", "cimb"]);
-        assert_eq!(ids(active_payment_methods("none")).len(), 7);
-        assert_eq!(ids(active_payment_methods(" BCA , cimb")), vec!["qris", "bni", "bri", "mandiri", "permata"]);
+        assert_eq!(ids(active_payment_methods("")), vec!["qris", "gopay", "bni", "bri", "mandiri", "permata", "cimb"]);
+        assert_eq!(ids(active_payment_methods("none")).len(), 8);
+        assert_eq!(ids(active_payment_methods(" BCA , cimb, gopay")), vec!["qris", "bni", "bri", "mandiri", "permata"]);
         assert_eq!(active_payment_methods("")[0].snap, "other_qris");
     }
 
@@ -349,9 +351,9 @@ mod tests {
         let ids = |v: &[PaymentMethod]| v.iter().map(|m| (m.id, m.gateway)).collect::<Vec<_>>();
         // Midtrans + iPaymu: BCA (iPaymu) tampil di urutan kedua walau BCA Midtrans nonaktif
         let both = payment_methods("", true, true);
-        assert_eq!(both.iter().map(|m| m.id).collect::<Vec<_>>(), vec!["qris", "bca", "bni", "bri", "mandiri", "permata", "cimb"]);
-        assert_eq!(both[1].gateway, Gateway::Ipaymu);
-        assert!(both[1].needs_phone && !both[0].needs_phone);
+        assert_eq!(both.iter().map(|m| m.id).collect::<Vec<_>>(), vec!["qris", "gopay", "bca", "bni", "bri", "mandiri", "permata", "cimb"]);
+        assert_eq!(both[2].gateway, Gateway::Ipaymu);
+        assert!(both[2].needs_phone && !both[0].needs_phone && !both[1].needs_phone);
         // BCA Midtrans diaktifkan pun tetap diganti iPaymu (tidak dobel)
         assert_eq!(payment_methods("none", true, true).iter().filter(|m| m.id == "bca").count(), 1);
         // Hanya iPaymu / hanya Midtrans
@@ -360,7 +362,7 @@ mod tests {
         assert_eq!(find_method("bca", "ipaymu").map(|m| m.channel), Some(("va", "bca")));
         assert_eq!(find_method("bca", "midtrans").map(|m| m.snap), Some("bca_va"));
         // Yang dikirim ke browser: id, name, needsPhone (tanpa kode gerbang)
-        let v = serde_json::to_value(both[1]).unwrap();
+        let v = serde_json::to_value(both[2]).unwrap();
         assert_eq!(v, serde_json::json!({ "id": "bca", "name": "BCA Virtual Account", "needsPhone": true }));
     }
 
