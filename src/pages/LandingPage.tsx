@@ -1,7 +1,7 @@
 // Landing page UGC Marketing: penawaran "upload foto produk, video iklan langsung jadi" (dari draf ugcvideo.html),
 // tampilan terang kuning dengan tombol hitam. Harga diambil dari paket di server (sama dengan halaman Kredit).
 // Gaya ada di ./landing/ugc-landing.css, semuanya di bawah kelas .ul supaya tidak bocor ke aplikasi.
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DEFAULT_PACKAGES, DEFAULT_PAYMENT_METHODS, formatRupiah, useSession } from '@/lib/session';
 import './landing/ugc-landing.css';
@@ -170,6 +170,52 @@ interface UseCase {
   give: string;
   get: string;
   fit: string;
+}
+
+// Testimoni asli pengguna (teks apa adanya). [[...]] = kalimat yang disorot.
+const TESTIMONIALS = [
+  {
+    name: 'Ihda Asna',
+    role: 'Konten produk skincare',
+    color: '#a8c7fa',
+    text: 'Jujur awalnya ragu karena gaptek banget. Ternyata tinggal isi nama produk, pilih-pilih doang, prompt-nya langsung jadi. Tempel di Flow, videonya keluar. [[Seminggu ini udah 12 video buat produk skincare]] 😭',
+  },
+  {
+    name: 'Dewi Aryani',
+    role: 'Pengguna UGC Marketing',
+    color: '#6dd58c',
+    text: 'Dulu tiap mau bikin konten harus nyuruh adek ngomong depan kamera, mood-moodan dia. Sekarang ga perlu lagi, [[videonya kayak orang review beneran.]] Temen gue aja ngira gue sewa talent wkwk',
+  },
+  {
+    name: 'Andrian Saputra',
+    role: 'Konten produk kerudung',
+    color: '#fdd663',
+    text: "Yang paling ngebantu itu bisa pakai foto produk sendiri, jadi [[kerudungnya beneran dipakai sama modelnya.]] Ga asal tempel. Pembeli pada nanya 'ini endorse siapa kak?' padahal AI semua 🤭",
+  },
+  {
+    name: 'Laela Rahmadapasha',
+    role: 'Pengguna UGC Marketing',
+    color: '#f28b82',
+    text: 'Gue paling males mikirin kalimat pembuka. Di tool ini udah dikasih hook 3 detik pertama, tinggal pilih. [[Views lumayan naik dibanding video gue yang lama,]] yang cuma slide foto doang.',
+  },
+  {
+    name: 'Ari Nugroho',
+    role: 'Bikin konten dari HP',
+    color: '#d7aefb',
+    text: 'Aku ngerjainnya pakai HP aja sambil nunggu anak tidur. [[Panduan Flow-nya enak, ada gambarnya,]] jadi ga bingung harus klik mana. Sempet mentok sekali, tanya ke WA langsung dibantu.',
+  },
+  {
+    name: 'Zainal Arifin',
+    role: 'Pegang konten klien',
+    color: '#78d9ec',
+    text: 'Fitur CSV-nya kepake banget buat gue. Klien kirim 20 produk, gue masukin sekaligus, prompt-nya jadi semua. [[Kerjaan yang biasanya 3 hari sekarang sehari kelar.]]',
+  },
+];
+
+function highlight(text: string): ReactNode {
+  return text.split(/(\[\[.*?\]\])/).map((part, i) =>
+    part.startsWith('[[') ? <mark key={i}>{part.slice(2, -2)}</mark> : <Fragment key={i}>{part}</Fragment>
+  );
 }
 
 const USE_CASES: UseCase[] = [
@@ -688,6 +734,27 @@ export function LandingPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className="ul-band ul-testi">
+        <div className="ul-wrap">
+          <span className="ul-kicker">Testimoni</span>
+          <h2>Kata yang sudah pakai</h2>
+          <div className="ul-tsm">
+            {TESTIMONIALS.map((t) => (
+              <figure key={t.name}>
+                <blockquote>{highlight(t.text)}</blockquote>
+                <figcaption>
+                  <i style={{ background: t.color }}>{t.name.charAt(0)}</i>
+                  <span>
+                    <b>{t.name}</b>
+                    <small>{t.role}</small>
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
       </section>
 

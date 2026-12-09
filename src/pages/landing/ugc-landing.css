@@ -242,6 +242,22 @@
 .ul-faq details[open] summary::after { content: '−'; }
 .ul-faq details p { padding: 0 0 18px; color: var(--ul-mute); }
 
+/* Testimoni: pita gelap, kartu putih; di HP digeser ke samping (scroll-snap), di layar lebar grid 3 kolom */
+.ul-testi { background: #111; }
+.ul-testi h2 { color: #fff; }
+.ul-testi .ul-kicker { color: var(--ul-acc); }
+.ul-tsm { display: grid; grid-auto-flow: column; grid-auto-columns: min(84%, 340px); gap: 14px; margin-top: 28px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; scrollbar-width: none; margin-inline: calc(-1 * max(5vw, 18px)); padding-inline: max(5vw, 18px); scroll-padding-inline: max(5vw, 18px); }
+.ul-tsm::-webkit-scrollbar { display: none; }
+.ul-tsm figure { scroll-snap-align: start; margin: 0; background: #fff; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+.ul-tsm blockquote { margin: 0; font-size: 15.5px; line-height: 1.6; color: #262626; }
+.ul-tsm blockquote::before { content: '\201C'; display: block; font-size: 44px; line-height: 0.7; font-weight: 800; color: var(--ul-acc-deep); margin-bottom: 6px; }
+.ul-tsm mark { background: var(--ul-acc); color: #111; font-weight: 700; padding: 0 0.15em; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ul-tsm figcaption { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.ul-tsm figcaption i { font-style: normal; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #111; flex: none; }
+.ul-tsm figcaption b { display: block; line-height: 1.2; }
+.ul-tsm figcaption small { color: var(--ul-mute); font-size: 13px; font-weight: 600; }
+@media (min-width: 860px) { .ul-tsm { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); overflow: visible; padding: 0; margin-inline: 0; } }
+
 /* Penutup & footer */
 .ul-final { text-align: center; background: #111; color: #fff; }
 .ul-final h2 { color: #fff; }
