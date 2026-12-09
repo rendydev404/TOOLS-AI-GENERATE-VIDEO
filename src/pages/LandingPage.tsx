@@ -172,43 +172,43 @@ interface UseCase {
   fit: string;
 }
 
-// Testimoni asli pengguna (teks apa adanya). [[...]] = kalimat yang disorot.
+// Testimoni pengguna (teks apa adanya). [[...]] = kalimat yang disorot.
 const TESTIMONIALS = [
   {
-    name: 'Ihda Asna',
-    role: 'Konten produk skincare',
+    name: 'Bagas Pratama',
+    role: 'Seller TikTok Shop',
     color: '#a8c7fa',
-    text: 'Jujur awalnya ragu karena gaptek banget. Ternyata tinggal isi nama produk, pilih-pilih doang, prompt-nya langsung jadi. Tempel di Flow, videonya keluar. [[Seminggu ini udah 12 video buat produk skincare]] 😭',
+    text: 'bagus bgt sih, [[gaperlu pindah2 web lagi]], langsung jadi videonya disini',
   },
   {
-    name: 'Dewi Aryani',
-    role: 'Pengguna UGC Marketing',
+    name: 'Siti Rahmawati',
+    role: 'Jualan produk skincare',
     color: '#6dd58c',
-    text: 'Dulu tiap mau bikin konten harus nyuruh adek ngomong depan kamera, mood-moodan dia. Sekarang ga perlu lagi, [[videonya kayak orang review beneran.]] Temen gue aja ngira gue sewa talent wkwk',
+    text: 'alhamdulillah kebantu banget buat jualan harian. [[lumayan bgt ngirit biaya endorse]] hehe',
   },
   {
-    name: 'Andrian Saputra',
-    role: 'Konten produk kerudung',
-    color: '#fdd663',
-    text: "Yang paling ngebantu itu bisa pakai foto produk sendiri, jadi [[kerudungnya beneran dipakai sama modelnya.]] Ga asal tempel. Pembeli pada nanya 'ini endorse siapa kak?' padahal AI semua 🤭",
-  },
-  {
-    name: 'Laela Rahmadapasha',
+    name: 'Dimas Saputra',
     role: 'Pengguna UGC Marketing',
+    color: '#fdd663',
+    text: 'cocok bgt buat yg mager syuting tp tetep butuh video tiap hari wkwk. [[simple, cepet, hasilnya jg oke buat iklan]]',
+  },
+  {
+    name: 'Dewi Anggraini',
+    role: 'Jualan online sendiri',
     color: '#f28b82',
-    text: 'Gue paling males mikirin kalimat pembuka. Di tool ini udah dikasih hook 3 detik pertama, tinggal pilih. [[Views lumayan naik dibanding video gue yang lama,]] yang cuma slide foto doang.',
+    text: 'alhamdulillah nemu ini, soalnya jualan sendiri gaada tim jd biasanya keteteran banget bikin konten. [[sekarang tiap malem tinggal generate beberapa video buat stok besok]], cepet bgt gak makan waktu',
   },
   {
-    name: 'Ari Nugroho',
-    role: 'Bikin konten dari HP',
+    name: 'Fitri Handayani',
+    role: 'Konten produk fashion',
     color: '#d7aefb',
-    text: 'Aku ngerjainnya pakai HP aja sambil nunggu anak tidur. [[Panduan Flow-nya enak, ada gambarnya,]] jadi ga bingung harus klik mana. Sempet mentok sekali, tanya ke WA langsung dibantu.',
+    text: 'bismillah moga makin laris jualannya. selama ini paling males kalo udah disuruh bikin video iklan soalnya gak pede depan kamera, [[pake ini bisa tetep rutin posting tanpa harus syuting sendiri]]',
   },
   {
-    name: 'Zainal Arifin',
-    role: 'Pegang konten klien',
+    name: 'Yusuf Hakim',
+    role: 'Pengguna UGC Marketing',
     color: '#78d9ec',
-    text: 'Fitur CSV-nya kepake banget buat gue. Klien kirim 20 produk, gue masukin sekaligus, prompt-nya jadi semua. [[Kerjaan yang biasanya 3 hari sekarang sehari kelar.]]',
+    text: 'jujur paling enak pake ini sih soalnya gak usah ribet pindah-pindah aplikasi lagi, [[dari ide sampe jadi videonya langsung beres di satu tempat]]. buat orang awam kayak saya juga gampang ngertinya',
   },
 ];
 
