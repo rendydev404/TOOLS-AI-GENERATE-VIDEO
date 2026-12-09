@@ -1,7 +1,9 @@
 //! Tautan dengan Member Area (akbaralatas.com):
 //! 1. SSO: tombol di Member Area membuka /api/auth/member-sso?t=<payload>.<tanda tangan>, langsung masuk tanpa login ulang.
 //! 2. Cek email: saat daftar/masuk, server bertanya ke Member Area apakah email ini membeli produk UGC Marketing.
-//! Keduanya memakai rahasia bersama MEMBER_SSO_SECRET (HMAC-SHA256). Pembeli dapat bonus sekali: 5 klip video + 5 gambar.
+//! 3. Pesanan: paket yang lunas dicatat di admin akbaralatas.com sebagai langganan (POST /api/ugc/order), supaya muncul di
+//!    daftar pesanan & notifikasi order Member Area seperti produk lain. Dicoba ulang sampai tercatat (order_sync_loop).
+//! Semuanya memakai rahasia bersama MEMBER_SSO_SECRET (HMAC-SHA256). Pembeli dapat bonus sekali: 5 klip video + 5 gambar.
 use crate::auth::{self, User, USER_COLUMNS};
 use crate::credits;
 use crate::error::ApiResult;
@@ -124,6 +126,119 @@ pub async fn ask_member_area(state: &AppState, email: &str) -> Option<bool> {
     body.get("buyer").and_then(|v| v.as_bool())
 }
 
+/// Pesanan dicatat ke Member Area bila alamat & rahasia bersama diisi.
+pub fn order_sync_enabled(state: &AppState) -> bool {
+    state.cfg.member_area_url.is_some() && state.cfg.member_secret.is_some()
+}
+
+/// Tanda tangan permintaan pesanan: hex(HMAC-SHA256(rahasia, "order:<ts>:<body>")). Sama dengan lib/ugc-order.js.
+pub fn sign_order(secret: &str, ts: i64, body: &str) -> String {
+    hex::encode(hmac_sha256(secret.as_bytes(), format!("order:{ts}:{body}").as_bytes()))
+}
+
+type SyncRow = (String, String, i32, i32, Option<String>, Option<chrono::DateTime<chrono::Utc>>, String, String);
+
+/// Isi permintaan untuk satu pesanan lunas. None = pesanan tidak ada / belum lunas.
+async fn order_payload(state: &AppState, order_id: &str) -> Result<Option<serde_json::Value>, sqlx::Error> {
+    let row: Option<SyncRow> = sqlx::query_as(
+        "SELECT o.id, o.package_id, o.credits, o.amount_idr, o.pay_method, o.paid_at, u.email, u.name \
+         FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1 AND o.status = 'paid'",
+    )
+    .bind(order_id)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((id, package_id, order_credits, amount, pay_method, paid_at, email, name)) = row else { return Ok(None) };
+    let pkg = credits::find_package(&state.packages, &package_id);
+    let method_name = pay_method
+        .as_deref()
+        .and_then(|m| crate::config::PAYMENT_METHODS.iter().find(|p| p.id == m))
+        .map(|p| p.name.to_string())
+        .unwrap_or_default();
+    Ok(Some(serde_json::json!({
+        "id": id,
+        "packageId": package_id,
+        "packageName": pkg.as_ref().map(|p| p.name.clone()).unwrap_or_else(|| package_id.clone()),
+        "credits": order_credits,
+        "days": pkg.as_ref().map(|p| p.days).unwrap_or(30),
+        "amount": amount,
+        "email": email,
+        "name": name,
+        "method": pay_method.unwrap_or_default(),
+        "methodName": method_name,
+        "paidAt": paid_at.map(|t| t.to_rfc3339()),
+        "appUrl": state.cfg.app_url,
+    })))
+}
+
+/// Catat satu pesanan lunas di Member Area. true = tercatat (baru atau sudah ada sebelumnya).
+pub async fn push_order(state: &AppState, order_id: &str) -> bool {
+    let (Some(base), Some(secret)) = (&state.cfg.member_area_url, &state.cfg.member_secret) else { return false };
+    let body = match order_payload(state, order_id).await {
+        Ok(Some(v)) => v.to_string(),
+        Ok(None) => return false,
+        Err(err) => {
+            tracing::warn!(error = %err, order_id, "pesanan untuk Member Area tidak bisa dibaca");
+            return false;
+        }
+    };
+    let ts = chrono::Utc::now().timestamp();
+    let res = state
+        .http
+        .post(format!("{base}/api/ugc/order"))
+        .header("content-type", "application/json")
+        .header("x-ugc-ts", ts.to_string())
+        .header("x-ugc-sig", sign_order(secret, ts, &body))
+        .body(body)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await;
+    match res {
+        Ok(r) if r.status().is_success() => {
+            if let Err(err) = sqlx::query("UPDATE orders SET member_synced_at = now() WHERE id = $1").bind(order_id).execute(&state.db).await {
+                tracing::warn!(error = %err, order_id, "tanda tercatat di Member Area gagal disimpan");
+            }
+            tracing::info!(order_id, "pesanan tercatat di Member Area");
+            true
+        }
+        Ok(r) => {
+            tracing::warn!(status = %r.status(), order_id, "Member Area menolak pesanan");
+            false
+        }
+        Err(err) => {
+            tracing::warn!(error = %err, order_id, "Member Area tidak terjangkau");
+            false
+        }
+    }
+}
+
+/// Pesanan lunas 30 hari terakhir yang belum tercatat di Member Area dicoba lagi tiap 5 menit
+/// (Member Area sedang deploy / gangguan jaringan). Indeks parsial orders_member_unsynced_idx.
+pub async fn order_sync_loop(state: AppState) {
+    if !order_sync_enabled(&state) {
+        return;
+    }
+    let mut tick = tokio::time::interval(Duration::from_secs(300));
+    loop {
+        tick.tick().await;
+        let ids: Vec<String> = match sqlx::query_scalar(
+            "SELECT id FROM orders WHERE status = 'paid' AND member_synced_at IS NULL AND paid_at > now() - interval '30 days' \
+             AND paid_at < now() - interval '1 minute' ORDER BY paid_at LIMIT 20",
+        )
+        .fetch_all(&state.db)
+        .await
+        {
+            Ok(v) => v,
+            Err(err) => {
+                tracing::warn!(error = %err, "cek pesanan belum tercatat di Member Area gagal");
+                continue;
+            }
+        };
+        for id in ids {
+            push_order(&state, &id).await;
+        }
+    }
+}
+
 /// Perbarui status pembeli Member Area. `force` = cek walau baru saja dicek.
 pub async fn refresh_member_status(state: &AppState, user: User, force: bool) -> User {
     if user.member_area_buyer {
@@ -168,5 +283,12 @@ mod tests {
         tampered.replace_range(0..2, "ey");
         assert!(verify_sso_token("rahasia", &tampered, now).is_err() || tampered == t);
         assert_eq!(verify_sso_token("rahasia", "tanpa-titik", now), Err("format"));
+    }
+
+    #[test]
+    fn tanda_tangan_pesanan_sama_dengan_member_area() {
+        // Nilai dari crypto.createHmac('sha256','rahasia').update('order:1700000000:{"id":"UGC-1"}').digest('hex') di Node
+        assert_eq!(sign_order("rahasia", 1_700_000_000, r#"{"id":"UGC-1"}"#), "50fffa00a4722137bff3173e0dabb55f289163658e798fece504e078167d2997");
+        assert_eq!(sign_order("rahasia", 1_700_000_000, "x").len(), 64);
     }
 }

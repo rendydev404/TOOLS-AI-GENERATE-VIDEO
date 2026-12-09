@@ -169,6 +169,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(cleanup_loop(db));
     tokio::spawn(payments::reconcile_loop(state.clone()));
     tokio::spawn(generate::reconcile_loop(state.clone()));
+    tokio::spawn(member::order_sync_loop(state.clone()));
     // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.
     tokio::task::spawn_blocking(|| auth::dummy_hash().len());
 

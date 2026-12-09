@@ -1,7 +1,7 @@
-//! Kirim email transaksi (lunas, lupa password, notifikasi admin) lewat SMTP — sama dengan akbaralatas.com
-//! (Resend SMTP, pengirim info@akbaralatas.com). Tampilan HTML diadaptasi dari lib/mail.js Member Area:
-//! putih, satu warna aksen, garis tipis, tabel + gaya inline supaya rapi di Gmail, Outlook, dan HP.
-//! Tanpa SMTP_HOST, isi email ditulis ke log (untuk pengembangan).
+//! Kirim email transaksi (terima kasih, lupa password, notifikasi admin) lewat SMTP yang sama dengan akbaralatas.com
+//! (Resend SMTP, pengirim info@akbaralatas.com). Tampilan memakai design system UGC Marketing (meniru Google Flow):
+//! latar hitam, kartu abu gelap bersudut 24px, garis tipis, tombol pil putih, font Google Sans, bobot 400/500.
+//! Semua gaya inline + tabel supaya rapi di Gmail, Apple Mail, Outlook, dan HP. Tanpa SMTP_HOST, isi email ditulis ke log.
 use crate::state::AppState;
 use lettre::message::{header, Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
@@ -12,24 +12,32 @@ pub const APP_NAME: &str = "UGC Marketing";
 /// Isi email. Selain heading & lines, semua opsional.
 #[derive(Default, Clone, Debug)]
 pub struct Email {
+    /// Label kecil di atas judul (mis. "Pembayaran berhasil"), tampil sebagai pil hijau.
+    pub badge: String,
     pub heading: String,
     pub preheader: String,
     pub lines: Vec<String>,
-    /// Rincian pesanan: (label, nilai).
+    /// Rincian: (label, nilai).
     pub summary: Vec<(String, String)>,
-    /// Tombol: (label, url). Tombol pertama tampil sebagai tombol utama.
+    /// Tombol: (label, url). Tombol pertama = pil putih (utama), sisanya pil bergaris.
     pub buttons: Vec<(String, String)>,
     pub note: String,
+    /// Logo (PNG). Kosong = diisi otomatis {APP_URL}/email/logo.png saat dikirim; tanpa itu tampil tanda huruf "U".
+    pub logo_url: String,
 }
 
-const BG: &str = "#F4F5F7";
-const CARD: &str = "#FFFFFF";
-const INK: &str = "#111827";
-const BODY: &str = "#374151";
-const MUTED: &str = "#6B7280";
-const LINE: &str = "#E5E7EB";
-const ACCENT: &str = "#1D4ED8";
-const FONT: &str = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+// Token warna dari src/index.css (versi solid, karena warna transparan tidak konsisten di klien email).
+const CANVAS: &str = "#000000";
+const SURFACE: &str = "#161718";
+const SUBTLE: &str = "#1F2021";
+const LINE: &str = "#2C2D2F";
+const STRONG: &str = "#45474A";
+const INK: &str = "#FFFFFF";
+const BODY: &str = "#C4C7CA";
+const MUTED: &str = "#8E9196";
+const ACCENT: &str = "#A8C7FA";
+const SUCCESS: &str = "#6DD58C";
+const FONT: &str = "'Google Sans','Google Sans Text',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
 
 fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -47,15 +55,10 @@ fn esc(s: &str) -> String {
 }
 
 fn button_html(label: &str, url: &str, primary: bool) -> String {
-    let style = if primary {
-        format!("background:{ACCENT};border:1px solid {ACCENT};color:#ffffff")
-    } else {
-        format!("background:#ffffff;border:1px solid #D1D5DB;color:{INK}")
-    };
-    let cell_bg = if primary { ACCENT } else { "#ffffff" };
+    let (bg, color, border) = if primary { (INK, "#111111", INK) } else { (SURFACE, INK, STRONG) };
     format!(
-        "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0\"><tr><td style=\"border-radius:6px;background:{cell_bg}\">\
-<a href=\"{url}\" target=\"_blank\" style=\"display:inline-block;padding:12px 20px;border-radius:6px;font-family:{FONT};font-size:15px;font-weight:600;line-height:20px;text-decoration:none;{style}\">{label}</a></td></tr></table>",
+        "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0\"><tr><td bgcolor=\"{bg}\" style=\"border-radius:999px;background:{bg};border:1px solid {border}\">\
+<a href=\"{url}\" target=\"_blank\" style=\"display:inline-block;padding:13px 26px;border-radius:999px;font-family:{FONT};font-size:15px;font-weight:500;line-height:20px;color:{color};text-decoration:none\">{label}</a></td></tr></table>",
         url = esc(url),
         label = esc(label),
     )
@@ -63,7 +66,12 @@ fn button_html(label: &str, url: &str, primary: bool) -> String {
 
 /// Teks polos + HTML dari isi email.
 pub fn render(e: &Email) -> (String, String) {
-    let mut text = vec![e.heading.clone(), String::new()];
+    let mut text = Vec::new();
+    if !e.badge.is_empty() {
+        text.push(e.badge.clone());
+    }
+    text.push(e.heading.clone());
+    text.push(String::new());
     text.extend(e.lines.iter().cloned());
     if !e.summary.is_empty() {
         text.push(String::new());
@@ -81,8 +89,21 @@ pub fn render(e: &Email) -> (String, String) {
     text.push(format!("— {APP_NAME}"));
     let text = text.join("\n");
 
-    let p = |t: &str| format!("<p style=\"margin:0 0 16px;font-family:{FONT};font-size:15px;line-height:24px;color:{BODY}\">{}</p>", esc(t));
-    let divider = format!("<tr><td style=\"padding:0 32px\"><div style=\"height:1px;line-height:1px;font-size:0;background:{LINE}\">&nbsp;</div></td></tr>");
+    let p = |t: &str| format!("<p style=\"margin:0 0 14px;font-family:{FONT};font-size:15px;line-height:24px;color:{BODY}\">{}</p>", esc(t));
+    let logo = if e.logo_url.is_empty() {
+        format!("<td width=\"36\" height=\"36\" align=\"center\" bgcolor=\"{INK}\" style=\"width:36px;height:36px;border-radius:10px;background:{INK};font-family:{FONT};font-size:17px;font-weight:600;color:#111111\">U</td>")
+    } else {
+        format!("<td width=\"36\" style=\"width:36px\"><img src=\"{}\" width=\"36\" height=\"36\" alt=\"\" style=\"display:block;width:36px;height:36px;border:0;border-radius:10px\"></td>", esc(&e.logo_url))
+    };
+    let badge = if e.badge.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 20px\"><tr><td bgcolor=\"#13261A\" style=\"border-radius:999px;background:#13261A;padding:6px 12px 6px 10px;font-family:{FONT};font-size:12.5px;line-height:16px;font-weight:500;color:{SUCCESS}\">\
+<span style=\"display:inline-block;width:7px;height:7px;border-radius:7px;background:{SUCCESS};margin-right:7px;vertical-align:1px\"></span>{}</td></tr></table>",
+            esc(&e.badge)
+        )
+    };
     let summary = if e.summary.is_empty() {
         String::new()
     } else {
@@ -93,16 +114,16 @@ pub fn render(e: &Email) -> (String, String) {
             .map(|(i, (k, v))| {
                 let top = if i > 0 { format!("border-top:1px solid {LINE};") } else { String::new() };
                 format!(
-                    "<tr><td style=\"padding:8px 0;{top}font-family:{FONT};font-size:14px;line-height:20px;color:{MUTED}\">{}</td>\
-<td align=\"right\" style=\"padding:8px 0;{top}font-family:{FONT};font-size:14px;line-height:20px;font-weight:500;color:{INK}\">{}</td></tr>",
+                    "<tr><td style=\"padding:10px 0;{top}font-family:{FONT};font-size:14px;line-height:20px;color:{MUTED}\">{}</td>\
+<td align=\"right\" style=\"padding:10px 0;{top}font-family:{FONT};font-size:14px;line-height:20px;font-weight:500;color:{INK}\">{}</td></tr>",
                     esc(k),
                     esc(v)
                 )
             })
             .collect();
         format!(
-            "{divider}<tr><td style=\"padding:24px 32px\"><div style=\"margin:0 0 12px;font-family:{FONT};font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:{MUTED}\">Rincian pesanan</div>\
-<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">{rows}</table></td></tr>"
+            "<tr><td class=\"px\" style=\"padding:6px 36px 4px\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" bgcolor=\"{SUBTLE}\" style=\"background:{SUBTLE};border-radius:16px\"><tr><td style=\"padding:8px 20px\">\
+<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">{rows}</table></td></tr></table></td></tr>"
         )
     };
     let buttons = if e.buttons.is_empty() {
@@ -114,31 +135,41 @@ pub fn render(e: &Email) -> (String, String) {
             .enumerate()
             .map(|(i, (l, u))| format!("<div style=\"margin:{} 0 0\">{}</div>", if i > 0 { "10px" } else { "0" }, button_html(l, u, i == 0)))
             .collect();
-        let fallback: String = e
+        format!("<tr><td class=\"px\" style=\"padding:18px 36px 8px\">{list}</td></tr>")
+    };
+    let fallback = if e.buttons.is_empty() {
+        String::new()
+    } else {
+        let links = e
             .buttons
             .iter()
-            .map(|(l, u)| format!("{}: <a href=\"{}\" style=\"color:{ACCENT};word-break:break-all\">{}</a>", esc(l), esc(u), esc(u)))
+            .map(|(l, u)| format!("{}: <a href=\"{}\" style=\"color:{ACCENT};text-decoration:none;word-break:break-all\">{}</a>", esc(l), esc(u), esc(u)))
             .collect::<Vec<_>>()
             .join("<br>");
-        format!(
-            "{divider}<tr><td style=\"padding:24px 32px\">{list}</td></tr>\
-{divider}<tr><td style=\"padding:20px 32px 28px;font-family:{FONT};font-size:12px;line-height:18px;color:{MUTED}\">Tombol tidak berfungsi? Salin tautan berikut ke browser:<br>{fallback}</td></tr>"
-        )
+        format!("<tr><td class=\"px\" style=\"padding:20px 36px 0;font-family:{FONT};font-size:12px;line-height:18px;color:{MUTED}\">Tombol tidak bisa diklik? Buka tautan ini:<br>{links}</td></tr>")
     };
-    let tail = if e.buttons.is_empty() { "<tr><td style=\"padding:0 0 16px\"></td></tr>" } else { "" };
-    let note = if e.note.is_empty() { String::new() } else { format!("{}<br>", esc(&e.note)) };
+    let note = if e.note.is_empty() {
+        String::new()
+    } else {
+        format!("<tr><td class=\"px\" style=\"padding:20px 36px 0\"><div style=\"height:1px;line-height:1px;font-size:0;background:{LINE}\">&nbsp;</div></td></tr>\
+<tr><td class=\"px\" style=\"padding:16px 36px 0;font-family:{FONT};font-size:13px;line-height:20px;color:{MUTED}\">{}</td></tr>", esc(&e.note))
+    };
     let pre = if e.preheader.is_empty() { e.lines.first().cloned().unwrap_or_else(|| e.heading.clone()) } else { e.preheader.clone() };
     let html = format!(
-        "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light\"><title>{heading}</title></head>\
-<body style=\"margin:0;padding:0;background:{BG}\">\
-<div style=\"display:none;max-height:0;overflow:hidden;opacity:0\">{pre}</div>\
-<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:{BG}\"><tr><td align=\"center\" style=\"padding:32px 12px\">\
+        "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
+<meta name=\"color-scheme\" content=\"dark\"><meta name=\"supported-color-schemes\" content=\"dark\"><title>{heading}</title>\
+<link href=\"https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&amp;display=swap\" rel=\"stylesheet\">\
+<style>:root{{color-scheme:dark}}@media (max-width:600px){{.px{{padding-left:22px!important;padding-right:22px!important}}}}</style></head>\
+<body bgcolor=\"{CANVAS}\" style=\"margin:0;padding:0;background:{CANVAS}\">\
+<div style=\"display:none;max-height:0;overflow:hidden;opacity:0;color:{CANVAS}\">{pre}</div>\
+<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" bgcolor=\"{CANVAS}\" style=\"background:{CANVAS}\"><tr><td align=\"center\" style=\"padding:36px 12px 40px\">\
 <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width:560px\">\
-<tr><td style=\"padding:0 4px 16px;font-family:{FONT};font-size:16px;font-weight:700;letter-spacing:-.2px;color:{INK}\">{app}</td></tr>\
-<tr><td><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:{CARD};border:1px solid {LINE};border-radius:8px\">\
-<tr><td style=\"padding:32px 32px 8px\"><h1 style=\"margin:0 0 16px;font-family:{FONT};font-size:22px;line-height:30px;font-weight:600;color:{INK}\">{heading}</h1>{lines}</td></tr>\
-{summary}{buttons}{tail}</table></td></tr>\
-<tr><td style=\"padding:20px 4px 0;font-family:{FONT};font-size:12px;line-height:18px;color:{MUTED}\">{note}&copy; {app} · akbaralatas.com</td></tr>\
+<tr><td style=\"padding:0 6px 20px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>{logo}\
+<td style=\"padding-left:12px;font-family:{FONT};font-size:17px;font-weight:500;letter-spacing:-.2px;color:{INK}\">{app}</td></tr></table></td></tr>\
+<tr><td><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" bgcolor=\"{SURFACE}\" style=\"background:{SURFACE};border:1px solid {LINE};border-radius:24px\">\
+<tr><td class=\"px\" style=\"padding:36px 36px 6px\">{badge}<h1 style=\"margin:0 0 14px;font-family:{FONT};font-size:26px;line-height:34px;font-weight:500;letter-spacing:-.3px;color:{INK}\">{heading}</h1>{lines}</td></tr>\
+{summary}{buttons}{fallback}{note}<tr><td style=\"padding:0 0 32px\"></td></tr></table></td></tr>\
+<tr><td style=\"padding:22px 6px 0;font-family:{FONT};font-size:12px;line-height:18px;color:{MUTED}\">&copy; {app} · akbaralatas.com</td></tr>\
 </table></td></tr></table></body></html>",
         heading = esc(&e.heading),
         pre = esc(&pre),
@@ -150,7 +181,11 @@ pub fn render(e: &Email) -> (String, String) {
 
 /// Kirim satu email. Gagal = dicatat di log (tidak menggagalkan proses pemanggil).
 pub async fn send(state: &AppState, to: &str, subject: &str, email: &Email) -> bool {
-    let (text, html) = render(email);
+    let mut email = email.clone();
+    if email.logo_url.is_empty() && state.cfg.app_url.starts_with("https://") {
+        email.logo_url = format!("{}/email/logo.png", state.cfg.app_url);
+    }
+    let (text, html) = render(&email);
     let Some(smtp) = state.cfg.smtp.clone() else {
         tracing::info!(to, subject, body = %text, "SMTP belum diisi: email tidak dikirim (isi di log)");
         return false;
@@ -222,7 +257,7 @@ mod tests {
         assert!(text.contains("Mulai bikin video: https://ugc.test/buat?a=1&b=2"));
         assert!(html.contains("Halo &lt;Ani&gt; &amp; kawan"));
         assert!(html.contains("href=\"https://ugc.test/buat?a=1&amp;b=2\""));
-        assert!(html.contains("Rincian pesanan"));
+        assert!(html.contains(">U</td>"), "tanpa logo: tanda huruf");
         assert!(!html.contains("<Ani>"));
     }
 }

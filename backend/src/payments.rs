@@ -356,6 +356,13 @@ pub async fn mark_paid(state: &AppState, order_id: &str, payment_type: Option<&s
     if let Err(err) = send_paid_emails(state, order_id).await {
         tracing::warn!(error = %err, order_id, "email pesanan lunas gagal disiapkan");
     }
+    // Catat di admin akbaralatas.com (notifikasi order seperti produk lain). Gagal = dicoba ulang member::order_sync_loop.
+    if crate::member::order_sync_enabled(state) {
+        let (state, id) = (state.clone(), order_id.to_string());
+        tokio::spawn(async move {
+            crate::member::push_order(&state, &id).await;
+        });
+    }
     Ok(true)
 }
 
@@ -380,64 +387,55 @@ fn tanggal_wib(t: chrono::DateTime<chrono::Utc>) -> String {
 
 pub struct PaidEmail<'a> {
     pub app_url: &'a str,
-    pub hello: &'a str,
-    pub package: &'a str,
+    /// Nama depan pembeli (boleh kosong).
+    pub first_name: &'a str,
     pub credits: i32,
-    pub valid: Option<&'a str>,
-    pub summary: Vec<(String, String)>,
+    pub order_id: &'a str,
 }
 
-/// Isi email "Pembayaran berhasil" untuk pembeli.
+/// Email ke pembeli setelah lunas: hanya ucapan terima kasih + selamat membuat video (permintaan pemilik, 2026-12-09).
+/// Rincian pesanan & notifikasi penjualan ada di admin akbaralatas.com (lib/ugc-order.js di Member Area).
 pub fn paid_email(p: &PaidEmail) -> mail::Email {
+    let name = p.first_name.trim();
     mail::Email {
-        heading: "Pembayaran berhasil".into(),
-        preheader: format!("{} kredit sudah masuk ke akunmu. Yuk langsung bikin video.", p.credits),
+        badge: "Pembayaran berhasil".into(),
+        heading: if name.is_empty() { "Terima kasih!".into() } else { format!("Terima kasih, {name}!") },
+        preheader: "Terima kasih sudah berlangganan UGC Marketing. Selamat membuat video!".into(),
         lines: vec![
-            format!("{}, pembayaranmu sudah kami terima. Makasih sudah beli Paket {}!", p.hello, p.package),
-            format!(
-                "{} kredit sudah masuk ke akun UGC Marketing kamu{}. 1 kredit = 1 video AI, atau tukar jadi foto produk ala studio.",
-                p.credits,
-                p.valid.map(|v| format!(" dan berlaku sampai {v}")).unwrap_or_default()
-            ),
+            "Terima kasih sudah berlangganan UGC Marketing. Pembayaranmu sudah kami terima.".into(),
+            format!("{} kredit sudah masuk ke akunmu. Selamat membuat video, semoga jualannya makin laris!", p.credits),
         ],
-        summary: p.summary.clone(),
-        buttons: vec![("Mulai bikin video".into(), format!("{}/mulai", p.app_url)), ("Lihat saldo kredit".into(), format!("{}/kredit", p.app_url))],
-        note: "Email ini masuk folder Spam? Klik \"Bukan spam\" supaya email berikutnya masuk Inbox. Ada kendala? Balas email ini atau chat WhatsApp kami di 0821-2638-792.".into(),
+        buttons: vec![("Mulai bikin video".into(), format!("{}/mulai", p.app_url))],
+        note: format!("No. pesanan {}. Ada pertanyaan? Cukup balas email ini.", p.order_id),
+        ..Default::default()
     }
 }
 
-/// Email "Pembayaran berhasil" ke pembeli dan "Penjualan baru" ke admin (gaya sama dengan akbaralatas.com).
+/// Email terima kasih ke pembeli. Notifikasi penjualan untuk admin dikirim Member Area akbaralatas.com setelah pesanan
+/// tercatat di sana (member::push_order); email admin dari sini hanya bila tautan Member Area belum diatur.
 async fn send_paid_emails(state: &AppState, order_id: &str) -> Result<(), sqlx::Error> {
-    type Row = (String, String, String, i32, i32, Option<String>, Option<String>, Option<chrono::DateTime<chrono::Utc>>);
+    type Row = (String, String, String, i32, i32, Option<String>, Option<String>);
     let row: Option<Row> = sqlx::query_as(
-        "SELECT u.email, u.name, o.package_id, o.credits, o.amount_idr, o.pay_method, o.payment_type, g.expires_at          FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN credit_grants g ON g.order_id = o.id WHERE o.id = $1",
+        "SELECT u.email, u.name, o.package_id, o.credits, o.amount_idr, o.pay_method, o.payment_type FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1",
     )
     .bind(order_id)
     .fetch_optional(&state.db)
     .await?;
-    let Some((email, name, package_id, order_credits, amount, pay_method, payment_type, expires)) = row else { return Ok(()) };
-    let pkg_name = credits::find_package(&state.packages, &package_id).map(|p| p.name).unwrap_or_else(|| package_id.clone());
-    let method = pay_method
-        .as_deref()
-        .and_then(|m| PAYMENT_METHODS.iter().find(|p| p.id == m).map(|p| p.name.to_string()))
-        .or(payment_type)
-        .unwrap_or_else(|| "-".into());
-    let hello = if name.trim().is_empty() { "Halo".to_string() } else { format!("Halo {}", name.trim()) };
-    let valid = expires.map(tanggal_wib);
-    let mut summary = vec![
-        ("Paket".to_string(), format!("Paket {pkg_name}")),
-        ("Kredit".to_string(), format!("{order_credits} video AI")),
-        ("Metode bayar".to_string(), method.clone()),
-        ("Total bayar".to_string(), rupiah(amount as i64)),
-        ("No. pesanan".to_string(), order_id.to_string()),
-    ];
-    if let Some(v) = &valid {
-        summary.push(("Kredit berlaku sampai".to_string(), v.clone()));
-    }
+    let Some((email, name, package_id, order_credits, amount, pay_method, payment_type)) = row else { return Ok(()) };
     let app = &state.cfg.app_url;
-    let buyer = PaidEmail { app_url: app, hello: &hello, package: &pkg_name, credits: order_credits, valid: valid.as_deref(), summary };
-    mail::send_bg(state, email.clone(), format!("Pembayaran berhasil: Paket {pkg_name} — pesanan {order_id}"), paid_email(&buyer));
+    let first_name = name.split_whitespace().next().unwrap_or("").to_string();
+    let buyer = PaidEmail { app_url: app, first_name: &first_name, credits: order_credits, order_id };
+    mail::send_bg(state, email.clone(), "Terima kasih, selamat membuat video!".into(), paid_email(&buyer));
+    if crate::member::order_sync_enabled(state) {
+        return Ok(());
+    }
     if let Some(admin) = state.cfg.notify_email.clone() {
+        let pkg_name = credits::find_package(&state.packages, &package_id).map(|p| p.name).unwrap_or_else(|| package_id.clone());
+        let method = pay_method
+            .as_deref()
+            .and_then(|m| PAYMENT_METHODS.iter().find(|p| p.id == m).map(|p| p.name.to_string()))
+            .or(payment_type)
+            .unwrap_or_else(|| "-".into());
         mail::send_bg(
             state,
             admin,
@@ -586,24 +584,14 @@ mod tests {
     /// EMAIL_PREVIEW_DIR=<folder> cargo test pratinjau_email -> tulis HTML email untuk dicek di browser.
     #[test]
     fn pratinjau_email() {
-        let paid = paid_email(&PaidEmail {
-            app_url: "https://studioflow.akbaralatas.com",
-            hello: "Halo Ani",
-            package: "Laris",
-            credits: 150,
-            valid: Some("7 Januari 2027"),
-            summary: vec![
-                ("Paket".into(), "Paket Laris".into()),
-                ("Kredit".into(), "150 video AI".into()),
-                ("Metode bayar".into(), "QRIS".into()),
-                ("Total bayar".into(), rupiah(149_000)),
-                ("No. pesanan".into(), "UGC-261208-8A1F2".into()),
-                ("Kredit berlaku sampai".into(), "7 Januari 2027".into()),
-            ],
-        });
+        let mut paid = paid_email(&PaidEmail { app_url: "https://studioflow.akbaralatas.com", first_name: "Ani", credits: 150, order_id: "UGC-261208-8A1F2" });
+        paid.logo_url = "https://studioflow.akbaralatas.com/email/logo.png".into();
         let reset = crate::auth::reset_email("Halo Ani", "ganti password", "https://studioflow.akbaralatas.com/reset-password?token=abc");
         let (text, html) = mail::render(&paid);
-        assert!(text.contains("150 kredit sudah masuk") && html.contains("Rp149.000") && html.contains("/mulai"));
+        assert!(text.contains("Terima kasih, Ani!") && text.contains("150 kredit sudah masuk") && text.contains("Selamat membuat video"));
+        assert!(html.contains("/mulai") && html.contains("/email/logo.png") && html.contains("Pembayaran berhasil"));
+        // Hanya ucapan terima kasih: tanpa rincian pesanan / harga / tombol lain
+        assert!(!html.contains("Rp") && paid.buttons.len() == 1 && paid.summary.is_empty());
         assert!(mail::render(&reset).0.contains("berlaku 60 menit"));
         if let Ok(dir) = std::env::var("EMAIL_PREVIEW_DIR") {
             std::fs::write(format!("{dir}/email-lunas.html"), html).unwrap();
