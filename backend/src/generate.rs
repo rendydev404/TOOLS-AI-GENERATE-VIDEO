@@ -249,6 +249,15 @@ pub async fn reconcile_loop(state: AppState) {
         if let Err(err) = refresh_active(&state, None, 100).await {
             tracing::warn!(error = %err, "cek video berjalan gagal");
         }
+        // Salin video yang baru selesai ke database (dilihat admin, 72 jam), lalu buang yang sudah lewat.
+        if let Err(err) = crate::files::archive_videos(&state).await {
+            tracing::warn!(error = %err, "simpan salinan video gagal");
+        }
+        match crate::files::purge(&state.db).await {
+            Ok(n) if n > 0 => tracing::info!(files = n, "salinan hasil lewat 72 jam dihapus"),
+            Ok(_) => {}
+            Err(err) => tracing::warn!(error = %err, "hapus salinan lama gagal"),
+        }
     }
 }
 
@@ -354,6 +363,9 @@ pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): Cu
                 .bind(img.url.as_deref().filter(|u| u.starts_with("https://")))
                 .execute(&state.db)
                 .await?;
+            if let Err(err) = crate::files::save(&state.db, job_id, img.mime, &img.bytes).await {
+                tracing::warn!(job = job_id, error = %err, "simpan salinan gambar gagal");
+            }
             let balance = credits::balance(&state.db, user.id).await?;
             Ok(Json(json!({
                 "ok": true,

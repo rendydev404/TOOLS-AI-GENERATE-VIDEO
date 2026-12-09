@@ -972,6 +972,7 @@ struct JobRow {
     created_at: DateTime<Utc>,
     finished_at: Option<DateTime<Utc>>,
     submitted: bool,
+    stored_until: Option<DateTime<Utc>>,
 }
 
 /// Daftar semua generate (atau milik satu pengguna), terbaru dulu. Filter jenis/status/kata kunci
@@ -999,8 +1000,10 @@ pub async fn list_jobs(State(state): State<AppState>, _a: AdminUser, Query(q): Q
     }
     let rows: Vec<JobRow> = sqlx::query_as(concat!(
         "SELECT j.id, j.user_id, u.email, u.name, j.kind, j.purpose, j.engine, j.credits, j.state, j.error, j.refunded, \
-                j.prompt, j.params, j.result_url, j.created_at, j.finished_at, j.upstream_id NOT LIKE 'pending-%' AS submitted \
-         FROM gen_jobs j JOIN users u ON u.id = j.user_id WHERE ",
+                j.prompt, j.params, j.result_url, j.created_at, j.finished_at, j.upstream_id NOT LIKE 'pending-%' AS submitted, \
+                f.expires_at AS stored_until \
+         FROM gen_jobs j JOIN users u ON u.id = j.user_id \
+         LEFT JOIN job_files f ON f.job_id = j.id AND f.expires_at > now() WHERE ",
         filter!(),
         " ORDER BY j.id DESC LIMIT $5 OFFSET $6"
     ))
@@ -1025,20 +1028,26 @@ pub async fn list_jobs(State(state): State<AppState>, _a: AdminUser, Query(q): Q
         "jobs": rows.iter().map(|r| {
             // File Omni dihapus Nexabot 30 menit setelah selesai; Veo tidak diketahui, jadi dicoba saja.
             let expires_at = (r.engine == "omni").then(|| r.finished_at.map(|f| f + ChronoDuration::minutes(30))).flatten();
-            let playable = r.kind == "video" && r.state == "done" && r.submitted && expires_at.is_none_or(|e| e > now);
+            let stored = r.stored_until.is_some();
+            let playable = r.kind == "video" && r.state == "done" && (stored || (r.submitted && expires_at.is_none_or(|e| e > now)));
             json!({
                 "id": r.id, "userId": r.user_id, "email": r.email, "name": r.name, "kind": r.kind, "purpose": r.purpose,
                 "engine": r.engine, "credits": r.credits, "state": r.state, "error": r.error, "refunded": r.refunded,
                 "prompt": r.prompt, "params": r.params, "resultUrl": r.result_url, "createdAt": r.created_at,
                 "finishedAt": r.finished_at, "expiresAt": expires_at, "playable": playable,
+                "stored": stored, "storedUntil": r.stored_until,
             })
         }).collect::<Vec<_>>(),
         "total": total, "page": page, "pageSize": page_size,
     })))
 }
 
-/// Putar video hasil generate pengguna mana pun (selama file masih ada di Nexabot).
+/// File hasil generate pengguna mana pun: salinan di database (72 jam) bila ada; kalau tidak, video langsung dari
+/// Nexabot selama file di sana masih ada.
 pub async fn job_file(State(state): State<AppState>, _a: AdminUser, Path(id): Path<i64>, headers: HeaderMap) -> ApiResult<Response> {
+    if let Some(res) = crate::files::serve(&state, id, &headers).await? {
+        return Ok(res);
+    }
     let row: Option<(String, String, String)> =
         sqlx::query_as("SELECT kind, engine, upstream_id FROM gen_jobs WHERE id = $1 AND state = 'done'").bind(id).fetch_optional(&state.db).await?;
     let (kind, engine, upstream) = row.ok_or_else(|| AppError::not_found("Video tidak ditemukan."))?;

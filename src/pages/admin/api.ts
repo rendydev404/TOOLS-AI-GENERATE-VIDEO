@@ -153,8 +153,11 @@ export interface AdminJob {
   createdAt: string;
   finishedAt: string | null;
   expiresAt: string | null;
-  /** Video selesai dan file kemungkinan masih ada di layanan AI. */
+  /** Video selesai dan file bisa diputar (salinan di server atau masih ada di layanan AI). */
   playable: boolean;
+  /** Ada salinan file di server (disimpan 72 jam). */
+  stored: boolean;
+  storedUntil: string | null;
 }
 
 export interface JobsFilter {

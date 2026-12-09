@@ -44,11 +44,17 @@ function paramsText(job: AdminJob): string {
   return parts.join(' · ');
 }
 
+/** Salinan di server (72 jam) dulu; kalau tidak ada, tautan hasil dari layanan AI. */
+const imageSrc = (job: AdminJob) => (job.stored ? adminApi.jobFileUrl(job.id) : job.resultUrl);
+
+const NO_FILE = 'File tidak ada lagi: dibuat sebelum penyimpanan 72 jam aktif, atau sudah lewat 72 jam.';
+
 function Thumb({ job, size = 56 }: { job: AdminJob; size?: number }) {
   const [broken, setBroken] = useState(false);
   const style = { width: size, height: size };
-  if (job.kind === 'image' && job.resultUrl && !broken) {
-    return <img src={job.resultUrl} alt="" loading="lazy" onError={() => setBroken(true)} className="shrink-0 rounded-xl bg-[var(--bg-muted)] object-cover" style={style} />;
+  const src = job.kind === 'image' ? imageSrc(job) : null;
+  if (src && !broken) {
+    return <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className="shrink-0 rounded-xl bg-[var(--bg-muted)] object-cover" style={style} />;
   }
   const Icon = job.kind === 'video' ? Film : ImageIcon;
   return (
@@ -117,7 +123,7 @@ function VideoPreview({ job }: { job: AdminJob }) {
         ? 'Video gagal dibuat, tidak ada file.'
         : job.state !== 'done'
           ? 'Video masih diproses.'
-          : 'File sudah dihapus layanan AI (disimpan 30 menit setelah selesai). Pengguna masih punya salinannya di browser mereka.';
+          : NO_FILE;
     return (
       <div className={`grid place-items-center rounded-2xl bg-[var(--bg-muted)] px-6 text-center text-[13px] text-[var(--text-tertiary)] ${tall ? 'mx-auto aspect-[9/16] h-[min(52dvh,480px)] max-w-full' : 'aspect-video'}`}>
         <div>
@@ -147,11 +153,11 @@ export function JobDetailModal({ job, onClose, onUser }: { job: AdminJob | null;
         <>
           {job.kind === 'video' ? (
             <VideoPreview job={job} />
-          ) : job.resultUrl ? (
-            <img src={job.resultUrl} alt="" className="mx-auto max-h-[52dvh] rounded-2xl bg-[var(--bg-muted)] object-contain" />
+          ) : job.state === 'done' && imageSrc(job) ? (
+            <img src={imageSrc(job) ?? undefined} alt="" className="mx-auto max-h-[52dvh] rounded-2xl bg-[var(--bg-muted)] object-contain" />
           ) : (
             <div className="grid aspect-video place-items-center rounded-2xl bg-[var(--bg-muted)] px-6 text-center text-[13px] text-[var(--text-tertiary)]">
-              Gambar tidak disimpan di server (langsung dikirim ke browser pengguna).
+              {job.state === 'failed' ? 'Gambar gagal dibuat, tidak ada file.' : job.state === 'done' ? NO_FILE : 'Gambar masih diproses.'}
             </div>
           )}
 
@@ -186,6 +192,12 @@ export function JobDetailModal({ job, onClose, onUser }: { job: AdminJob | null;
             <dd className="text-right">{dateTime(job.createdAt)}</dd>
             <dt className="text-[var(--text-tertiary)]">Selesai</dt>
             <dd className="text-right">{dateTime(job.finishedAt)}</dd>
+            {job.storedUntil && (
+              <>
+                <dt className="text-[var(--text-tertiary)]">File disimpan sampai</dt>
+                <dd className="text-right">{dateTime(job.storedUntil)}</dd>
+              </>
+            )}
             <dt className="text-[var(--text-tertiary)]">Kredit</dt>
             <dd className="num text-right">{job.credits > 0 ? `${job.credits}${job.refunded ? ' (dikembalikan)' : ''}` : 'Gratis'}</dd>
           </dl>

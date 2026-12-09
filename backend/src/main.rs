@@ -5,6 +5,7 @@ mod config;
 mod credits;
 mod director;
 mod error;
+mod files;
 mod generate;
 mod google;
 mod mail;
