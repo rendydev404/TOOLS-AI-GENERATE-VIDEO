@@ -263,6 +263,10 @@ fn job_path(engine: Engine, id: &str) -> String {
 
 // ---------------------------------------------------------------- Video
 
+/// Batas waktu kirim ke Nexabot. Dipakai juga generate.rs untuk menentukan kapan job tanpa ID dianggap terputus.
+pub const VIDEO_SUBMIT_TIMEOUT_SECS: u64 = 120;
+pub const IMAGE_SUBMIT_TIMEOUT_SECS: u64 = 540;
+
 pub struct Submitted {
     pub job_id: String,
     pub est_seconds: i64,
@@ -270,7 +274,7 @@ pub struct Submitted {
 
 pub async fn submit_video(state: &AppState, r: &VideoRequest) -> Result<Submitted, AppError> {
     let path = if r.engine == Engine::Veo { "/api/v1/veo" } else { "/api/v1/api" };
-    let data = call_json(state, reqwest::Method::POST, path, Some(&upstream_video_body(r)), Duration::from_secs(120)).await?;
+    let data = call_json(state, reqwest::Method::POST, path, Some(&upstream_video_body(r)), Duration::from_secs(VIDEO_SUBMIT_TIMEOUT_SECS)).await?;
     let job_id = data.get("job_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
     if !valid_job_id(&job_id) {
         return Err(AppError::new(StatusCode::BAD_GATEWAY, "Layanan AI tidak mengirim ID video.").retryable());
@@ -465,7 +469,7 @@ pub async fn image_pro(state: &AppState, r: &ImageRequest) -> Result<ImageFile, 
         body["images"] = json!(r.images);
     }
     // Uji 8 Des 2026: 1 foto acuan butuh 252 dtk; beri ruang sampai 9 menit.
-    let data = call_json(state, reqwest::Method::POST, "/api/v1/image", Some(&body), Duration::from_secs(540)).await?;
+    let data = call_json(state, reqwest::Method::POST, "/api/v1/image", Some(&body), Duration::from_secs(IMAGE_SUBMIT_TIMEOUT_SECS)).await?;
     let img = &data["image"];
     let url = img["url"].as_str().filter(|u| u.starts_with("https://")).ok_or_else(|| {
         AppError::new(StatusCode::BAD_GATEWAY, "AI tidak mengirim foto. Coba lagi.").retryable()

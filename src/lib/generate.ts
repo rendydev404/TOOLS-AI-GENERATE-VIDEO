@@ -177,6 +177,39 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+export interface BusyRetryOptions {
+  signal?: AbortSignal;
+  /** Teks status untuk ditampilkan selama menunggu antrean. */
+  onWait?: (message: string) => void;
+  /** Batas total menunggu antrean (bawaan 15 menit, lebih lama dari batas job basi di server). */
+  maxWaitMs?: number;
+  /** Jeda awal antar percobaan (bawaan 8 detik, naik 4 detik tiap percobaan, maks 30 detik). */
+  baseDelayMs?: number;
+}
+
+/**
+ * Kirim permintaan generate; bila server menjawab 429 (sibuk), tunggu lalu kirim ulang otomatis alih-alih
+ * menandai langkah gagal. Aman diulang: untuk /generate/video dan /generate/image, 429 berarti server menolak
+ * SEBELUM kredit dipotong (batas video aktif / terlalu cepat) atau sudah mengembalikannya (antrean AI penuh).
+ * Error lain (kredit habis, koneksi putus saat kirim, dsb.) tetap dilempar apa adanya.
+ */
+export async function withBusyRetry<T>(send: () => Promise<T>, opts: BusyRetryOptions = {}): Promise<T> {
+  const started = Date.now();
+  const maxWait = opts.maxWaitMs ?? 15 * 60_000;
+  const base = opts.baseDelayMs ?? 8_000;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send();
+    } catch (err) {
+      if (!(err instanceof GenerateError) || err.status !== 429) throw err;
+      const delay = Math.min(base * 3.75, base + attempt * (base / 2));
+      if (Date.now() - started + delay > maxWait) throw err;
+      opts.onWait?.('Antre sebentar, video lain masih dibuat. Dikirim otomatis…');
+      await sleep(delay, opts.signal);
+    }
+  }
+}
+
 export interface WaitOptions {
   signal?: AbortSignal;
   onUpdate?: (s: VideoJobStatus) => void;
@@ -325,11 +358,15 @@ export interface TaskContext {
   getResult: (taskId: string) => Promise<Blob | null>;
   signal?: AbortSignal;
   onVideoUpdate?: (s: VideoJobStatus) => void;
+  /** Teks status bebas (mis. saat menunggu antrean sebelum dikirim). */
+  onProgress?: (message: string) => void;
   /** Dipanggil begitu job video diterima (simpan jobId supaya bisa dilanjutkan bila halaman dimuat ulang). */
   onVideoSubmitted?: (job: SubmittedVideoJob) => void;
   /** Saldo kredit terbaru setelah generate. */
   onCredits?: (credits: CreditInfo) => void;
 }
+
+const busyOpts = (ctx: TaskContext): BusyRetryOptions => ({ signal: ctx.signal, onWait: ctx.onProgress });
 
 async function requirePhoto(ctx: TaskContext, which: UserPhoto): Promise<Blob> {
   const blob = await ctx.getUserPhoto(which);
@@ -352,7 +389,7 @@ async function requireResult(ctx: TaskContext, taskId: string): Promise<Blob> {
 async function runAssetTask(task: AssetImageTask, ctx: TaskContext): Promise<Blob> {
   if (task.source === 'user-photo') return requirePhoto(ctx, task.userPhoto ?? 'product');
   const refs = await Promise.all(task.refs.map((r) => requirePhoto(ctx, r)));
-  const r = await generateImageApi(task.prompt, task.aspect, refs, 'asset');
+  const r = await withBusyRetry(() => generateImageApi(task.prompt, task.aspect, refs, 'asset'), busyOpts(ctx));
   ctx.onCredits?.(r.credits);
   return r.blob;
 }
@@ -366,15 +403,19 @@ async function runSceneTask(task: SceneVideoTask, ctx: TaskContext): Promise<Blo
     mediaBlobs = await Promise.all(task.ingredientTaskIds.map((id) => requireResult(ctx, id)));
   }
   const media = await Promise.all(mediaBlobs.map(toMediaDataUri));
-  const job = await submitVideoJob({
-    engine: task.engine,
-    mode: task.mode,
-    prompt: task.prompt,
-    aspect: task.aspect,
-    durationS: task.durationS,
-    resolution: task.resolution,
-    media,
-  });
+  const job = await withBusyRetry(
+    () =>
+      submitVideoJob({
+        engine: task.engine,
+        mode: task.mode,
+        prompt: task.prompt,
+        aspect: task.aspect,
+        durationS: task.durationS,
+        resolution: task.resolution,
+        media,
+      }),
+    busyOpts(ctx)
+  );
   ctx.onVideoSubmitted?.(job);
   if (job.credits) ctx.onCredits?.(job.credits);
   return finishVideoJob(job.engine, job.jobId, ctx);
@@ -398,7 +439,7 @@ export async function runTask(task: GenerationTask | PhotoGenTask, ctx: TaskCont
   if (task.kind === 'asset-image') return runAssetTask(task, ctx);
   if (task.kind === 'scene-video') return runSceneTask(task, ctx);
   const refs = await Promise.all(task.refs.map((r) => requirePhoto(ctx, r)));
-  const r = await generateImageApi(task.prompt, task.aspect, refs, 'photo');
+  const r = await withBusyRetry(() => generateImageApi(task.prompt, task.aspect, refs, 'photo'), busyOpts(ctx));
   ctx.onCredits?.(r.credits);
   return r.blob;
 }

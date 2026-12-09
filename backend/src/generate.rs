@@ -350,3 +350,16 @@ pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): Cu
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Job tanpa ID Nexabot baru boleh dianggap terputus setelah batas waktu kirim lewat; kalau tidak, kiriman yang
+    /// masih berjalan bisa ikut ditandai gagal dan kreditnya dikembalikan dua kali (regresi 2026-12-09).
+    #[test]
+    fn orphan_threshold_longer_than_submit_timeout() {
+        assert!(ORPHAN_VIDEO_MINUTES as u64 * 60 > nexabot::VIDEO_SUBMIT_TIMEOUT_SECS + 60);
+        assert!(ORPHAN_IMAGE_MINUTES as u64 * 60 > nexabot::IMAGE_SUBMIT_TIMEOUT_SECS + 60);
+    }
+}

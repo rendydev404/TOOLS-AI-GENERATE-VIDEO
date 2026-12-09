@@ -166,6 +166,7 @@ export function GeneratePage() {
       },
       getResult: (tid) => loadMedia(mediaKey(project!.id, tid)),
       onVideoUpdate: (s) => setView(taskId, { progress: s.progress }),
+      onProgress: (message) => setView(taskId, { progress: message }),
       onVideoSubmitted: (job) => {
         const pending = readPending(project!.id);
         pending[taskId] = { engine: job.engine, jobId: job.jobId };

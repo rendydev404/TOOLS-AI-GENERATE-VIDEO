@@ -15,6 +15,7 @@ import {
   mediaKey,
   saveMedia,
   submitVideoJob,
+  withBusyRetry,
   waitForVideoJob,
 } from '@/lib/generate';
 import { OMNI_PROMPT_MAX, type VideoAspect, type VideoEngine } from '@shared/nexabot';
@@ -120,6 +121,7 @@ export function TextToVideoPage() {
   const { user } = useSession();
   const updateCredits = useCreditUpdater();
   const [prompt, setPrompt] = useState('');
+  const [sending, setSending] = useState(false);
   const [aspect, setAspect] = useState<VideoAspect>('9:16');
   const [durationS, setDurationS] = useState<number>(8);
   const [noText, setNoText] = useState(true);
@@ -175,17 +177,29 @@ export function TextToVideoPage() {
       pushToast('Tulis dulu video apa yang mau dibuat.', 'danger');
       return;
     }
-    if (tooLong) return;
+    if (tooLong || sending) return;
+    setSending(true);
     try {
-      const job = await submitVideoJob({
-        engine: 'omni',
-        mode: 't2v',
-        prompt: text + (noText ? NO_TEXT : ''),
-        aspect,
-        durationS,
-        resolution: 720,
-        media: [],
-      });
+      let told = false;
+      const job = await withBusyRetry(
+        () =>
+          submitVideoJob({
+            engine: 'omni',
+            mode: 't2v',
+            prompt: text + (noText ? NO_TEXT : ''),
+            aspect,
+            durationS,
+            resolution: 720,
+            media: [],
+          }),
+        {
+          maxWaitMs: 5 * 60_000,
+          onWait: (msg) => {
+            if (!told) pushToast(msg, 'info');
+            told = true;
+          },
+        }
+      );
       updateCredits(job.credits);
       const pending: Pending = {
         id: `t2v-${Date.now().toString(36)}`,
@@ -203,6 +217,8 @@ export function TextToVideoPage() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Gagal mengirim.';
       pushToast(msg, 'danger');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -297,11 +313,11 @@ export function TextToVideoPage() {
               </Link>
             </span>
             <Button
-              icon={running ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-              disabled={Boolean(running) || !prompt.trim() || tooLong}
+              icon={running || sending ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+              disabled={Boolean(running) || sending || !prompt.trim() || tooLong}
               onClick={generate}
             >
-              {running ? 'Sedang dibuat…' : 'Generate video'}
+              {running ? 'Sedang dibuat…' : sending ? 'Mengirim…' : 'Generate video'}
             </Button>
           </div>
           {running && (
