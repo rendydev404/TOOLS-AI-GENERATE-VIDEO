@@ -65,6 +65,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/payments/ipaymu/notify", post(payments::ipaymu_notify))
         // Invoice pembelian (HTML siap cetak), tautan bertoken dari email & halaman Kredit
         .route("/invoice/{id}", get(invoice::page))
+        .route("/api/admin/invoices", get(invoice::admin_list))
         // Dashboard admin
         .route("/api/admin/overview", get(admin::overview))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))

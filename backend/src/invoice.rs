@@ -240,6 +240,78 @@ pub fn render(inv: &Invoice, app_url: &str) -> String {
     )
 }
 
+// ---------------------------------------------------------------- admin: daftar & cari invoice
+
+#[derive(Deserialize)]
+pub struct AdminInvoiceQuery {
+    #[serde(default)]
+    q: String,
+    page: Option<i64>,
+}
+
+const ADMIN_PAGE_SIZE: i64 = 20;
+
+/// Pola ILIKE aman (escape % _ \), maksimal 80 karakter. Kosong = tanpa saring.
+fn like_pattern(q: &str) -> String {
+    let q: String = q.trim().chars().take(80).collect();
+    if q.is_empty() {
+        return String::new();
+    }
+    format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))
+}
+
+type AdminRow = (String, DateTime<Utc>, String, i32, i32, Option<String>, String, Option<String>, Option<String>, String, String);
+
+/// GET /api/admin/invoices?q=&page= : invoice semua pesanan lunas (terbaru dulu). Cari no. invoice, nama, atau email.
+/// Jumlah & total nominal dihitung di database untuk hasil pencarian yang sama.
+pub async fn admin_list(
+    State(state): State<AppState>,
+    _admin: crate::admin::AdminUser,
+    Query(q): Query<AdminInvoiceQuery>,
+) -> crate::error::ApiResult<axum::Json<serde_json::Value>> {
+    let page = q.page.unwrap_or(1).clamp(1, 10_000);
+    let pattern = like_pattern(&q.q);
+    const WHERE: &str = "o.status = 'paid' AND ($1 = '' OR o.id ILIKE $1 OR u.email ILIKE $1 OR u.name ILIKE $1)";
+    let rows: Vec<AdminRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT o.id, o.paid_at, o.package_id, o.credits, o.amount_idr, o.pay_method, o.gateway, o.payment_type, o.invoice_token, u.name, u.email          FROM orders o JOIN users u ON u.id = o.user_id WHERE {WHERE} AND o.paid_at IS NOT NULL          ORDER BY o.paid_at DESC, o.id DESC LIMIT $2 OFFSET $3"
+    )))
+    .bind(&pattern)
+    .bind(ADMIN_PAGE_SIZE)
+    .bind((page - 1) * ADMIN_PAGE_SIZE)
+    .fetch_all(&state.db)
+    .await?;
+    let (total, revenue): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*), COALESCE(SUM(o.amount_idr) FILTER (WHERE o.payment_type IS DISTINCT FROM 'test'), 0)::BIGINT          FROM orders o JOIN users u ON u.id = o.user_id WHERE {WHERE}"
+    )))
+    .bind(&pattern)
+    .fetch_one(&state.db)
+    .await?;
+    let items: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|r| {
+            let pkg = credits::find_package(&state.packages, &r.2).map(|p| p.name).unwrap_or_else(|| r.2.clone());
+            let method = match r.7.as_deref() {
+                Some("test") => "Pesanan uji".to_string(),
+                Some("dev") => "Uji lokal".to_string(),
+                _ => r.5.as_deref().and_then(|m| find_method(m, &r.6)).map(|m| m.name.to_string()).unwrap_or_else(|| "-".into()),
+            };
+            serde_json::json!({
+                "id": r.0,
+                "paidAt": r.1,
+                "packageName": pkg,
+                "credits": r.3,
+                "amountIdr": r.4,
+                "method": method,
+                "test": r.7.as_deref() == Some("test"),
+                "buyerName": r.9,
+                "email": r.10,
+                "url": r.8.as_deref().map(|t| path(&r.0, t)),
+            })
+        })
+        .collect();
+    Ok(axum::Json(serde_json::json!({ "ok": true, "items": items, "total": total, "revenue": revenue, "page": page, "pageSize": ADMIN_PAGE_SIZE })))
+}
+
 fn not_found() -> Response {
     let html = r#"<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Invoice tidak ditemukan</title></head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:15px/1.6 system-ui,sans-serif;text-align:center;padding:24px">
@@ -295,6 +367,13 @@ mod tests {
             paid_at: paid,
             expires_at: Some(paid + Duration::days(30)),
         }
+    }
+
+    #[test]
+    fn pola_cari_aman() {
+        assert_eq!(like_pattern("  "), "");
+        assert_eq!(like_pattern("UGC-2612"), "%UGC-2612%");
+        assert_eq!(like_pattern(r"50%_a\b"), r"%50\%\_a\\b%");
     }
 
     #[test]

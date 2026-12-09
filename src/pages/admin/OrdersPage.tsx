@@ -1,10 +1,13 @@
 // Daftar pesanan paket: saring status, cari ID/email. Diperbarui otomatis tiap 30 detik.
+// Tab "Invoice" (?tab=invoice): invoice semua pesanan lunas, bisa dicari no. invoice / nama / email.
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { Chip, Tag } from '@/components/ui/Primitives';
 import { ApiError } from '@/lib/session';
 import { PageHeader } from './AdminApp';
 import { Card, Empty, Pager, Skeleton, useDebounced, useInterval } from './ui';
+import { InvoicesView } from './InvoicesView';
 import { adminApi, dateTime, METHOD_LABEL, num, ORDER_STATUS_LABEL, rp, type AdminOrder, type Paged } from './api';
 
 const FILTERS = [
@@ -22,7 +25,48 @@ function StatusTag({ s }: { s: AdminOrder['status'] }) {
 
 const methodOf = (o: AdminOrder) => METHOD_LABEL[o.method ?? ''] ?? METHOD_LABEL[o.paymentType ?? ''] ?? '—';
 
+const TABS = [
+  { value: 'orders', label: 'Semua pesanan' },
+  { value: 'invoice', label: 'Invoice' },
+] as const;
+
 export function OrdersPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'invoice' ? 'invoice' : 'orders';
+  const [invoiceSummary, setInvoiceSummary] = useState('Memuat…');
+  const tabs = (
+    <div role="tablist" aria-label="Tampilan" className="inline-flex rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1">
+      {TABS.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="tab"
+          aria-selected={tab === t.value}
+          onClick={() => setParams(t.value === 'invoice' ? { tab: 'invoice' } : {}, { replace: true })}
+          className={`h-8 rounded-full px-4 text-[13px] font-medium transition-colors ${
+            tab === t.value ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (tab === 'invoice') {
+    return (
+      <>
+        <PageHeader title="Invoice" sub={invoiceSummary} />
+        <div className="space-y-4 px-5 pt-3 md:px-8">
+          {tabs}
+          <InvoicesView onSummary={setInvoiceSummary} />
+        </div>
+      </>
+    );
+  }
+  return <OrdersList tabs={tabs} />;
+}
+
+function OrdersList({ tabs }: { tabs: React.ReactNode }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
@@ -48,6 +92,7 @@ export function OrdersPage() {
     <>
       <PageHeader title="Pesanan" sub={data ? `${num(data.total)} pesanan` : 'Memuat…'} />
       <div className="space-y-4 px-5 pt-3 md:px-8">
+        {tabs}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <span className="flex h-10 items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3.5 lg:w-80">
             <Search size={16} className="text-[var(--text-tertiary)]" />
