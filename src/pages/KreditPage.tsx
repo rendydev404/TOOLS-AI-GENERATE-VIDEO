@@ -1,8 +1,22 @@
-// Halaman Kredit: saldo, beli paket, status pembayaran, dan riwayat. (Nama gerbang pembayaran tidak ditampilkan ke pengguna.) Tidak memuat kode alat,
+// Halaman Kredit: saldo (plus arti 1 kredit), beli paket, status pembayaran, dan riwayat. (Nama gerbang pembayaran tidak ditampilkan ke pengguna.) Tidak memuat kode alat,
 // jadi bisa dibuka pengguna yang belum punya akses (dari sinilah mereka membeli paket).
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Coins, LogOut, RefreshCw, Store } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarClock,
+  ChevronDown,
+  Clapperboard,
+  Coins,
+  ImageIcon,
+  LogOut,
+  PenLine,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Store,
+  Wand2,
+} from 'lucide-react';
 import { Button, Notice } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 import { PricingCards } from '@/components/PricingCards';
@@ -163,7 +177,7 @@ function OrderStatus({
 function PaymentMethods({ methods }: { methods: PaymentMethod[] }) {
   if (methods.length === 0) return null;
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px]">
+    <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
       <span className="text-[var(--text-secondary)]">Bayar pakai:</span>
       {methods.map((m) => (
         <span key={m.id} title={m.id === 'qris' ? `QRIS: GoPay, DANA, OVO, ShopeePay, LinkAja, dan semua m-banking` : m.name}>
@@ -175,33 +189,191 @@ function PaymentMethods({ methods }: { methods: PaymentMethod[] }) {
   );
 }
 
-function BalanceCard({ user }: { user: SessionUser }) {
-  const c = user.credits;
+/** Arti 1 kredit, supaya pengguna langsung paham kredit dipakai untuk apa dan apa yang gratis. */
+function CreditGuide({ sceneCredits, photoCredits, layout }: { sceneCredits: number; photoCredits: number; layout: 'list' | 'grid' }) {
+  const items = [
+    { icon: Clapperboard, label: 'Video AI', sub: '5–8 detik per video', value: `${sceneCredits} kredit` },
+    { icon: ImageIcon, label: 'Foto produk ala studio', sub: 'dari foto produkmu', value: `${photoCredits} kredit` },
+    { icon: PenLine, label: 'Naskah & prompt jualan', sub: 'tanpa batas', value: 'Gratis', free: true },
+    { icon: RotateCcw, label: 'Generate gagal', sub: 'kredit dikembalikan otomatis', value: 'Balik', free: true },
+  ];
+  if (layout === 'grid') {
+    return (
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {items.map((it) => (
+          <div key={it.label} className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+            <span className="grid size-9 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+              <it.icon size={17} />
+            </span>
+            <div className="mt-3 text-[13.5px] font-medium text-[var(--text-primary)]">{it.label}</div>
+            <div className="text-[12.5px] text-[var(--text-tertiary)]">{it.sub}</div>
+            <div className={`mt-2 text-[14px] font-medium ${it.free ? 'text-[var(--success-fg)]' : 'text-[var(--text-primary)]'}`}>{it.value}</div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className="rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6">
-      <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
-        <Coins size={16} /> Saldo kredit
+    <ul className="space-y-1">
+      {items.map((it) => (
+        <li key={it.label} className="flex items-center gap-3 rounded-xl px-1 py-2">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+            <it.icon size={17} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] text-[var(--text-primary)]">{it.label}</div>
+            <div className="text-[12.5px] text-[var(--text-tertiary)]">{it.sub}</div>
+          </div>
+          <span className={`shrink-0 text-[14px] font-medium ${it.free ? 'text-[var(--success-fg)]' : 'text-[var(--text-primary)]'}`}>{it.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BalanceCard({ user, sceneCredits, photoCredits }: { user: SessionUser; sceneCredits: number; photoCredits: number }) {
+  const c = user.credits;
+  const videos = Math.floor(c.video / Math.max(1, sceneCredits));
+  const photos = Math.floor(c.image / Math.max(1, photoCredits));
+  const toPackages = () => document.getElementById('paket')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return (
+    <section className="grid overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] md:grid-cols-[1.1fr_1fr]">
+      <div className="flex flex-col p-6 md:p-7">
+        <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+          <Coins size={16} /> Saldo kamu
+        </div>
+        <div className="mt-3 flex items-baseline gap-2">
+          <span className="font-display text-[52px] font-medium leading-none tracking-tight text-[var(--text-primary)]">{c.balance}</span>
+          <span className="text-[16px] text-[var(--text-secondary)]">kredit</span>
+        </div>
+        <div className="mt-2.5 text-[14px] text-[var(--text-secondary)]">
+          {c.balance > 0 ? (
+            <>
+              Cukup untuk <b className="font-medium text-[var(--text-primary)]">{videos} video AI</b> atau {photos} foto produk
+            </>
+          ) : (
+            'Kreditmu habis. Tambah kredit untuk lanjut bikin video.'
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {c.nextExpiry && c.expiringAmount > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warning-soft)] px-3 py-1 text-[12.5px] text-[var(--warning-fg)]">
+              <CalendarClock size={13} />
+              {c.expiringAmount >= c.balance ? 'Berlaku' : `${c.expiringAmount} kredit berlaku`} sampai {formatDate(c.nextExpiry)}
+            </span>
+          )}
+          {(c.memberVideo > 0 || c.memberImage > 0) && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12.5px] text-[var(--text-secondary)]">
+              Termasuk jatah Member Area: {c.memberVideo} video · {c.memberImage} gambar
+            </span>
+          )}
+          {user.memberAreaBuyer && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--success-soft)] px-3 py-1 text-[12.5px] text-[var(--success-fg)]">
+              <Store size={13} /> Pembeli Member Area
+            </span>
+          )}
+        </div>
+        <div className="mt-6 flex flex-wrap gap-2 md:mt-auto md:pt-6">
+          {user.hasAccess && c.balance > 0 && (
+            <Link
+              to="/buat"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 text-[14px] font-medium text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-hover)]"
+            >
+              <Wand2 size={16} /> Bikin video
+            </Link>
+          )}
+          <Button variant={c.balance > 0 ? 'secondary' : 'primary'} icon={<Plus size={16} />} onClick={toPackages}>
+            Tambah kredit
+          </Button>
+        </div>
       </div>
-      <div className="mt-2 font-display text-[40px] font-medium leading-none text-[var(--text-primary)]">{c.balance}</div>
-      <div className="mt-2 text-[13.5px] text-[var(--text-secondary)]">
-        Cukup untuk {c.balance} video AI atau {c.balance} foto produk
+      <div className="border-t border-[var(--border-soft)] p-5 md:border-l md:border-t-0 md:p-6">
+        <div className="mb-1 px-1 text-[13px] text-[var(--text-secondary)]">Kredit dipakai untuk</div>
+        <CreditGuide sceneCredits={sceneCredits} photoCredits={photoCredits} layout="list" />
       </div>
-      {(c.memberVideo > 0 || c.memberImage > 0) && (
-        <div className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          Termasuk jatah Member Area: {c.memberVideo} video · {c.memberImage} gambar
+    </section>
+  );
+}
+
+/** Ajakan cek bonus Member Area: dibuat ringkas karena hanya relevan untuk sebagian pengguna. */
+function MemberBanner({
+  bonusVideos,
+  bonusImages,
+  checking,
+  message,
+  onCheck,
+}: {
+  bonusVideos: number;
+  bonusImages: number;
+  checking: boolean;
+  message: string | null;
+  onCheck: () => void;
+}) {
+  return (
+    <section className="rounded-2xl border border-[var(--border-default)] px-5 py-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <span className="hidden size-10 shrink-0 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)] sm:grid">
+          <Store size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[14px] font-medium text-[var(--text-primary)]">Sudah beli UGC Marketing di Member Area akbaralatas.com?</div>
+          <div className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+            Klaim bonus <b className="font-medium text-[var(--text-primary)]">{bonusVideos} video + {bonusImages} gambar gratis</b>. Pakai email yang sama dengan saat membeli.
+          </div>
         </div>
+        <Button variant="secondary" size="sm" loading={checking} icon={<RefreshCw size={14} />} onClick={onCheck}>
+          Cek pembelian saya
+        </Button>
+      </div>
+      {message && <div className="mt-3 text-[13px] text-[var(--text-secondary)] sm:pl-[52px]">{message}</div>}
+    </section>
+  );
+}
+
+const HISTORY_ICON = { grant: Plus, spend: Clapperboard, refund: RotateCcw } as const;
+const HISTORY_PREVIEW = 8;
+
+function History({ items }: { items: HistoryItem[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, HISTORY_PREVIEW);
+  return (
+    <section>
+      <h2 className="mb-3 text-[18px] font-medium text-[var(--text-primary)]">Riwayat kredit</h2>
+      <div className="divide-y divide-[var(--border-soft)] overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
+        {shown.map((h) => {
+          const Icon = HISTORY_ICON[h.reason] ?? Coins;
+          const plus = h.delta > 0;
+          return (
+            <div key={h.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+              <span
+                className={`grid size-9 shrink-0 place-items-center rounded-full ${
+                  plus ? 'bg-[var(--success-soft)] text-[var(--success-fg)]' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <Icon size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[var(--text-primary)]">
+                  {h.note || (h.reason === 'spend' ? 'Generate' : h.reason === 'refund' ? 'Kredit dikembalikan' : 'Kredit masuk')}
+                </div>
+                <div className="text-[12.5px] text-[var(--text-tertiary)]">{new Date(h.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+              </div>
+              <div className={`shrink-0 font-medium tabular-nums ${plus ? 'text-[var(--success-fg)]' : 'text-[var(--text-secondary)]'}`}>{plus ? `+${h.delta}` : h.delta}</div>
+            </div>
+          );
+        })}
+      </div>
+      {items.length > HISTORY_PREVIEW && (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent-fg)] hover:underline"
+        >
+          {all ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${items.length})`}
+          <ChevronDown size={15} className={all ? 'rotate-180' : ''} />
+        </button>
       )}
-      {c.nextExpiry && c.expiringAmount > 0 && (
-        <div className="mt-1 text-[13px] text-[var(--warning-fg)]">
-          {c.expiringAmount} kredit berlaku sampai {formatDate(c.nextExpiry)}
-        </div>
-      )}
-      {user.memberAreaBuyer && (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--success-soft)] px-3 py-1 text-[12.5px] text-[var(--success-fg)]">
-          <Store size={13} /> Pembeli Member Area
-        </div>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -234,6 +406,10 @@ export function KreditPage() {
   if (!user) return null;
 
   const methods = config?.paymentMethods ?? DEFAULT_PAYMENT_METHODS;
+  const sceneCredits = config?.sceneCredits ?? 1;
+  const photoCredits = config?.photoCredits ?? 1;
+  // Pengguna baru tanpa paket & tanpa saldo lebih butuh penjelasan cara kerja daripada angka 0.
+  const showBalance = user.hasAccess || user.credits.balance > 0;
 
   const buy = (pkg: Package) => {
     setError(null);
@@ -274,7 +450,7 @@ export function KreditPage() {
       await refresh();
       setCheckMsg(
         d.user.memberAreaBuyer
-          ? 'Pembelian di Member Area ditemukan. Jatah 5 video + 5 gambar gratis sudah masuk!'
+          ? `Pembelian di Member Area ditemukan. Jatah ${config?.memberBonusVideos ?? 5} video + ${config?.memberBonusImages ?? 5} gambar gratis sudah masuk!`
           : `Belum ada pembelian UGC Marketing di Member Area dengan email ${user.email}.`
       );
     } catch (err) {
@@ -318,8 +494,8 @@ export function KreditPage() {
           </h1>
           <p className="mt-1 text-[14.5px] text-[var(--text-secondary)]">
             {user.hasAccess
-              ? 'Kredit dipakai untuk generate video langsung di aplikasi. Prompt & naskah tetap tanpa batas.'
-              : 'Paket apa pun membuka semua fitur: prompt & naskah per adegan tanpa batas, plus kredit untuk generate video & foto.'}
+              ? 'Cek saldo, tambah kredit, dan lihat pemakaianmu di sini.'
+              : 'Paket apa pun membuka semua fitur. Kredit dipakai untuk generate video & foto, sedangkan naskah & prompt gratis tanpa batas.'}
           </p>
         </div>
 
@@ -345,60 +521,43 @@ export function KreditPage() {
         )}
         {error && <Notice kind="danger">{error}</Notice>}
 
-        <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
-          <BalanceCard user={user} />
-          {!user.memberAreaBuyer && (
-            <div className="rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6">
-              <div className="flex items-center gap-2 text-[15px] font-medium text-[var(--text-primary)]">
-                <Store size={17} /> Sudah beli di Member Area?
-              </div>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
-                Pembeli UGC Marketing di Member Area akbaralatas.com dapat <b className="font-medium text-[var(--text-primary)]">5 video + 5 gambar gratis</b>. Pastikan
-                email akun ini sama dengan email saat membeli, lalu cek di sini.
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Button variant="secondary" size="sm" loading={checking} icon={<RefreshCw size={14} />} onClick={memberCheck}>
-                  Cek pembelian saya
-                </Button>
-                {checkMsg && <span className="text-[13px] text-[var(--text-secondary)]">{checkMsg}</span>}
-              </div>
-            </div>
-          )}
-        </div>
+        {showBalance ? (
+          <BalanceCard user={user} sceneCredits={sceneCredits} photoCredits={photoCredits} />
+        ) : (
+          <section>
+            <h2 className="mb-3 text-[15px] font-medium text-[var(--text-primary)]">Cara kerja kredit</h2>
+            <CreditGuide sceneCredits={sceneCredits} photoCredits={photoCredits} layout="grid" />
+          </section>
+        )}
 
-        <section>
-          <h2 className="mb-4 text-[18px] font-medium text-[var(--text-primary)]">{user.hasAccess ? 'Tambah kredit' : 'Pilih paket'}</h2>
+        {!user.memberAreaBuyer && (
+          <MemberBanner
+            bonusVideos={config?.memberBonusVideos ?? 5}
+            bonusImages={config?.memberBonusImages ?? 5}
+            checking={checking}
+            message={checkMsg}
+            onCheck={memberCheck}
+          />
+        )}
+
+        <section id="paket" className="scroll-mt-24">
+          <div className="mb-4">
+            <h2 className="text-[20px] font-medium text-[var(--text-primary)]">{user.hasAccess ? 'Tambah kredit' : 'Pilih paket'}</h2>
+            <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
+              Sekali bayar, bukan langganan otomatis. Kredit masuk otomatis setelah lunas dan bisa beli lagi kapan saja.
+            </p>
+          </div>
           {config && !config.paymentsEnabled ? (
             <Notice kind="warning">Pembayaran sedang disiapkan. Coba lagi nanti atau hubungi admin.</Notice>
           ) : (
-            <PricingCards packages={packages} onSelect={buy} busyId={null} ctaLabel="Beli paket" />
+            <PricingCards packages={packages} onSelect={buy} busyId={null} sceneCredits={sceneCredits} photoCredits={photoCredits} />
           )}
-          <PaymentMethods methods={methods} />
-          <p className="mt-2 text-[12.5px] text-[var(--text-tertiary)]">
-            Kredit masuk otomatis setelah lunas. Bukan langganan otomatis: beli lagi kapan saja.
-          </p>
+          <div className="mt-4">
+            <PaymentMethods methods={methods} />
+          </div>
         </section>
 
-        {history && history.length > 0 && (
-          <section>
-            <h2 className="mb-3 text-[18px] font-medium text-[var(--text-primary)]">Riwayat kredit</h2>
-            <div className="divide-y divide-[var(--border-soft)] rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
-              {history.map((h) => (
-                <div key={h.id} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-                  <div className="min-w-0">
-                    <div className="truncate text-[var(--text-primary)]">{h.note || (h.reason === 'spend' ? 'Generate' : 'Kredit')}</div>
-                    <div className="text-[12.5px] text-[var(--text-tertiary)]">
-                      {new Date(h.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
-                    </div>
-                  </div>
-                  <div className={`shrink-0 font-medium ${h.delta > 0 ? 'text-[var(--success-fg)]' : 'text-[var(--text-secondary)]'}`}>
-                    {h.delta > 0 ? `+${h.delta}` : h.delta}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {history && history.length > 0 && <History items={history} />}
       </main>
     </div>
   );
