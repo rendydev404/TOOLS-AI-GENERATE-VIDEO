@@ -1,19 +1,21 @@
-//! Paket kredit & pembayaran Midtrans Core API dengan tampilan bayar sendiri (sama dengan Member Area akbaralatas.com).
-//! Alur: POST /api/orders {packageId, method} -> /v2/charge -> halaman Kredit menampilkan QRIS / nomor VA
-//! -> Midtrans memanggil /api/payments/midtrans/notify
-//! -> tanda tangan dicek, lalu status DICEK ULANG langsung ke API Midtrans (notifikasi mentah tidak dipercaya)
+//! Paket kredit & pembayaran dengan tampilan bayar sendiri (sama dengan Member Area akbaralatas.com).
+//! Alur: POST /api/orders {packageId, method, phone?} -> Midtrans /v2/charge atau iPaymu Direct Payment (BCA)
+//! -> halaman Kredit menampilkan QRIS / nomor VA
+//! -> gerbang memanggil /api/payments/midtrans/notify atau /api/payments/ipaymu/notify
+//! -> status DICEK ULANG langsung ke API gerbang (notifikasi mentah tidak dipercaya)
 //! -> lunas = kredit masuk (sekali per pesanan).
 use crate::auth::CurrentUser;
 use crate::credits::{self, PackageGrant, MEMBER_BONUS_IMAGES, MEMBER_BONUS_VIDEOS};
 use crate::error::{ApiResult, AppError};
 use crate::state::AppState;
-use crate::config::{PaymentMethod, PAYMENT_METHODS};
+use crate::config::{find_method, Gateway, PaymentMethod};
 use crate::mail;
+use crate::ipaymu;
 use crate::midtrans::{self, PayInfo};
 use crate::util::{ct_eq, random_hex, sha512_hex};
 use axum::body::Body;
 use axum::extract::{Path, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::Json;
 use serde::Deserialize;
@@ -30,7 +32,7 @@ pub async fn public_config(State(state): State<AppState>) -> Json<Value> {
         "photoCredits": credits::PHOTO_CREDITS,
         "freeAssetImagesPerDay": state.cfg.free_asset_images_per_day,
         "googleEnabled": state.cfg.google.is_some(),
-        "paymentsEnabled": state.cfg.midtrans.is_some() || state.cfg.dev_mode,
+        "paymentsEnabled": state.cfg.payments_enabled(),
         "devPayments": state.cfg.midtrans.is_none() && state.cfg.dev_mode,
         "generateEnabled": state.cfg.generate_enabled(),
         "paymentMethods": state.cfg.payment_methods,
@@ -51,12 +53,13 @@ struct OrderRow {
     pay_info: Option<sqlx::types::Json<PayInfo>>,
     charge_id: Option<String>,
     charge_attempt: i32,
+    gateway: String,
     paid_at: Option<chrono::DateTime<chrono::Utc>>,
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
 const ORDER_COLUMNS: &str =
-    "id, user_id, package_id, credits, amount_idr, status, redirect_url, pay_method, pay_info, charge_id, charge_attempt, paid_at, created_at";
+    "id, user_id, package_id, credits, amount_idr, status, redirect_url, pay_method, pay_info, charge_id, charge_attempt, gateway, paid_at, created_at";
 
 /// Kode QRIS bisa dibuat ulang paling banyak sekian kali per pesanan (QRIS Midtrans berlaku 15 menit).
 const MAX_CHARGE_ATTEMPTS: i32 = 30;
@@ -67,8 +70,10 @@ impl OrderRow {
         self.charge_id.as_deref().unwrap_or(&self.id)
     }
     fn method(&self) -> Option<PaymentMethod> {
-        let id = self.pay_method.as_deref()?;
-        PAYMENT_METHODS.iter().copied().find(|m| m.id == id)
+        find_method(self.pay_method.as_deref()?, &self.gateway)
+    }
+    fn is_ipaymu(&self) -> bool {
+        self.gateway == Gateway::Ipaymu.as_str()
     }
 }
 
@@ -111,6 +116,9 @@ pub struct CreateOrder {
     package_id: String,
     #[serde(default)]
     method: String,
+    /// Nomor WhatsApp pembeli, wajib untuk metode iPaymu (needsPhone).
+    #[serde(default)]
+    phone: String,
 }
 
 pub async fn create_order(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(b): Json<CreateOrder>) -> ApiResult<Json<Value>> {
@@ -127,19 +135,64 @@ pub async fn create_order(State(state): State<AppState>, CurrentUser(user): Curr
     if !state.limiter.check(&format!("order:{}", user.id), 10, Duration::from_secs(600)) {
         return Err(AppError::too_many("Terlalu banyak pesanan. Tunggu sebentar."));
     }
-    if state.cfg.midtrans.is_none() && !state.cfg.dev_mode {
-        return Err(AppError::unavailable("Pembayaran belum dibuka. Hubungi admin."));
-    }
+    let phone = if method.needs_phone {
+        Some(ipaymu::normalize_phone(&b.phone).ok_or_else(|| AppError::bad_request("Isi nomor WhatsApp yang aktif, mis. 0812xxxxxxxx."))?)
+    } else {
+        None
+    };
+    let ipaymu_cfg = match method.gateway {
+        Gateway::Ipaymu => Some(state.cfg.ipaymu.clone().ok_or_else(|| AppError::unavailable("Metode ini sedang tidak tersedia. Pilih metode lain."))?),
+        Gateway::Midtrans => {
+            if state.cfg.midtrans.is_none() && !state.cfg.dev_mode {
+                return Err(AppError::unavailable("Pembayaran belum dibuka. Hubungi admin."));
+            }
+            None
+        }
+    };
     let order_id = format!("UGC-{}-{}", chrono::Utc::now().format("%y%m%d"), random_hex(5).to_uppercase());
-    sqlx::query("INSERT INTO orders (id, user_id, package_id, credits, amount_idr, pay_method) VALUES ($1, $2, $3, $4, $5, $6)")
+    sqlx::query("INSERT INTO orders (id, user_id, package_id, credits, amount_idr, pay_method, gateway) VALUES ($1, $2, $3, $4, $5, $6, $7)")
         .bind(&order_id)
         .bind(user.id)
         .bind(&pkg.id)
         .bind(pkg.credits)
         .bind(pkg.price_idr)
         .bind(method.id)
+        .bind(method.gateway.as_str())
         .execute(&state.db)
         .await?;
+
+    let item_name = format!("Paket {} - {} kredit UGC Marketing", pkg.name, pkg.credits);
+    let buyer_name = if user.name.trim().is_empty() { user.email.split('@').next().unwrap_or("Pembeli") } else { user.name.trim() };
+
+    if let (Some(cfg), Some(phone)) = (ipaymu_cfg, phone.as_deref()) {
+        let notify_url = format!("{}/api/payments/ipaymu/notify", state.cfg.app_url);
+        let req = ipaymu::DirectRequest {
+            reference_id: &order_id,
+            amount: pkg.price_idr,
+            item_name: &item_name,
+            buyer_name,
+            buyer_email: &user.email,
+            buyer_phone: phone,
+            notify_url: &notify_url,
+            method,
+        };
+        return match ipaymu::create_direct(&state.http, &cfg, &req).await {
+            Ok(info) => {
+                // charge_id = nomor transaksi iPaymu (dipakai cek status).
+                sqlx::query("UPDATE orders SET pay_info = $1, charge_id = $2, updated_at = now() WHERE id = $3")
+                    .bind(sqlx::types::Json(&info))
+                    .bind(&info.trx)
+                    .bind(&order_id)
+                    .execute(&state.db)
+                    .await?;
+                Ok(Json(json!({ "ok": true, "orderId": order_id })))
+            }
+            Err(err) => {
+                sqlx::query("UPDATE orders SET status = 'failed', updated_at = now() WHERE id = $1").bind(&order_id).execute(&state.db).await?;
+                Err(err)
+            }
+        };
+    }
 
     let Some(mt) = state.cfg.midtrans.clone() else {
         // Mode pengembangan tanpa Midtrans: tombol "bayar pura-pura" di halaman Kredit.
@@ -148,8 +201,6 @@ pub async fn create_order(State(state): State<AppState>, CurrentUser(user): Curr
         return Ok(Json(json!({ "ok": true, "orderId": order_id, "dev": true })));
     };
 
-    let item_name = format!("Paket {} - {} kredit UGC Marketing", pkg.name, pkg.credits);
-    let buyer_name = if user.name.trim().is_empty() { user.email.split('@').next().unwrap_or("Pembeli") } else { user.name.trim() };
     let req = midtrans::ChargeRequest {
         charge_id: &order_id,
         amount: pkg.price_idr,
@@ -189,6 +240,16 @@ async fn load_own_order(state: &AppState, user_id: i64, id: &str) -> ApiResult<O
 /// Pesanan yang masih menunggu: cek status ke Midtrans (paling sering tiap 8 detik per pesanan), lalu buat kode bayar
 /// baru bila kode lama habis (QRIS 15 menit) supaya pembeli yang kembali tidak melihat QR mati.
 async fn refresh_pending(state: &AppState, mut order: OrderRow) -> ApiResult<OrderRow> {
+    if order.is_ipaymu() {
+        // VA iPaymu berlaku lama (bawaan 24 jam): cukup cek status, tidak perlu membuat kode baru.
+        if state.limiter.check(&format!("ip-status:{}", order.id), 1, Duration::from_secs(8)) {
+            if let Err(err) = sync_ipaymu(state, &order).await {
+                tracing::warn!(error = ?err.message, order = %order.id, "cek status iPaymu gagal");
+            }
+            order = load_order(state, &order.id).await?.ok_or_else(AppError::internal)?;
+        }
+        return Ok(order);
+    }
     let Some(mt) = state.cfg.midtrans.clone() else { return Ok(order) };
     if state.limiter.check(&format!("mt-status:{}", order.id), 1, Duration::from_secs(8)) {
         let current = order.current_charge().to_string();
@@ -433,7 +494,7 @@ async fn send_paid_emails(state: &AppState, order_id: &str) -> Result<(), sqlx::
         let pkg_name = credits::find_package(&state.packages, &package_id).map(|p| p.name).unwrap_or_else(|| package_id.clone());
         let method = pay_method
             .as_deref()
-            .and_then(|m| PAYMENT_METHODS.iter().find(|p| p.id == m).map(|p| p.name.to_string()))
+            .and_then(|m| crate::config::PAYMENT_METHODS.iter().find(|p| p.id == m).map(|p| p.name.to_string()))
             .or(payment_type)
             .unwrap_or_else(|| "-".into());
         mail::send_bg(
@@ -494,7 +555,7 @@ async fn sync_charge(state: &AppState, order: &OrderRow, charge_id: &str) -> Api
 /// bisa tidak pernah sampai. Pesanan yang menunggu dicek sendiri tiap 2 menit supaya pembayaran tetap masuk walau
 /// pembeli sudah menutup halaman (mis. bayar VA belakangan).
 pub async fn reconcile_loop(state: AppState) {
-    if state.cfg.midtrans.is_none() {
+    if state.cfg.midtrans.is_none() && state.cfg.ipaymu.is_none() {
         return;
     }
     let mut tick = tokio::time::interval(Duration::from_secs(120));
@@ -513,9 +574,16 @@ pub async fn reconcile_loop(state: AppState) {
             }
         };
         for order in rows {
-            let charge = order.current_charge().to_string();
-            if let Err(err) = sync_charge(&state, &order, &charge).await {
-                tracing::warn!(error = ?err.message, order = %order.id, "cek status Midtrans berkala gagal");
+            let result = if order.is_ipaymu() {
+                sync_ipaymu(&state, &order).await
+            } else if state.cfg.midtrans.is_some() {
+                let charge = order.current_charge().to_string();
+                sync_charge(&state, &order, &charge).await
+            } else {
+                Ok(())
+            };
+            if let Err(err) = result {
+                tracing::warn!(error = ?err.message, order = %order.id, gateway = %order.gateway, "cek status pembayaran berkala gagal");
             }
         }
     }
@@ -547,6 +615,55 @@ pub async fn midtrans_notify(State(state): State<AppState>, Json(n): Json<Value>
     };
     sync_charge(&state, &order, charge_id).await?;
     Ok(Json(json!({ "ok": true })))
+}
+
+/// Cek status resmi pesanan iPaymu (nomor transaksi di charge_id) lalu terapkan: lunas hanya bila nomor pesanan dan
+/// nominal cocok (lihat ipaymu::decide).
+async fn sync_ipaymu(state: &AppState, order: &OrderRow) -> ApiResult<()> {
+    let cfg = state.cfg.ipaymu.clone().ok_or_else(AppError::internal)?;
+    let Some(trx) = order.charge_id.as_deref().filter(|t| !t.is_empty()) else { return Ok(()) };
+    let data = ipaymu::check_transaction(&state.http, &cfg, trx).await?;
+    match ipaymu::decide(&data, &order.id, order.amount_idr) {
+        Some("paid") => {
+            if mark_paid(state, &order.id, Some("ipaymu")).await? {
+                tracing::info!(order = %order.id, trx, "pesanan iPaymu lunas");
+            }
+        }
+        Some("expired") => set_status(state, &order.id, "expired").await?,
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Notifikasi dari iPaymu (form-urlencoded: reference_id, trx_id, status). Isinya hanya dipakai untuk menemukan
+/// pesanan; status selalu dicek ulang ke iPaymu dengan nomor transaksi yang tersimpan di pesanan kita.
+pub async fn ipaymu_notify(State(state): State<AppState>, headers: HeaderMap, body: axum::body::Bytes) -> ApiResult<Json<Value>> {
+    if state.cfg.ipaymu.is_none() {
+        return Err(AppError::not_found("Tidak aktif."));
+    }
+    if !state.limiter.check("ipaymu-notify", 120, Duration::from_secs(60)) {
+        return Err(AppError::too_many("Terlalu sering."));
+    }
+    let is_json = headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("json"));
+    let fields: std::collections::HashMap<String, String> = if is_json {
+        serde_json::from_slice::<Value>(&body)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+            .map(|o| o.into_iter().map(|(k, v)| (k, v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string()))).collect())
+            .unwrap_or_default()
+    } else {
+        serde_urlencoded::from_bytes(&body).unwrap_or_default()
+    };
+    let reference = fields.get("reference_id").map(|s| s.trim()).unwrap_or_default();
+    let trx = fields.get("trx_id").map(|s| s.trim()).unwrap_or_default();
+    let order = if reference.is_empty() || reference.len() > 64 { None } else { load_order(&state, reference).await? };
+    tracing::info!(reference, trx, status = fields.get("status").map(String::as_str).unwrap_or("-"), known = order.is_some(), "notifikasi iPaymu");
+    if let Some(order) = order.filter(|o| o.is_ipaymu() && o.status == "pending" && o.charge_id.as_deref() == Some(trx)) {
+        if let Err(err) = sync_ipaymu(&state, &order).await {
+            tracing::warn!(error = ?err.message, order = %order.id, "cek status iPaymu dari notifikasi gagal");
+        }
+    }
+    Ok(Json(json!({ "status": "ok" })))
 }
 
 /// Khusus DEV_MODE tanpa Midtrans: bayar pura-pura untuk uji lokal.

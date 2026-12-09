@@ -36,6 +36,8 @@ export interface PublicConfig {
 export interface PaymentMethod {
   id: string;
   name: string;
+  /** Metode lewat iPaymu (BCA): pembeli mengisi nomor WhatsApp sebelum kode bayar dibuat. */
+  needsPhone?: boolean;
 }
 
 /** Cadangan bila server belum terjangkau: sama dengan bawaan server (BCA disembunyikan). */

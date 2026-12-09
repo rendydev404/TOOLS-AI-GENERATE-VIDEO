@@ -1,7 +1,7 @@
-// Tampilan bayar sendiri (Midtrans Core API), sama dengan Member Area akbaralatas.com:
-// pembeli memilih metode di sini, lalu QRIS / nomor VA tampil di halaman Kredit tanpa pindah ke halaman Midtrans.
-import { useEffect, useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
+// Tampilan bayar sendiri (Midtrans Core API + iPaymu Direct Payment untuk BCA), sama dengan Member Area akbaralatas.com:
+// pembeli memilih metode di sini, lalu QRIS / nomor VA tampil di halaman Kredit tanpa pindah ke halaman gerbang.
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowLeft, Check, Copy, X } from 'lucide-react';
 import { Button } from '@/components/ui/Primitives';
 import { API_BASE, formatRupiah, type Package, type PaymentMethod } from '@/lib/session';
 
@@ -18,6 +18,14 @@ export interface OrderPayment {
 }
 
 const QRIS_NOTE = 'GoPay, DANA, OVO, ShopeePay, LinkAja, dan semua m-banking';
+const PHONE_KEY = 'ugc-wa';
+
+/** Sama dengan server (ipaymu::normalize_phone): 08xx, 10–14 angka. Boleh diawali +62 / 62 / 8. */
+export function normalizePhone(raw: string): string | null {
+  const d = raw.replace(/\D/g, '');
+  const local = d.startsWith('62') ? `0${d.slice(2)}` : d.startsWith('8') ? `0${d}` : d;
+  return local.startsWith('08') && local.length >= 10 && local.length <= 14 ? local : null;
+}
 
 /** Logo resmi kanal bayar (sama dengan Member Area akbaralatas.com), di kotak putih supaya terbaca di tema gelap. */
 export function MethodLogo({ id, name, size = 'md' }: { id: string; name: string; size?: 'sm' | 'md' }) {
@@ -42,14 +50,41 @@ export function MethodPicker({
   methods: PaymentMethod[];
   busy: string | null;
   error: string | null;
-  onPick: (method: string) => void;
+  onPick: (method: string, phone?: string) => void;
   onClose: () => void;
 }) {
+  // Metode yang butuh nomor WhatsApp (BCA lewat iPaymu): tampilkan isian nomor dulu sebelum kode bayar dibuat.
+  const [phoneFor, setPhoneFor] = useState<PaymentMethod | null>(null);
+  const [phone, setPhone] = useState(() => localStorage.getItem(PHONE_KEY) ?? '');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || busy) return;
+      if (phoneFor) setPhoneFor(null);
+      else onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onClose]);
+  }, [busy, onClose, phoneFor]);
+
+  const choose = (m: PaymentMethod) => {
+    if (m.needsPhone) {
+      setPhoneError(null);
+      setPhoneFor(m);
+    } else onPick(m.id);
+  };
+  const submitPhone = (e: FormEvent) => {
+    e.preventDefault();
+    if (!phoneFor) return;
+    const clean = normalizePhone(phone);
+    if (!clean) {
+      setPhoneError('Nomor belum benar. Contoh: 0812 3456 7890');
+      return;
+    }
+    localStorage.setItem(PHONE_KEY, clean);
+    onPick(phoneFor.id, clean);
+  };
 
   const qris = methods.filter((m) => m.id === 'qris');
   const banks = methods.filter((m) => m.id !== 'qris');
@@ -58,7 +93,7 @@ export function MethodPicker({
       key={m.id}
       type="button"
       disabled={Boolean(busy)}
-      onClick={() => onPick(m.id)}
+      onClick={() => choose(m)}
       className="flex w-full items-center gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 text-left transition-colors hover:border-[var(--accent-fg)] hover:bg-[var(--state-hover)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       <MethodLogo id={m.id} name={m.name} />
@@ -99,16 +134,60 @@ export function MethodPicker({
           </button>
         </div>
         {error && <p className="mt-3 rounded-xl bg-[var(--danger-soft,rgba(242,139,130,0.12))] px-3 py-2 text-[13px] text-[var(--danger-fg)]">{error}</p>}
-        {qris.length > 0 && (
+        {phoneFor ? (
+          <form onSubmit={submitPhone} className="mt-4" noValidate>
+            <button
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => setPhoneFor(null)}
+              className="mb-3 inline-flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+            >
+              <ArrowLeft size={15} /> Metode lain
+            </button>
+            <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3">
+              <MethodLogo id={phoneFor.id} name={phoneFor.name} />
+              <span className="text-[14.5px] font-medium text-[var(--text-primary)]">{phoneFor.name}</span>
+            </div>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-[13px] font-medium text-[var(--text-secondary)]">Nomor WhatsApp</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                autoFocus
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setPhoneError(null);
+                }}
+                placeholder="0812 3456 7890"
+                aria-invalid={Boolean(phoneError)}
+                className={`h-11 w-full rounded-xl border bg-[var(--bg-subtle)] px-3.5 text-[15px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-fg)] ${
+                  phoneError ? 'border-[var(--danger-fg)]' : 'border-[var(--border-default)]'
+                }`}
+              />
+            </label>
+            <p className={`mt-1.5 text-[12.5px] ${phoneError ? 'text-[var(--danger-fg)]' : 'text-[var(--text-tertiary)]'}`}>
+              {phoneError ?? 'Wajib untuk pembayaran BCA (syarat penyedia pembayaran). Nomormu hanya dipakai untuk transaksi ini.'}
+            </p>
+            <Button type="submit" fullWidth loading={busy === phoneFor.id} className="mt-4 h-11">
+              {busy === phoneFor.id ? 'Membuat nomor VA…' : 'Buat nomor Virtual Account'}
+            </Button>
+          </form>
+        ) : (
           <>
-            <div className="mb-2 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">Scan QR</div>
-            <div className="space-y-2">{qris.map(row)}</div>
-          </>
-        )}
-        {banks.length > 0 && (
-          <>
-            <div className="mb-2 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">Transfer bank / Virtual Account</div>
-            <div className="space-y-2">{banks.map(row)}</div>
+            {qris.length > 0 && (
+              <>
+                <div className="mb-2 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">Scan QR</div>
+                <div className="space-y-2">{qris.map(row)}</div>
+              </>
+            )}
+            {banks.length > 0 && (
+              <>
+                <div className="mb-2 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">Transfer bank / Virtual Account</div>
+                <div className="space-y-2">{banks.map(row)}</div>
+              </>
+            )}
           </>
         )}
       </div>

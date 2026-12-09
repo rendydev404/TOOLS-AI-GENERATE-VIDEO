@@ -418,14 +418,14 @@ export function KreditPage() {
     trackMeta('InitiateCheckout', { value: pkg.priceIdr, currency: 'IDR', content_ids: [pkg.id], content_type: 'product', num_items: 1 });
   };
 
-  const pay = async (method: string) => {
+  const pay = async (method: string, phone?: string) => {
     if (!picking) return;
     setBusyId(method);
     setPickError(null);
     try {
       const d = await apiFetch<{ orderId: string; dev?: boolean }>('/orders', {
         method: 'POST',
-        body: JSON.stringify({ packageId: picking.id, method }),
+        body: JSON.stringify({ packageId: picking.id, method, phone }),
       });
       trackMeta(
         'AddPaymentInfo',

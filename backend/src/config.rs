@@ -25,28 +25,72 @@ pub struct MidtransConfig {
     pub api_override: Option<String>,
 }
 
-/// Metode bayar Midtrans yang didukung — sama dengan Member Area akbaralatas.com (lib/midtrans.js):
-/// QRIS (bisa dipindai semua e-wallet & m-banking) dan Virtual Account bank. `snap` = kode `enabled_payments` di Snap.
+/// Gerbang yang memproses satu metode bayar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gateway {
+    Midtrans,
+    Ipaymu,
+}
+
+impl Gateway {
+    /// Nilai kolom orders.gateway.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Gateway::Midtrans => "midtrans",
+            Gateway::Ipaymu => "ipaymu",
+        }
+    }
+}
+
+/// Metode bayar yang didukung — sama dengan Member Area akbaralatas.com (lib/metode-bayar.js):
+/// QRIS (bisa dipindai semua e-wallet & m-banking) dan Virtual Account bank. `snap` = kode `enabled_payments` di Snap,
+/// `channel` = (paymentMethod, paymentChannel) Direct Payment iPaymu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PaymentMethod {
     pub id: &'static str,
     pub name: &'static str,
     #[serde(skip)]
     pub snap: &'static str,
+    #[serde(skip)]
+    pub gateway: Gateway,
+    #[serde(skip)]
+    pub channel: (&'static str, &'static str),
+    /// iPaymu mewajibkan nomor HP: halaman Kredit menanyakan nomor WhatsApp pembeli sebelum membuat kode bayar.
+    pub needs_phone: bool,
+}
+
+const fn midtrans(id: &'static str, name: &'static str, snap: &'static str) -> PaymentMethod {
+    PaymentMethod { id, name, snap, gateway: Gateway::Midtrans, channel: ("", ""), needs_phone: false }
+}
+
+const fn ipaymu(id: &'static str, name: &'static str, method: &'static str, channel: &'static str) -> PaymentMethod {
+    PaymentMethod { id, name, snap: "", gateway: Gateway::Ipaymu, channel: (method, channel), needs_phone: true }
 }
 
 pub const PAYMENT_METHODS: [PaymentMethod; 7] = [
-    PaymentMethod { id: "qris", name: "QRIS", snap: "other_qris" },
-    PaymentMethod { id: "bca", name: "BCA Virtual Account", snap: "bca_va" },
-    PaymentMethod { id: "bni", name: "BNI Virtual Account", snap: "bni_va" },
-    PaymentMethod { id: "bri", name: "BRI Virtual Account", snap: "bri_va" },
-    PaymentMethod { id: "mandiri", name: "Mandiri Bill Payment", snap: "echannel" },
-    PaymentMethod { id: "permata", name: "Permata Virtual Account", snap: "permata_va" },
-    PaymentMethod { id: "cimb", name: "CIMB Niaga Virtual Account", snap: "cimb_va" },
+    midtrans("qris", "QRIS", "other_qris"),
+    midtrans("bca", "BCA Virtual Account", "bca_va"),
+    midtrans("bni", "BNI Virtual Account", "bni_va"),
+    midtrans("bri", "BRI Virtual Account", "bri_va"),
+    midtrans("mandiri", "Mandiri Bill Payment", "echannel"),
+    midtrans("permata", "Permata Virtual Account", "permata_va"),
+    midtrans("cimb", "CIMB Niaga Virtual Account", "cimb_va"),
 ];
 
-/// Metode yang tampil, dari env MIDTRANS_METODE_NONAKTIF (dipisah koma). Kosong = bawaan "bca" (belum aktif di akun
-/// Midtrans, sama seperti Member Area); "none" = semua aktif.
+/// Metode lewat iPaymu (akun yang sama dengan akbaralatas.com). Metode dengan id yang sama dengan Midtrans
+/// menggantikan versi Midtrans-nya. Kanal e-wallet belum aktif di akun iPaymu (dicek 9 Des 2026); kalau sudah aktif,
+/// cukup tambahkan di sini, mis. ipaymu("dana", "DANA", "ewallet", "dana").
+pub const IPAYMU_METHODS: [PaymentMethod; 1] = [ipaymu("bca", "BCA Virtual Account", "va", "bca")];
+
+/// Cari definisi metode dari kolom orders (pay_method + gateway).
+pub fn find_method(id: &str, gateway: &str) -> Option<PaymentMethod> {
+    let list: &[PaymentMethod] = if gateway == Gateway::Ipaymu.as_str() { &IPAYMU_METHODS } else { &PAYMENT_METHODS };
+    list.iter().copied().find(|m| m.id == id)
+}
+
+/// Metode Midtrans yang tampil, dari env MIDTRANS_METODE_NONAKTIF (dipisah koma). Kosong = bawaan "bca" (belum aktif
+/// di akun Midtrans, sama seperti Member Area); "none" = semua aktif.
 pub fn active_payment_methods(disabled_env: &str) -> Vec<PaymentMethod> {
     let disabled: Vec<String> = if disabled_env.trim().is_empty() {
         vec!["bca".into()]
@@ -54,6 +98,41 @@ pub fn active_payment_methods(disabled_env: &str) -> Vec<PaymentMethod> {
         disabled_env.split(',').map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty() && x != "none").collect()
     };
     PAYMENT_METHODS.iter().copied().filter(|m| !disabled.iter().any(|d| d == m.id)).collect()
+}
+
+/// Daftar metode di popup bayar, urut seperti katalog Midtrans. Metode iPaymu menggantikan metode Midtrans ber-id sama
+/// (BCA lewat iPaymu tetap tampil walau BCA Midtrans dinonaktifkan).
+pub fn payment_methods(disabled_env: &str, midtrans_on: bool, ipaymu_on: bool) -> Vec<PaymentMethod> {
+    let midtrans_list = if midtrans_on { active_payment_methods(disabled_env) } else { Vec::new() };
+    let ipaymu_list: &[PaymentMethod] = if ipaymu_on { &IPAYMU_METHODS } else { &[] };
+    let mut out: Vec<PaymentMethod> = PAYMENT_METHODS
+        .iter()
+        .filter_map(|m| ipaymu_list.iter().find(|i| i.id == m.id).or_else(|| midtrans_list.iter().find(|x| x.id == m.id)).copied())
+        .collect();
+    out.extend(ipaymu_list.iter().filter(|i| !PAYMENT_METHODS.iter().any(|m| m.id == i.id)).copied());
+    out
+}
+
+#[derive(Clone, Debug)]
+pub struct IpaymuConfig {
+    pub va: String,
+    pub api_key: String,
+    pub production: bool,
+    /// Khusus DEV_MODE: arahkan ke server iPaymu palsu untuk uji lokal (IPAYMU_API_URL).
+    pub api_override: Option<String>,
+}
+
+impl IpaymuConfig {
+    pub fn api_base(&self) -> &str {
+        if let Some(url) = &self.api_override {
+            return url;
+        }
+        if self.production {
+            "https://my.ipaymu.com"
+        } else {
+            "https://sandbox.ipaymu.com"
+        }
+    }
 }
 
 impl MidtransConfig {
@@ -95,7 +174,8 @@ pub struct Config {
     pub llm: Option<LlmConfig>,
     pub google: Option<GoogleConfig>,
     pub midtrans: Option<MidtransConfig>,
-    /// Metode bayar yang ditampilkan di halaman Midtrans (urut sesuai tampilan).
+    pub ipaymu: Option<IpaymuConfig>,
+    /// Metode bayar yang ditampilkan di popup bayar (urut sesuai tampilan).
     pub payment_methods: Vec<PaymentMethod>,
     /// Rahasia bersama dengan Member Area untuk tautan SSO & cek pembeli (HMAC-SHA256).
     pub member_secret: Option<String>,
@@ -197,6 +277,17 @@ impl Config {
             production: env("MIDTRANS_IS_PRODUCTION") == "true",
             api_override: if dev_mode { nonempty(env("MIDTRANS_API_URL")).map(|u| u.trim_end_matches('/').to_string()) } else { None },
         });
+        let ipaymu = match (nonempty(env("IPAYMU_VA")), nonempty(env("IPAYMU_API_KEY"))) {
+            (Some(va), Some(api_key)) => Some(IpaymuConfig {
+                va,
+                api_key,
+                production: env("IPAYMU_PRODUCTION") == "true",
+                api_override: if dev_mode { nonempty(env("IPAYMU_API_URL")).map(|u| u.trim_end_matches('/').to_string()) } else { None },
+            }),
+            _ => None,
+        };
+        // DEV_MODE tanpa Midtrans tetap menampilkan metode Midtrans (dibayar pura-pura).
+        let payment_methods = payment_methods(&env("MIDTRANS_METODE_NONAKTIF"), midtrans.is_some() || dev_mode, ipaymu.is_some());
         let smtp = nonempty(env("SMTP_HOST")).map(|host| SmtpConfig {
             host,
             port: env_num("SMTP_PORT", 587u16),
@@ -218,7 +309,8 @@ impl Config {
             llm,
             google,
             midtrans,
-            payment_methods: active_payment_methods(&env("MIDTRANS_METODE_NONAKTIF")),
+            ipaymu,
+            payment_methods,
             member_secret: nonempty(env("MEMBER_SSO_SECRET")),
             member_area_url: nonempty(env("MEMBER_AREA_URL")).map(|u| u.trim_end_matches('/').to_string()),
             notify_email: nonempty(env("ADMIN_NOTIFY_EMAIL")),
@@ -231,6 +323,11 @@ impl Config {
 
     pub fn generate_enabled(&self) -> bool {
         !self.nexabot_key.is_empty()
+    }
+
+    /// Ada gerbang pembayaran sungguhan (atau mode uji lokal).
+    pub fn payments_enabled(&self) -> bool {
+        self.midtrans.is_some() || self.ipaymu.is_some() || self.dev_mode
     }
 }
 
@@ -245,6 +342,26 @@ mod tests {
         assert_eq!(ids(active_payment_methods("none")).len(), 7);
         assert_eq!(ids(active_payment_methods(" BCA , cimb")), vec!["qris", "bni", "bri", "mandiri", "permata"]);
         assert_eq!(active_payment_methods("")[0].snap, "other_qris");
+    }
+
+    #[test]
+    fn bca_lewat_ipaymu_menggantikan_midtrans() {
+        let ids = |v: &[PaymentMethod]| v.iter().map(|m| (m.id, m.gateway)).collect::<Vec<_>>();
+        // Midtrans + iPaymu: BCA (iPaymu) tampil di urutan kedua walau BCA Midtrans nonaktif
+        let both = payment_methods("", true, true);
+        assert_eq!(both.iter().map(|m| m.id).collect::<Vec<_>>(), vec!["qris", "bca", "bni", "bri", "mandiri", "permata", "cimb"]);
+        assert_eq!(both[1].gateway, Gateway::Ipaymu);
+        assert!(both[1].needs_phone && !both[0].needs_phone);
+        // BCA Midtrans diaktifkan pun tetap diganti iPaymu (tidak dobel)
+        assert_eq!(payment_methods("none", true, true).iter().filter(|m| m.id == "bca").count(), 1);
+        // Hanya iPaymu / hanya Midtrans
+        assert_eq!(ids(&payment_methods("", false, true)), vec![("bca", Gateway::Ipaymu)]);
+        assert_eq!(payment_methods("", true, false), active_payment_methods(""));
+        assert_eq!(find_method("bca", "ipaymu").map(|m| m.channel), Some(("va", "bca")));
+        assert_eq!(find_method("bca", "midtrans").map(|m| m.snap), Some("bca_va"));
+        // Yang dikirim ke browser: id, name, needsPhone (tanpa kode gerbang)
+        let v = serde_json::to_value(both[1]).unwrap();
+        assert_eq!(v, serde_json::json!({ "id": "bca", "name": "BCA Virtual Account", "needsPhone": true }));
     }
 
     use super::chat_completions_url;

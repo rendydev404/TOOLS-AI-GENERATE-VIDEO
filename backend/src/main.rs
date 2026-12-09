@@ -9,6 +9,7 @@ mod generate;
 mod google;
 mod mail;
 mod member;
+mod ipaymu;
 mod midtrans;
 mod nexabot;
 mod payments;
@@ -60,6 +61,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/orders/{id}/qr", get(payments::order_qr))
         .route("/api/orders/{id}/dev-pay", post(payments::dev_pay))
         .route("/api/payments/midtrans/notify", post(payments::midtrans_notify))
+        .route("/api/payments/ipaymu/notify", post(payments::ipaymu_notify))
         // Dashboard admin
         .route("/api/admin/overview", get(admin::overview))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
@@ -153,7 +155,7 @@ async fn main() -> anyhow::Result<()> {
     let port = cfg.port;
     tracing::info!(
         app_url = %cfg.app_url, llm = cfg.llm.is_some(), generate = cfg.generate_enabled(),
-        google = cfg.google.is_some(), midtrans = cfg.midtrans.is_some(), dev = cfg.dev_mode, "konfigurasi dimuat"
+        google = cfg.google.is_some(), midtrans = cfg.midtrans.is_some(), ipaymu = cfg.ipaymu.is_some(), dev = cfg.dev_mode, "konfigurasi dimuat"
     );
 
     let state = state::AppState {
