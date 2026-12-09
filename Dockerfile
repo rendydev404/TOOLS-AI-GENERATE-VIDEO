@@ -15,10 +15,12 @@ WORKDIR /app/backend
 COPY backend/Cargo.toml backend/Cargo.lock ./
 # Cache dependensi: build kosong dulu, lalu kode asli.
 RUN mkdir -p src js && echo 'fn main() {}' > src/main.rs && touch js/director-core.js \
-    && cargo build --release && rm -rf src target/release/deps/ugc_server* target/release/ugc-server*
+    && cargo build --release     && rm -rf src target/release/deps/ugc_server* target/release/ugc-server* target/release/.fingerprint/ugc-server-*
 COPY backend/ ./
 COPY --from=web /app/backend/js/director-core.js ./js/director-core.js
-RUN cargo build --release
+# Sentuh sumber supaya Cargo pasti membangun kode asli: berkas dari git bisa lebih tua daripada build kosong di atas
+# (terjadi saat Cargo.toml berubah), dan tanpa ini image berisi program kosong yang langsung keluar. grep = pastikan biner asli.
+RUN touch src/main.rs && cargo build --release && grep -q 'UGC Marketing server' target/release/ugc-server
 
 # 3) Runtime kecil
 FROM debian:bookworm-slim AS runtime
