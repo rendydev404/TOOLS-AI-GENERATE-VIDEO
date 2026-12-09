@@ -78,6 +78,8 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/admin/pricing", get(admin::get_pricing).put(admin::put_pricing))
         .route("/api/admin/tracking", get(admin::get_tracking).put(admin::put_tracking))
         .route("/api/admin/audit", get(admin::list_audit))
+        .route("/api/admin/jobs", get(admin::list_jobs))
+        .route("/api/admin/jobs/{id}/file", get(admin::job_file))
         // Prompt (AI)
         .route("/api/director/enrich", post(director::enrich))
         .route("/api/director/variation", post(director::variation))

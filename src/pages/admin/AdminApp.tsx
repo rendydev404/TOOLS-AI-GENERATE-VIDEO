@@ -2,10 +2,11 @@
 // bottom nav di HP, mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import { ArrowLeft, Clapperboard, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { OverviewPage } from './OverviewPage';
 import { UsersPage } from './UsersPage';
+import { GenerationsPage } from './GenerationsPage';
 import { PricingPage } from './PricingPage';
 import { OrdersPage } from './OrdersPage';
 import { AuditPage } from './AuditPage';
@@ -19,6 +20,7 @@ const SIDEBAR_KEY = 'ugc-admin-sidebar';
 const NAV = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutGrid, end: true },
   { to: '/admin/pengguna', label: 'Pengguna', icon: Users },
+  { to: '/admin/generate', label: 'Generate', short: 'Hasil', icon: Clapperboard },
   { to: '/admin/harga', label: 'Harga', icon: Tags },
   { to: '/admin/pesanan', label: 'Pesanan', icon: ReceiptText },
   { to: '/admin/iklan', label: 'Iklan', icon: Megaphone },
@@ -139,7 +141,7 @@ function BottomNav({ index }: { index: number }) {
             }
           >
             <n.icon size={20} strokeWidth={1.8} />
-            <span>{n.label}</span>
+            <span>{'short' in n ? n.short : n.label}</span>
           </NavLink>
         ))}
       </div>
@@ -206,6 +208,7 @@ export default function AdminApp() {
                 <Routes>
                   <Route index element={<OverviewPage />} />
                   <Route path="pengguna" element={<UsersPage />} />
+                  <Route path="generate" element={<GenerationsPage />} />
                   <Route path="harga" element={<PricingPage />} />
                   <Route path="pesanan" element={<OrdersPage />} />
                   <Route path="iklan" element={<AdsPage />} />

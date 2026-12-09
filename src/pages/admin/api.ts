@@ -1,5 +1,5 @@
 // Tipe & pemanggil API dashboard admin. Semua angka sudah dihitung server (agregat di database).
-import { apiFetch, type Package } from '@/lib/session';
+import { API_BASE, apiFetch, type Package } from '@/lib/session';
 
 export interface SeriesPoint {
   date: string;
@@ -133,6 +133,39 @@ export interface AuditItem {
   at: string;
 }
 
+export interface AdminJob {
+  id: number;
+  userId: number;
+  email: string;
+  name: string;
+  kind: 'video' | 'image';
+  /** video: 'scene'; gambar: 'asset' (bahan video) atau 'photo' (foto produk). */
+  purpose: string;
+  engine: string;
+  credits: number;
+  state: 'queued' | 'processing' | 'done' | 'failed';
+  error: string | null;
+  refunded: boolean;
+  /** null = dibuat sebelum prompt mulai dicatat. */
+  prompt: string | null;
+  params: { mode?: string; aspect?: string; durationS?: number; resolution?: number; refs?: number } | null;
+  resultUrl: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  expiresAt: string | null;
+  /** Video selesai dan file kemungkinan masih ada di layanan AI. */
+  playable: boolean;
+}
+
+export interface JobsFilter {
+  user?: number;
+  kind?: string;
+  state?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
 export interface Paged<T> {
   total: number;
   page: number;
@@ -170,6 +203,11 @@ export const adminApi = {
   savePricing: (p: PricingSettings) => apiFetch<{ pricing: PricingSettings }>('/admin/pricing', { method: 'PUT', body: JSON.stringify(p) }),
   tracking: () => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking'),
   saveTracking: (t: TrackingSettings) => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking', { method: 'PUT', body: JSON.stringify(t) }),
+  jobs: async (p: JobsFilter): Promise<Paged<AdminJob>> => {
+    const d = await apiFetch<{ jobs: AdminJob[]; total: number; page: number; pageSize: number }>(`/admin/jobs?${qs({ ...p })}`);
+    return { items: d.jobs, total: d.total, page: d.page, pageSize: d.pageSize };
+  },
+  jobFileUrl: (id: number) => `${API_BASE}/admin/jobs/${id}/file`,
   audit: async (page: number): Promise<Paged<AuditItem>> => {
     const d = await apiFetch<{ items: AuditItem[]; total: number; page: number; pageSize: number }>(`/admin/audit?page=${page}`);
     return d;

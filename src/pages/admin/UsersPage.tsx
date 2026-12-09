@@ -1,11 +1,13 @@
 // Kelola pengguna: cari & saring, tambah, ubah, atur kredit, ban/unban, hapus. Detail di laci samping.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Ban, Coins, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Ban, ChevronRight, Coins, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { Button, Chip, Switch, Tag } from '@/components/ui/Primitives';
 import { ApiError } from '@/lib/session';
+import { Link } from 'react-router-dom';
 import { PageHeader } from './AdminApp';
+import { JobDetailModal, JobRow } from './GenerationsPage';
 import { Card, Drawer, Empty, Field, Input, Modal, Pager, Skeleton, useDebounced } from './ui';
-import { adminApi, ago, dateTime, METHOD_LABEL, num, ORDER_STATUS_LABEL, rp, rpShort, type AdminUserRow, type Paged, type UserDetail } from './api';
+import { adminApi, ago, dateTime, METHOD_LABEL, num, ORDER_STATUS_LABEL, rp, rpShort, type AdminJob, type AdminUserRow, type Paged, type UserDetail } from './api';
 
 const FILTERS = [
   { value: 'all', label: 'Semua' },
@@ -319,6 +321,8 @@ function UserDetailDrawer({ id, onClose, onAction, refreshKey }: { id: number | 
             Bergabung {dateTime(u.createdAt)} · terakhir masuk {ago(u.lastSeen)} · {u.hasPassword ? 'login email' : 'login Google / Member Area'}
           </div>
 
+          <RecentJobs userId={u.id} refreshKey={refreshKey} />
+
           <section>
             <h3 className="mb-2 text-[13px] font-medium text-[var(--text-primary)]">Pesanan terakhir</h3>
             {d.orders.length === 0 ? (
@@ -368,6 +372,46 @@ function UserDetailDrawer({ id, onClose, onAction, refreshKey }: { id: number | 
         </div>
       )}
     </Drawer>
+  );
+}
+
+/** 5 generate terakhir pengguna + tautan ke halaman Generate yang sudah tersaring. */
+function RecentJobs({ userId, refreshKey }: { userId: number; refreshKey: string | null }) {
+  const [jobs, setJobs] = useState<Paged<AdminJob> | null>(null);
+  const [open, setOpen] = useState<AdminJob | null>(null);
+  useEffect(() => {
+    let alive = true;
+    adminApi
+      .jobs({ user: userId, limit: 5 })
+      .then((d) => alive && setJobs(d))
+      .catch(() => alive && setJobs({ items: [], total: 0, page: 1, pageSize: 5 }));
+    return () => {
+      alive = false;
+    };
+  }, [userId, refreshKey]);
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-[13px] font-medium text-[var(--text-primary)]">Generate terakhir</h3>
+        {jobs && jobs.total > 0 && (
+          <Link to={`/admin/generate?user=${userId}`} className="inline-flex items-center gap-0.5 text-[12.5px] text-[var(--accent-fg)] hover:underline">
+            Lihat semua ({num(jobs.total)}) <ChevronRight size={14} />
+          </Link>
+        )}
+      </div>
+      {!jobs ? (
+        <Skeleton className="h-24" />
+      ) : jobs.items.length === 0 ? (
+        <p className="text-[13px] text-[var(--text-tertiary)]">Belum pernah generate.</p>
+      ) : (
+        <ul className="-mx-1 divide-y divide-[var(--border-soft)] overflow-hidden rounded-xl border border-[var(--border-default)] [&_button]:px-3">
+          {jobs.items.map((j) => (
+            <JobRow key={j.id} job={j} showUser={false} onOpen={setOpen} />
+          ))}
+        </ul>
+      )}
+      <JobDetailModal job={open} onClose={() => setOpen(null)} />
+    </section>
   );
 }
 

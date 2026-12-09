@@ -8,7 +8,8 @@ use crate::state::AppState;
 use crate::util::normalize_email;
 use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
 use axum::Json;
 use chrono::{DateTime, Duration as ChronoDuration, FixedOffset, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -938,6 +939,114 @@ pub async fn list_orders(State(state): State<AppState>, _a: AdminUser, Query(q):
         })).collect::<Vec<_>>(),
         "total": total, "page": page, "pageSize": PAGE_SIZE,
     })))
+}
+
+// ---------------------------------------------------------------- Generate pengguna (god mode)
+
+#[derive(Deserialize)]
+pub struct JobsQuery {
+    page: Option<i64>,
+    user: Option<i64>,
+    kind: Option<String>,
+    state: Option<String>,
+    q: Option<String>,
+    limit: Option<i64>,
+}
+
+#[derive(sqlx::FromRow)]
+struct JobRow {
+    id: i64,
+    user_id: i64,
+    email: String,
+    name: String,
+    kind: String,
+    purpose: String,
+    engine: String,
+    credits: i32,
+    state: String,
+    error: Option<String>,
+    refunded: bool,
+    prompt: Option<String>,
+    params: Option<Value>,
+    result_url: Option<String>,
+    created_at: DateTime<Utc>,
+    finished_at: Option<DateTime<Utc>>,
+    submitted: bool,
+}
+
+/// Daftar semua generate (atau milik satu pengguna), terbaru dulu. Filter jenis/status/kata kunci
+/// (email, nama, atau isi prompt).
+pub async fn list_jobs(State(state): State<AppState>, _a: AdminUser, Query(q): Query<JobsQuery>) -> ApiResult<Json<Value>> {
+    let page = q.page.unwrap_or(1).clamp(1, 10_000);
+    let page_size = q.limit.unwrap_or(PAGE_SIZE).clamp(1, PAGE_SIZE);
+    let pattern = like_pattern(q.q.as_deref().unwrap_or(""));
+    let kind = match q.kind.as_deref().unwrap_or("all") {
+        k @ ("video" | "image") => k,
+        _ => "all",
+    };
+    let job_state = match q.state.as_deref().unwrap_or("all") {
+        "done" => "done",
+        "failed" => "failed",
+        "running" => "running",
+        _ => "all",
+    };
+    macro_rules! filter {
+        () => {
+            "($1::BIGINT IS NULL OR j.user_id = $1) AND ($2 = 'all' OR j.kind = $2) \
+             AND ($3 = 'all' OR ($3 = 'running' AND j.state IN ('queued', 'processing')) OR j.state = $3) \
+             AND ($4 = '' OR u.email ILIKE $4 OR u.name ILIKE $4 OR j.prompt ILIKE $4)"
+        };
+    }
+    let rows: Vec<JobRow> = sqlx::query_as(concat!(
+        "SELECT j.id, j.user_id, u.email, u.name, j.kind, j.purpose, j.engine, j.credits, j.state, j.error, j.refunded, \
+                j.prompt, j.params, j.result_url, j.created_at, j.finished_at, j.upstream_id NOT LIKE 'pending-%' AS submitted \
+         FROM gen_jobs j JOIN users u ON u.id = j.user_id WHERE ",
+        filter!(),
+        " ORDER BY j.id DESC LIMIT $5 OFFSET $6"
+    ))
+    .bind(q.user)
+    .bind(kind)
+    .bind(job_state)
+    .bind(&pattern)
+    .bind(page_size)
+    .bind((page - 1) * page_size)
+    .fetch_all(&state.db)
+    .await?;
+    let total: i64 = sqlx::query_scalar(concat!("SELECT COUNT(*) FROM gen_jobs j JOIN users u ON u.id = j.user_id WHERE ", filter!()))
+        .bind(q.user)
+        .bind(kind)
+        .bind(job_state)
+        .bind(&pattern)
+        .fetch_one(&state.db)
+        .await?;
+    let now = Utc::now();
+    Ok(Json(json!({
+        "ok": true,
+        "jobs": rows.iter().map(|r| {
+            // File Omni dihapus Nexabot 30 menit setelah selesai; Veo tidak diketahui, jadi dicoba saja.
+            let expires_at = (r.engine == "omni").then(|| r.finished_at.map(|f| f + ChronoDuration::minutes(30))).flatten();
+            let playable = r.kind == "video" && r.state == "done" && r.submitted && expires_at.is_none_or(|e| e > now);
+            json!({
+                "id": r.id, "userId": r.user_id, "email": r.email, "name": r.name, "kind": r.kind, "purpose": r.purpose,
+                "engine": r.engine, "credits": r.credits, "state": r.state, "error": r.error, "refunded": r.refunded,
+                "prompt": r.prompt, "params": r.params, "resultUrl": r.result_url, "createdAt": r.created_at,
+                "finishedAt": r.finished_at, "expiresAt": expires_at, "playable": playable,
+            })
+        }).collect::<Vec<_>>(),
+        "total": total, "page": page, "pageSize": page_size,
+    })))
+}
+
+/// Putar video hasil generate pengguna mana pun (selama file masih ada di Nexabot).
+pub async fn job_file(State(state): State<AppState>, _a: AdminUser, Path(id): Path<i64>, headers: HeaderMap) -> ApiResult<Response> {
+    let row: Option<(String, String, String)> =
+        sqlx::query_as("SELECT kind, engine, upstream_id FROM gen_jobs WHERE id = $1 AND state = 'done'").bind(id).fetch_optional(&state.db).await?;
+    let (kind, engine, upstream) = row.ok_or_else(|| AppError::not_found("Video tidak ditemukan."))?;
+    let engine = nexabot::Engine::parse(&engine).filter(|_| kind == "video").ok_or_else(|| AppError::not_found("Bukan video."))?;
+    if !nexabot::valid_job_id(&upstream) {
+        return Err(AppError::not_found("Video tidak ditemukan."));
+    }
+    crate::generate::stream_video(&state, engine, &upstream, &headers).await
 }
 
 // ---------------------------------------------------------------- Log aktivitas

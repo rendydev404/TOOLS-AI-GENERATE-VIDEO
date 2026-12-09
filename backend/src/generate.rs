@@ -61,12 +61,19 @@ pub async fn status(State(state): State<AppState>, CurrentUser(user): CurrentUse
     })))
 }
 
+/// Apa yang diminta pengguna, disimpan bersama job supaya admin bisa melihatnya.
+struct JobDetail<'a> {
+    prompt: &'a str,
+    params: Value,
+}
+
 /// Catat job + potong kredit dalam satu transaksi. Mengembalikan id baris job.
-async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engine: &str, cost: i32) -> ApiResult<i64> {
+async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engine: &str, cost: i32, detail: JobDetail<'_>) -> ApiResult<i64> {
     let mut tx = state.db.begin().await?;
     let placeholder = format!("pending-{}", crate::util::random_hex(8));
     let job_id: i64 = sqlx::query_scalar(
-        "INSERT INTO gen_jobs (user_id, kind, purpose, engine, upstream_id, credits) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO gen_jobs (user_id, kind, purpose, engine, upstream_id, credits, prompt, params) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
     )
     .bind(user_id)
     .bind(kind)
@@ -74,6 +81,8 @@ async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engi
     .bind(engine)
     .bind(&placeholder)
     .bind(cost)
+    .bind(detail.prompt)
+    .bind(&detail.params)
     .fetch_one(&mut *tx)
     .await?;
     let note = if kind == "video" { "Generate video adegan" } else if purpose == "photo" { "Generate foto produk" } else { "Generate gambar" };
@@ -114,7 +123,14 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
             return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
         }
     }
-    let job_id = reserve(&state, user.id, "video", "scene", req.engine.as_str(), SCENE_CREDITS).await?;
+    let detail = JobDetail {
+        prompt: &req.prompt,
+        params: json!({
+            "mode": req.mode, "aspect": req.aspect, "durationS": req.duration_s,
+            "resolution": req.resolution, "refs": req.media.len(),
+        }),
+    };
+    let job_id = reserve(&state, user.id, "video", "scene", req.engine.as_str(), SCENE_CREDITS, detail).await?;
     match nexabot::submit_video(&state, &req).await {
         Ok(sub) => {
             sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'processing' WHERE id = $1")
@@ -289,8 +305,13 @@ pub async fn job_file(
 ) -> ApiResult<Response> {
     let engine = Engine::parse(&engine).ok_or_else(|| AppError::bad_request("ID video tidak valid."))?;
     owned_job(&state, user.id, engine, &id).await?;
+    stream_video(&state, engine, &id, &headers).await
+}
+
+/// Teruskan file video dari Nexabot ke browser (mendukung Range supaya bisa di-seek). Dipakai juga oleh admin.
+pub async fn stream_video(state: &AppState, engine: Engine, id: &str, headers: &HeaderMap) -> ApiResult<Response> {
     let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
-    let upstream = nexabot::open_file(&state, engine, &id, range).await?;
+    let upstream = nexabot::open_file(state, engine, id, range).await?;
     let status = if upstream.status().as_u16() == 206 { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK };
     let mut res = Response::builder()
         .status(status)
@@ -322,13 +343,15 @@ pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): Cu
     };
     let fast = req.images.is_empty() && matches!(req.aspect.as_str(), "1:1" | "16:9" | "9:16" | "auto");
     let engine = if fast { "img-fast" } else { "img-pro" };
-    let job_id = reserve(&state, user.id, "image", purpose, engine, cost).await?;
+    let detail = JobDetail { prompt: &req.prompt, params: json!({ "aspect": req.aspect, "refs": req.images.len() }) };
+    let job_id = reserve(&state, user.id, "image", purpose, engine, cost, detail).await?;
     let result = if fast { nexabot::image_fast(&state, &req.prompt, &req.aspect).await } else { nexabot::image_pro(&state, &req).await };
     match result {
         Ok(img) => {
-            sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'done', finished_at = now() WHERE id = $1")
+            sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'done', finished_at = now(), result_url = $3 WHERE id = $1")
                 .bind(job_id)
                 .bind(format!("img-{job_id}"))
+                .bind(img.url.as_deref().filter(|u| u.starts_with("https://")))
                 .execute(&state.db)
                 .await?;
             let balance = credits::balance(&state.db, user.id).await?;
