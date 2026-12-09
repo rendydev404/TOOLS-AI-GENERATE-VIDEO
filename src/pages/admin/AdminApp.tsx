@@ -1,8 +1,8 @@
-// Dashboard admin UGC Marketing: kerangka (sidebar dengan tab aktif yang menyatu ke panel, bottom nav di HP,
-// mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
+// Dashboard admin UGC Marketing: kerangka (sidebar dengan tab aktif yang menyatu ke panel dan bisa disembunyikan,
+// bottom nav di HP, mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, History, LayoutGrid, Megaphone, Moon, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import { ArrowLeft, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
 import { useSession } from '@/lib/session';
 import { OverviewPage } from './OverviewPage';
 import { UsersPage } from './UsersPage';
@@ -14,6 +14,7 @@ import './admin.css';
 
 type Theme = 'light' | 'dark';
 const THEME_KEY = 'ugc-admin-theme';
+const SIDEBAR_KEY = 'ugc-admin-sidebar';
 
 const NAV = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutGrid, end: true },
@@ -26,7 +27,8 @@ const NAV = [
 
 const NAV_STEP = 68; // tinggi tombol (60) + jarak (8)
 
-const ThemeCtx = createContext<{ theme: Theme; toggle: () => void }>({ theme: 'light', toggle: () => undefined });
+type AdminUi = { theme: Theme; toggle: () => void; sidebar: boolean; toggleSidebar: () => void };
+const ThemeCtx = createContext<AdminUi>({ theme: 'light', toggle: () => undefined, sidebar: true, toggleSidebar: () => undefined });
 export const useAdminTheme = () => useContext(ThemeCtx);
 
 function initialTheme(): Theme {
@@ -43,13 +45,26 @@ function activeIndex(pathname: string): number {
 
 /** Judul halaman + aksi kanan + tombol tema. Dipakai semua halaman admin. */
 export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
-  const { theme, toggle } = useAdminTheme();
+  const { theme, toggle, sidebar, toggleSidebar } = useAdminTheme();
   const { user } = useSession();
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-5 md:px-8 md:pt-7">
-      <div className="min-w-0">
-        <h1 className="truncate text-[22px] font-medium tracking-tight text-[var(--text-primary)] md:text-[24px]">{title}</h1>
-        {sub && <div className="mt-0.5 text-[13px] text-[var(--text-tertiary)]">{sub}</div>}
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-label={sidebar ? 'Sembunyikan menu' : 'Tampilkan menu'}
+          aria-expanded={sidebar}
+          aria-controls="adm-sidebar"
+          title={sidebar ? 'Sembunyikan menu' : 'Tampilkan menu'}
+          className="hidden size-10 shrink-0 place-items-center rounded-full border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)] md:grid"
+        >
+          {sidebar ? <PanelLeftClose size={18} strokeWidth={1.8} /> : <PanelLeftOpen size={18} strokeWidth={1.8} />}
+        </button>
+        <div className="min-w-0">
+          <h1 className="truncate text-[22px] font-medium tracking-tight text-[var(--text-primary)] md:text-[24px]">{title}</h1>
+          {sub && <div className="mt-0.5 text-[13px] text-[var(--text-tertiary)]">{sub}</div>}
+        </div>
       </div>
       <div className="flex items-center gap-2">
         {actions}
@@ -57,7 +72,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
           type="button"
           onClick={toggle}
           aria-label={theme === 'dark' ? 'Pakai mode terang' : 'Pakai mode gelap'}
-          className="grid size-10 place-items-center rounded-full border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)] md:hidden"
+          className={`grid size-10 place-items-center rounded-full border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)] ${sidebar ? 'md:hidden' : ''}`}
         >
           {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
         </button>
@@ -72,31 +87,33 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
   );
 }
 
-function Sidebar({ index, theme, toggle }: { index: number; theme: Theme; toggle: () => void }) {
+function Sidebar({ index, theme, toggle, open }: { index: number; theme: Theme; toggle: () => void; open: boolean }) {
   return (
-    <aside className="relative hidden w-[88px] shrink-0 flex-col md:flex" aria-label="Menu admin">
-      <Link to="/admin" className="mx-auto mt-6 grid size-10 place-items-center rounded-xl bg-[var(--accent)] text-[15px] font-semibold text-white" aria-label="Ringkasan">
-        U
-      </Link>
-      <nav className="adm-nav mt-14 flex flex-col gap-2">
-        <span className="adm-tab" style={{ transform: `translateY(${index * NAV_STEP}px)` }} aria-hidden />
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : false} className="adm-nav-btn" aria-label={n.label}>
-            <n.icon size={21} strokeWidth={1.8} className="adm-nav-ic" />
-            <span className="adm-tip">{n.label}</span>
-          </NavLink>
-        ))}
-      </nav>
-      <div className="mt-auto flex flex-col gap-2 pb-6">
-        <span className="mx-auto mb-2 h-px w-7 bg-white/15" />
-        <button type="button" onClick={toggle} className="adm-nav-btn" aria-label={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}>
-          {theme === 'dark' ? <Sun size={20} strokeWidth={1.8} /> : <Moon size={20} strokeWidth={1.8} />}
-          <span className="adm-tip">{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}</span>
-        </button>
-        <Link to="/buat" className="adm-nav-btn" aria-label="Kembali ke aplikasi">
-          <ArrowLeft size={20} strokeWidth={1.8} />
-          <span className="adm-tip">Kembali ke aplikasi</span>
+    <aside id="adm-sidebar" className="adm-side hidden shrink-0 md:block" data-open={open} inert={!open} aria-label="Menu admin">
+      <div className="relative flex h-full w-[88px] flex-col">
+        <Link to="/admin" className="mx-auto mt-6 grid size-10 place-items-center rounded-xl bg-[var(--accent)] text-[15px] font-semibold text-white" aria-label="Ringkasan">
+          U
         </Link>
+        <nav className="adm-nav mt-14 flex flex-col gap-2">
+          <span className="adm-tab" style={{ transform: `translateY(${index * NAV_STEP}px)` }} aria-hidden />
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : false} className="adm-nav-btn" aria-label={n.label}>
+              <n.icon size={21} strokeWidth={1.8} className="adm-nav-ic" />
+              <span className="adm-tip">{n.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col gap-2 pb-6">
+          <span className="mx-auto mb-2 h-px w-7 bg-white/15" />
+          <button type="button" onClick={toggle} className="adm-nav-btn" aria-label={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}>
+            {theme === 'dark' ? <Sun size={20} strokeWidth={1.8} /> : <Moon size={20} strokeWidth={1.8} />}
+            <span className="adm-tip">{theme === 'dark' ? 'Mode terang' : 'Mode gelap'}</span>
+          </button>
+          <Link to="/buat" className="adm-nav-btn" aria-label="Kembali ke aplikasi">
+            <ArrowLeft size={20} strokeWidth={1.8} />
+            <span className="adm-tip">Kembali ke aplikasi</span>
+          </Link>
+        </div>
       </div>
     </aside>
   );
@@ -154,6 +171,12 @@ export default function AdminApp() {
       localStorage.setItem(THEME_KEY, next);
       return next;
     });
+  const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'hidden');
+  const toggleSidebar = () =>
+    setSidebar((open) => {
+      localStorage.setItem(SIDEBAR_KEY, open ? 'hidden' : 'shown');
+      return !open;
+    });
   const index = activeIndex(location.pathname);
 
   useEffect(() => {
@@ -173,10 +196,10 @@ export default function AdminApp() {
   }, [theme]);
 
   return (
-    <ThemeCtx.Provider value={{ theme, toggle }}>
+    <ThemeCtx.Provider value={{ theme, toggle, sidebar, toggleSidebar }}>
       <div className="adm min-h-dvh" data-theme={theme}>
         <div className="md:flex md:h-dvh md:py-4 md:pr-4">
-          <Sidebar index={index} theme={theme} toggle={toggle} />
+          <Sidebar index={index} theme={theme} toggle={toggle} open={sidebar} />
           <main className="min-h-dvh min-w-0 flex-1 bg-[var(--panel)] pb-24 md:min-h-0 md:overflow-y-auto md:rounded-[28px] md:pb-8">
             {user?.isAdmin ? (
               <div key={location.pathname} className="adm-enter">

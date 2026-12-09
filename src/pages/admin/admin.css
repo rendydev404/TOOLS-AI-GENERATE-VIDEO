@@ -107,6 +107,24 @@
   transition: none;
 }
 
+/* ---------------- sidebar bisa disembunyikan ----------------
+   Saat tertutup lebarnya 16px (sama dengan jarak kanan panel), jadi panel tetap punya tepi di kiri. */
+.adm .adm-side {
+  position: relative;
+  width: 88px;
+  transition: width 0.35s cubic-bezier(0.65, 0, 0.25, 1);
+}
+.adm .adm-side[data-open='false'] {
+  width: 16px;
+  overflow: hidden;
+}
+.adm .adm-side > div {
+  transition: opacity 0.2s;
+}
+.adm .adm-side[data-open='false'] > div {
+  opacity: 0;
+}
+
 /* ---------------- sidebar: tab aktif "menonjol" ke panel ---------------- */
 .adm-nav {
   position: relative;
@@ -228,6 +246,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .adm *,
+  .adm .adm-side,
   .adm-tab,
   .adm-bnav-pill {
     animation: none !important;
