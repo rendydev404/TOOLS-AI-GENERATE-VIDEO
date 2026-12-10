@@ -84,6 +84,12 @@ export interface SessionUser {
   credits: CreditInfo;
 }
 
+/** Halaman awal setelah login: admin ke dasbor admin, user dengan akses ke alat, sisanya ke halaman kredit. */
+export function homePath(user: Pick<SessionUser, 'isAdmin' | 'hasAccess'>): string {
+  if (user.isAdmin) return '/admin';
+  return user.hasAccess ? '/mulai' : '/kredit';
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,

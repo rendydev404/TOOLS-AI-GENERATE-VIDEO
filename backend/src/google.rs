@@ -147,5 +147,6 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
     }
     let user = member::refresh_member_status(&state, user, false).await;
     let session = auth::start_session(&state, user.id, &headers).await?;
-    Ok(redirect(if is_new { "/mulai?daftar=google" } else { "/mulai" }, vec![clear, session]))
+    let to = if user.is_admin { "/admin" } else if is_new { "/mulai?daftar=google" } else { "/mulai" };
+    Ok(redirect(to, vec![clear, session]))
 }

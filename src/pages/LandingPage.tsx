@@ -3,7 +3,7 @@
 // Gaya ada di ./landing/ugc-landing.css, semuanya di bawah kelas .ul supaya tidak bocor ke aplikasi.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { DEFAULT_PACKAGES, DEFAULT_PAYMENT_METHODS, formatRupiah, useSession } from '@/lib/session';
+import { DEFAULT_PACKAGES, DEFAULT_PAYMENT_METHODS, formatRupiah, homePath, useSession } from '@/lib/session';
 import { VideoJualanMark } from '@/components/ui/StudioFlowLogos';
 import './landing/ugc-landing.css';
 
@@ -435,7 +435,7 @@ export function LandingPage() {
   const cheapest = packages.reduce((a, b) => (b.priceIdr < a.priceIdr ? b : a), packages[0]);
   const bestPerAd = Math.min(...packages.map((p) => p.priceIdr / Math.max(1, ads(p.credits))));
   const short = (rp: number) => `Rp${Math.round(rp / 1000)}rb`;
-  const appHome = user ? (user.hasAccess ? '/mulai' : '/kredit') : '/masuk';
+  const appHome = user ? homePath(user) : '/masuk';
   const buy = () => navigate(user ? '/kredit' : '/daftar');
 
   const [openIdx, setOpenIdx] = useState<number | null>(null);

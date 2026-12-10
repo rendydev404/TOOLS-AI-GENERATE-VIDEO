@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageFallback } from '@/components/ui/PageFallback';
 import { LandingPage } from '@/pages/LandingPage';
-import { SessionProvider, useSession } from '@/lib/session';
+import { homePath, SessionProvider, useSession } from '@/lib/session';
 import { initMetaPixel, trackMeta } from '@/lib/metaPixel';
 
 // Kode alat (wizard, director, template) dimuat terpisah sebagai chunk "tool-*" yang hanya dikirim server
@@ -37,7 +37,7 @@ function RequireUser({ access, children }: { access?: boolean; children: ReactNo
 function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useSession();
   if (loading) return <PageFallback />;
-  if (user) return <Navigate to={user.hasAccess ? '/mulai' : '/kredit'} replace />;
+  if (user) return <Navigate to={homePath(user)} replace />;
   return <>{children}</>;
 }
 

@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Mail } from 'lucide-react';
 import { Button, Notice } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
-import { API_BASE, apiFetch, ApiError, loginErrorMessage, useSession } from '@/lib/session';
+import { API_BASE, apiFetch, ApiError, homePath, loginErrorMessage, useSession } from '@/lib/session';
 
 /** Hanya izinkan tujuan di dalam aplikasi ini (cegah open redirect). */
 export function safeNext(raw: string | null, fallback = '/mulai'): string {
@@ -111,7 +111,7 @@ export function MasukPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(loginErrorMessage(params.get('error')));
-  const next = safeNext(params.get('next'));
+  const rawNext = params.get('next');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,7 +119,8 @@ export function MasukPage() {
     setError(null);
     try {
       const u = await login(email, password);
-      navigate(u.hasAccess ? next : '/kredit', { replace: true });
+      // Tujuan dari ?next= tetap dihormati; tanpa itu, admin langsung ke dasbor admin.
+      navigate(rawNext && u.hasAccess ? safeNext(rawNext) : homePath(u), { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk. Coba lagi.');
     } finally {
@@ -134,7 +135,7 @@ export function MasukPage() {
       footer={
         <>
           Belum punya akun?{' '}
-          <Link to={`/daftar${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`} className="font-medium text-[var(--accent-fg)] hover:underline">
+          <Link to={`/daftar${params.get('next') ? `?next=${encodeURIComponent(safeNext(rawNext))}` : ''}`} className="font-medium text-[var(--accent-fg)] hover:underline">
             Daftar gratis
           </Link>
         </>
@@ -315,7 +316,7 @@ export function ResetPasswordPage() {
     try {
       await apiFetch('/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) });
       const u = await refresh();
-      navigate(u?.hasAccess ? '/mulai' : '/kredit', { replace: true });
+      navigate(u ? homePath(u) : '/kredit', { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiError
