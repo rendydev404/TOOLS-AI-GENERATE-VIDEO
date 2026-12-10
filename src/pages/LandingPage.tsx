@@ -554,17 +554,24 @@ export function LandingPage() {
           <div className="ul-what">
             <div>
               <span className="ul-kicker">Contoh hasil</span>
-              <h2>Apa itu video UGC, dan kenapa harus pakai ini?</h2>
+              <h2>Apa itu Video Jualan?</h2>
             </div>
             <div>
               <p>
-                <b>UGC</b> itu video yang kelihatan seperti <b>review orang biasa</b>: direkam pakai HP, ngomong santai sambil
-                menunjukkan produk. Ini jenis video yang paling dipercaya pembeli di TikTok, Reels, dan Shopee Video, karena
-                terasa jujur, bukan iklan.
+                <b>Video Jualan</b> itu alat buat bikin video iklan produk kamu, <b>tanpa rekam dan tanpa edit</b>. Kamu cukup
+                unggah foto produk, pilih gayanya, dan dalam beberapa menit videonya jadi: ada orang yang megang produk kamu,
+                ngomong santai kayak lagi review, lengkap dengan suara dan teksnya.
               </p>
               <p>
-                Masalahnya, bikinnya ribet: harus tampil, rekam ulang, edit, atau bayar kreator. Tool ini bikinin video UGC-nya
-                buat kamu. <b>Semua video di bawah tidak ada yang direkam.</b>
+                Kenapa modelnya begini? Karena video yang paling bikin orang beli di TikTok, Reels, dan Shopee Video itu bukan
+                iklan yang mewah, tapi <b>video yang kelihatan kayak orang biasa lagi cerita</b> soal produk yang dia pakai.
+              </p>
+              <p>
+                Biasanya bikin video kayak gitu ribet: harus tampil sendiri, rekam berulang-ulang, edit, atau bayar kreator
+                ratusan ribu per video. Di sini tinggal klik.
+              </p>
+              <p>
+                <b>Semua video di bawah ini dibuat di Video Jualan. Nggak ada satu pun yang direkam.</b>
               </p>
             </div>
           </div>
