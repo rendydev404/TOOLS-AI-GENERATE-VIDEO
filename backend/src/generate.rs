@@ -337,10 +337,20 @@ pub async fn stream_video(state: &AppState, engine: Engine, id: &str, headers: &
     res.body(Body::from_stream(upstream.bytes_stream())).map_err(|_| AppError::internal())
 }
 
+/// Pilih jalur gambar: cepat (`mode: img`, tanpa foto acuan, hanya 1:1/16:9/9:16) atau Pro (dengan foto acuan).
+/// Selama `photo_fast_only`, Foto Produk selalu lewat jalur cepat: foto acuan tidak dikirim dan ukuran lain jadi 1:1.
+fn image_route<'a>(purpose: &str, no_refs: bool, aspect: &'a str, photo_fast_only: bool) -> (bool, &'a str) {
+    let fast_aspect = matches!(aspect, "1:1" | "16:9" | "9:16" | "auto");
+    if purpose == "photo" && photo_fast_only {
+        return (true, if fast_aspect { aspect } else { "1:1" });
+    }
+    (no_refs && fast_aspect, aspect)
+}
+
 pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
     require_access(&state, &user).await?;
     let req = nexabot::parse_image_request(&body).map_err(AppError::bad_request)?;
-    if !state.limiter.check(&format!("image:{}", user.id), 8, Duration::from_secs(60)) {
+    if !state.limiter.check(&format!("image:{}", user.id), 12, Duration::from_secs(60)) {
         return Err(AppError::too_many("Terlalu cepat. Tunggu sebentar lalu coba lagi."));
     }
     let purpose = if body.get("purpose").and_then(|v| v.as_str()) == Some("asset") { "asset" } else { "photo" };
@@ -350,11 +360,11 @@ pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): Cu
     } else {
         PHOTO_CREDITS
     };
-    let fast = req.images.is_empty() && matches!(req.aspect.as_str(), "1:1" | "16:9" | "9:16" | "auto");
+    let (fast, fast_aspect) = image_route(purpose, req.images.is_empty(), &req.aspect, state.cfg.photo_fast_only);
     let engine = if fast { "img-fast" } else { "img-pro" };
     let detail = JobDetail { prompt: &req.prompt, params: json!({ "aspect": req.aspect, "refs": req.images.len() }) };
     let job_id = reserve(&state, user.id, "image", purpose, engine, cost, detail).await?;
-    let result = if fast { nexabot::image_fast(&state, &req.prompt, &req.aspect).await } else { nexabot::image_pro(&state, &req).await };
+    let result = if fast { nexabot::image_fast(&state, &req.prompt, fast_aspect).await } else { nexabot::image_pro(&state, &req).await };
     match result {
         Ok(img) => {
             sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'done', finished_at = now(), result_url = $3 WHERE id = $1")
@@ -392,6 +402,16 @@ mod tests {
 
     /// Job tanpa ID Nexabot baru boleh dianggap terputus setelah batas waktu kirim lewat; kalau tidak, kiriman yang
     /// masih berjalan bisa ikut ditandai gagal dan kreditnya dikembalikan dua kali (regresi 2026-12-09).
+    #[test]
+    fn photo_fast_only_routes_product_photos_to_fast_path() {
+        assert_eq!(image_route("photo", false, "4:5", true), (true, "1:1"));
+        assert_eq!(image_route("photo", false, "9:16", true), (true, "9:16"));
+        assert_eq!(image_route("photo", false, "4:5", false), (false, "4:5"));
+        // Bahan video dengan foto acuan (wajah/produk pengguna) tetap lewat Pro.
+        assert_eq!(image_route("asset", false, "1:1", true), (false, "1:1"));
+        assert_eq!(image_route("asset", true, "16:9", true), (true, "16:9"));
+    }
+
     #[test]
     fn orphan_threshold_longer_than_submit_timeout() {
         assert!(ORPHAN_VIDEO_MINUTES as u64 * 60 > nexabot::VIDEO_SUBMIT_TIMEOUT_SECS + 60);

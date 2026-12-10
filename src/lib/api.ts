@@ -19,6 +19,8 @@ export interface ServerHealth {
   model: string;
   /** true bila server bisa generate foto (NEXABOT_API_KEY terisi); selama false, tombol buat foto tampil "Segera hadir". */
   photoGenAvailable?: boolean;
+  /** true selama Foto Produk lewat jalur cepat tanpa foto acuan (PHOTO_FAST_ONLY, default aktif sejak 10 Des 2026). */
+  photoFastOnly?: boolean;
   /** true bila server punya NEXABOT_API_KEY (generate video & foto langsung di aplikasi). */
   generateAvailable?: boolean;
 }

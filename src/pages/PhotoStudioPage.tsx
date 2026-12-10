@@ -188,6 +188,7 @@ function ShotResultCard({
   error,
   results,
   fileBase,
+  waitText,
   onGenerate,
   onRemove,
 }: {
@@ -200,6 +201,7 @@ function ShotResultCard({
   error?: string;
   results: string[];
   fileBase: string;
+  waitText: string;
   onGenerate: () => void;
   onRemove: (id: string) => void;
 }) {
@@ -237,7 +239,7 @@ function ShotResultCard({
               className={`flex w-[168px] shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3 text-center text-[12.5px] text-[var(--text-secondary)] ${RATIO_CLASS[aspect]}`}
             >
               <Loader2 size={20} className="animate-spin" />
-              Sedang dibuat, ±15 detik
+              {waitText}
             </div>
           )}
           {results.map((id, i) => (
@@ -289,6 +291,8 @@ export function PhotoStudioPage() {
   // undefined = status server belum dicek. Fitur terbuka otomatis begitu server bisa generate (NEXABOT_API_KEY).
   const genState = health.photoGenAvailable === undefined ? 'cek' : health.photoGenAvailable ? 'buka' : 'kunci';
   const locked = genState !== 'buka';
+  // Sementara (10 Des 2026) foto dibuat lewat jalur cepat tanpa foto acuan: prompt dari nama & ciri produk, ukuran 3:4 tidak ada.
+  const fastOnly = health.photoFastOnly === true;
   const initial = useMemo(loadSaved, []);
   const [answers, setAnswers] = useState<PhotoAnswers>(initial.answers);
   const [generated, setGenerated] = useState(initial.generated);
@@ -316,7 +320,11 @@ export function PhotoStudioPage() {
     () => shotsForCategory(answers.category, answers.wearSlot),
     [answers.category, answers.wearSlot]
   );
-  const pack = useMemo(() => buildPhotoPack(answers), [answers]);
+  const aspect: PhotoAspect = fastOnly && answers.aspect === '3:4' ? '1:1' : answers.aspect;
+  const pack = useMemo(
+    () => buildPhotoPack(fastOnly ? { ...answers, aspect, hasPhoto: false } : answers),
+    [answers, aspect, fastOnly]
+  );
   const shotCount = pack.shots.length;
   const showModel = pack.shots.some((s) => s.hasPerson && s.id !== 'tangan');
   const hijabProduct = answers.category === 'fashion' && answers.wearSlot === 'hijab';
@@ -331,7 +339,7 @@ export function PhotoStudioPage() {
     setBusy((b) => ({ ...b, [shotId]: true }));
     setErrors((e) => ({ ...e, [shotId]: '' }));
     try {
-      const { blob, credits } = await generateProductPhotoApi(prompt, answers.aspect, answers.productPhotoId);
+      const { blob, credits } = await generateProductPhotoApi(prompt, aspect, fastOnly ? undefined : answers.productPhotoId);
       updateCredits(credits);
       const id = await saveBlob(blob);
       setResults((r) => {
@@ -352,15 +360,20 @@ export function PhotoStudioPage() {
     }
   };
 
-  /** Buat foto untuk semua sudut, satu per satu supaya tidak kena batas per menit dan urutannya jelas. */
+  /** Buat foto untuk semua sudut, 2 sekaligus (batas server 12 foto/menit); berhenti begitu ada yang gagal, mis. kredit habis. */
   const generateMany = async (shots: typeof pack.shots) => {
     setBulkRunning(true);
     let made = 0;
-    for (const s of shots) {
-      const ok = await generateShot(s.id, s.prompt);
-      if (!ok) break;
-      made += 1;
-    }
+    let next = 0;
+    let stop = false;
+    const worker = async () => {
+      while (!stop && next < shots.length) {
+        const s = shots[next++];
+        if (await generateShot(s.id, s.prompt)) made += 1;
+        else stop = true;
+      }
+    };
+    await Promise.all([worker(), worker()]);
     setBulkRunning(false);
     if (made > 0) pushToast(`${made} foto selesai dibuat`, 'success');
   };
@@ -437,14 +450,25 @@ export function PhotoStudioPage() {
             photoId={answers.productPhotoId}
             onChange={(id) => setAnswers((prev) => ({ ...prev, productPhotoId: id, hasPhoto: Boolean(id) }))}
             emptyTitle="Unggah foto produk"
-            emptyHint="Foto HP biasa cukup: tampak depan, terang, tidak buram. Hasil studio meniru produk di foto ini."
-            savedHint="Dipakai sebagai acuan supaya produk di semua foto sama persis."
+            emptyHint={
+              fastOnly
+                ? 'Foto HP biasa cukup: tampak depan, terang, tidak buram.'
+                : 'Foto HP biasa cukup: tampak depan, terang, tidak buram. Hasil studio meniru produk di foto ini.'
+            }
+            savedHint={fastOnly ? 'Disimpan untuk Buat Video.' : 'Dipakai sebagai acuan supaya produk di semua foto sama persis.'}
             onError={(m) => pushToast(m, 'danger')}
           />
-          {!answers.productPhotoId && (
-            <p className="text-[12.5px] leading-snug text-[var(--text-tertiary)]">
-              Tanpa foto, AI membuat produk yang hanya mirip. Untuk jualan, pakai foto asli.
+          {fastOnly ? (
+            <p className="rounded-xl border border-[var(--border-strong)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+              <span className="font-bold text-[var(--text-primary)]">Sementara:</span> foto dibuat dari nama dan ciri produk,
+              belum meniru foto unggahanmu. Tulis ciri produk selengkap mungkin supaya hasilnya mirip.
             </p>
+          ) : (
+            !answers.productPhotoId && (
+              <p className="text-[12.5px] leading-snug text-[var(--text-tertiary)]">
+                Tanpa foto, AI membuat produk yang hanya mirip. Untuk jualan, pakai foto asli.
+              </p>
+            )
           )}
         </div>
 
@@ -561,9 +585,9 @@ export function PhotoStudioPage() {
         <SegmentedControl<PhotoAspect>
           fullWidth
           tall
-          value={answers.aspect}
+          value={aspect}
           onChange={(v) => update('aspect', v)}
-          items={PHOTO_ASPECTS}
+          items={fastOnly ? PHOTO_ASPECTS.filter((a) => a.value !== '3:4') : PHOTO_ASPECTS}
         />
       </section>
 
@@ -624,7 +648,7 @@ export function PhotoStudioPage() {
                   <div className="flex flex-wrap items-end justify-between gap-2">
                     <h2 className="font-display text-[22px] font-normal text-[var(--text-primary)]">{pack.title}</h2>
                     <span className="text-[13.5px] tnum text-[var(--text-secondary)]">
-                      {madeCount}/{shotCount} foto jadi · ukuran {answers.aspect}
+                      {madeCount}/{shotCount} foto jadi · ukuran {aspect}
                     </span>
                   </div>
                   <ProgressBar fraction={shotCount ? madeCount / shotCount : 0} />
@@ -637,11 +661,12 @@ export function PhotoStudioPage() {
                     title={s.title}
                     use={s.use}
                     hasPerson={s.hasPerson}
-                    aspect={answers.aspect}
+                    aspect={aspect}
                     busy={Boolean(busy[s.id])}
                     error={errors[s.id]}
                     results={results[s.id] ?? []}
                     fileBase={fileBase}
+                    waitText={fastOnly ? 'Sedang dibuat, ±20 detik' : 'Sedang dibuat, 1–5 menit'}
                     onGenerate={() => void generateShot(s.id, s.prompt)}
                     onRemove={(id) => removeResult(s.id, id)}
                   />

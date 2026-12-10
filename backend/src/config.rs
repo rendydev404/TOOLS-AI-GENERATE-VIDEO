@@ -190,6 +190,8 @@ pub struct Config {
     pub smtp: Option<SmtpConfig>,
     pub free_asset_images_per_day: i64,
     pub max_active_jobs: i64,
+    /// Foto Produk lewat jalur cepat `mode: img` (tanpa foto acuan) selama /api/v1/image Nexabot macet (10 Des 2026).
+    pub photo_fast_only: bool,
 }
 
 fn env(key: &str) -> String {
@@ -320,6 +322,7 @@ impl Config {
             smtp,
             free_asset_images_per_day: env_num("FREE_ASSET_IMAGES_PER_DAY", 10i64),
             max_active_jobs: env_num("NEXABOT_MAX_ACTIVE_JOBS", 6i64),
+            photo_fast_only: !matches!(env("PHOTO_FAST_ONLY").to_lowercase().as_str(), "0" | "false" | "no" | "off"),
         })
     }
 
