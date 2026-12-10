@@ -291,7 +291,7 @@ export function PhotoStudioPage() {
   // undefined = status server belum dicek. Fitur terbuka otomatis begitu server bisa generate (NEXABOT_API_KEY).
   const genState = health.photoGenAvailable === undefined ? 'cek' : health.photoGenAvailable ? 'buka' : 'kunci';
   const locked = genState !== 'buka';
-  // Sementara (10 Des 2026) foto dibuat lewat jalur cepat tanpa foto acuan: prompt dari nama & ciri produk, ukuran 3:4 tidak ada.
+  // Jalur cepat tanpa foto acuan hanya dipakai bila server tidak punya layanan foto acuan (SnapGen); server yang menentukan.
   const fastOnly = health.photoFastOnly === true;
   const initial = useMemo(loadSaved, []);
   const [answers, setAnswers] = useState<PhotoAnswers>(initial.answers);
@@ -666,7 +666,7 @@ export function PhotoStudioPage() {
                     error={errors[s.id]}
                     results={results[s.id] ?? []}
                     fileBase={fileBase}
-                    waitText={fastOnly ? 'Sedang dibuat, ±20 detik' : 'Sedang dibuat, 1–5 menit'}
+                    waitText={fastOnly ? 'Sedang dibuat, ±20 detik' : 'Sedang dibuat, 3–5 menit'}
                     onGenerate={() => void generateShot(s.id, s.prompt)}
                     onRemove={(id) => removeResult(s.id, id)}
                   />

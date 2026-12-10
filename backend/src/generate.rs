@@ -4,6 +4,7 @@ use crate::auth::{CurrentUser, User};
 use crate::credits::{self, Scope, PHOTO_CREDITS, SCENE_CREDITS};
 use crate::error::{ApiResult, AppError};
 use crate::nexabot::{self, Engine};
+use crate::snapgen;
 use crate::state::AppState;
 use axum::body::Body;
 use axum::extract::{Path, State};
@@ -337,14 +338,36 @@ pub async fn stream_video(state: &AppState, engine: Engine, id: &str, headers: &
     res.body(Body::from_stream(upstream.bytes_stream())).map_err(|_| AppError::internal())
 }
 
-/// Pilih jalur gambar: cepat (`mode: img`, tanpa foto acuan, hanya 1:1/16:9/9:16) atau Pro (dengan foto acuan).
-/// Selama `photo_fast_only`, Foto Produk selalu lewat jalur cepat: foto acuan tidak dikirim dan ukuran lain jadi 1:1.
-fn image_route<'a>(purpose: &str, no_refs: bool, aspect: &'a str, photo_fast_only: bool) -> (bool, &'a str) {
+#[derive(Debug, PartialEq)]
+enum ImageRoute<'a> {
+    /// Nexabot `mode: img`: ±20 dtk, tanpa foto acuan, hanya 1:1/16:9/9:16 (ukuran yang dipakai dibawa).
+    Fast(&'a str),
+    /// Nexabot /api/v1/image (Nano Banana Pro, foto acuan). Sedang mati sejak 10 Des 2026.
+    Pro,
+    /// SnapGenAI Nano Banana Pro dengan foto acuan, ±3–4 menit.
+    SnapGen,
+}
+
+/// Pilih jalur gambar. Dengan SnapGen aktif: Foto Produk dan semua gambar berfoto acuan lewat SnapGen; bahan video
+/// tanpa acuan tetap lewat jalur cepat. Tanpa SnapGen: aturan lama (Foto Produk jalur cepat selama `photo_fast_only`).
+fn image_route<'a>(purpose: &str, no_refs: bool, aspect: &'a str, photo_fast_only: bool, snapgen: bool) -> ImageRoute<'a> {
     let fast_aspect = matches!(aspect, "1:1" | "16:9" | "9:16" | "auto");
-    if purpose == "photo" && photo_fast_only {
-        return (true, if fast_aspect { aspect } else { "1:1" });
+    if snapgen {
+        return if purpose == "asset" && no_refs && fast_aspect { ImageRoute::Fast(aspect) } else { ImageRoute::SnapGen };
     }
-    (no_refs && fast_aspect, aspect)
+    if purpose == "photo" && photo_fast_only {
+        return ImageRoute::Fast(if fast_aspect { aspect } else { "1:1" });
+    }
+    if no_refs && fast_aspect { ImageRoute::Fast(aspect) } else { ImageRoute::Pro }
+}
+
+/// Ukuran untuk jalur cepat saat SnapGen gagal (cadangan): ukuran lain dibulatkan ke 1:1 / 9:16.
+fn fast_fallback_aspect(aspect: &str) -> &'static str {
+    match aspect {
+        "16:9" | "5:4" | "3:2" => "16:9",
+        "9:16" | "4:5" | "2:3" => "9:16",
+        _ => "1:1",
+    }
 }
 
 pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
@@ -360,11 +383,27 @@ pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): Cu
     } else {
         PHOTO_CREDITS
     };
-    let (fast, fast_aspect) = image_route(purpose, req.images.is_empty(), &req.aspect, state.cfg.photo_fast_only);
-    let engine = if fast { "img-fast" } else { "img-pro" };
+    let route = image_route(purpose, req.images.is_empty(), &req.aspect, state.cfg.photo_fast_only, snapgen::enabled(&state));
+    let engine = match route {
+        ImageRoute::Fast(_) => "img-fast",
+        ImageRoute::Pro => "img-pro",
+        ImageRoute::SnapGen => "img-snapgen",
+    };
     let detail = JobDetail { prompt: &req.prompt, params: json!({ "aspect": req.aspect, "refs": req.images.len() }) };
     let job_id = reserve(&state, user.id, "image", purpose, engine, cost, detail).await?;
-    let result = if fast { nexabot::image_fast(&state, &req.prompt, fast_aspect).await } else { nexabot::image_pro(&state, &req).await };
+    let result = match route {
+        ImageRoute::Fast(aspect) => nexabot::image_fast(&state, &req.prompt, aspect).await,
+        ImageRoute::Pro => nexabot::image_pro(&state, &req).await,
+        ImageRoute::SnapGen => match snapgen::image(&state, &req.prompt, &req.aspect, &req.images).await {
+            // Cadangan hanya tanpa foto acuan: dengan acuan, jalur cepat akan menghasilkan produk yang berbeda.
+            Err(err) if err.retryable && req.images.is_empty() => {
+                tracing::warn!(job = job_id, error = %err.message, "snapgen gagal, pindah ke jalur cepat");
+                sqlx::query("UPDATE gen_jobs SET engine = 'img-fast' WHERE id = $1").bind(job_id).execute(&state.db).await?;
+                nexabot::image_fast(&state, &req.prompt, fast_fallback_aspect(&req.aspect)).await
+            }
+            other => other,
+        },
+    };
     match result {
         Ok(img) => {
             sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'done', finished_at = now(), result_url = $3 WHERE id = $1")
@@ -404,17 +443,31 @@ mod tests {
     /// masih berjalan bisa ikut ditandai gagal dan kreditnya dikembalikan dua kali (regresi 2026-12-09).
     #[test]
     fn photo_fast_only_routes_product_photos_to_fast_path() {
-        assert_eq!(image_route("photo", false, "4:5", true), (true, "1:1"));
-        assert_eq!(image_route("photo", false, "9:16", true), (true, "9:16"));
-        assert_eq!(image_route("photo", false, "4:5", false), (false, "4:5"));
+        assert_eq!(image_route("photo", false, "4:5", true, false), ImageRoute::Fast("1:1"));
+        assert_eq!(image_route("photo", false, "9:16", true, false), ImageRoute::Fast("9:16"));
+        assert_eq!(image_route("photo", false, "4:5", false, false), ImageRoute::Pro);
         // Bahan video dengan foto acuan (wajah/produk pengguna) tetap lewat Pro.
-        assert_eq!(image_route("asset", false, "1:1", true), (false, "1:1"));
-        assert_eq!(image_route("asset", true, "16:9", true), (true, "16:9"));
+        assert_eq!(image_route("asset", false, "1:1", true, false), ImageRoute::Pro);
+        assert_eq!(image_route("asset", true, "16:9", true, false), ImageRoute::Fast("16:9"));
+    }
+
+    #[test]
+    fn snapgen_dipakai_untuk_foto_produk_dan_foto_acuan() {
+        // Foto Produk selalu SnapGen, dengan atau tanpa foto acuan, apa pun PHOTO_FAST_ONLY.
+        assert_eq!(image_route("photo", false, "4:5", true, true), ImageRoute::SnapGen);
+        assert_eq!(image_route("photo", true, "1:1", true, true), ImageRoute::SnapGen);
+        // Bahan video: berfoto acuan ke SnapGen, tanpa acuan tetap jalur cepat yang ±20 dtk.
+        assert_eq!(image_route("asset", false, "1:1", true, true), ImageRoute::SnapGen);
+        assert_eq!(image_route("asset", true, "9:16", true, true), ImageRoute::Fast("9:16"));
+        assert_eq!(image_route("asset", true, "4:5", true, true), ImageRoute::SnapGen);
+        assert_eq!(fast_fallback_aspect("4:5"), "9:16");
     }
 
     #[test]
     fn orphan_threshold_longer_than_submit_timeout() {
         assert!(ORPHAN_VIDEO_MINUTES as u64 * 60 > nexabot::VIDEO_SUBMIT_TIMEOUT_SECS + 60);
         assert!(ORPHAN_IMAGE_MINUTES as u64 * 60 > nexabot::IMAGE_SUBMIT_TIMEOUT_SECS + 60);
+        // SnapGen: kirim (maks 90 dtk) + tunggu + unduh (maks 60 dtk) + cadangan jalur cepat (maks ±210 dtk).
+        assert!(ORPHAN_IMAGE_MINUTES as u64 * 60 > snapgen::WAIT_SECS + 90 + 60 + 210);
     }
 }

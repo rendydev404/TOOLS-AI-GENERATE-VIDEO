@@ -192,6 +192,10 @@ pub struct Config {
     pub max_active_jobs: i64,
     /// Foto Produk lewat jalur cepat `mode: img` (tanpa foto acuan) selama /api/v1/image Nexabot macet (10 Des 2026).
     pub photo_fast_only: bool,
+    /// SnapGenAI untuk gambar dengan foto acuan (Foto Produk, bahan video). Kosong = tidak dipakai.
+    pub snapgen_key: String,
+    pub snapgen_base: String,
+    pub snapgen_model: String,
 }
 
 fn env(key: &str) -> String {
@@ -323,6 +327,9 @@ impl Config {
             free_asset_images_per_day: env_num("FREE_ASSET_IMAGES_PER_DAY", 10i64),
             max_active_jobs: env_num("NEXABOT_MAX_ACTIVE_JOBS", 6i64),
             photo_fast_only: !matches!(env("PHOTO_FAST_ONLY").to_lowercase().as_str(), "0" | "false" | "no" | "off"),
+            snapgen_key: env("SNAPGEN_API_KEY"),
+            snapgen_base: env_or("SNAPGEN_BASE_URL", "https://api.snapgen.ai").trim_end_matches('/').to_string(),
+            snapgen_model: env_or("SNAPGEN_MODEL", "nano-banana-pro"),
         })
     }
 

@@ -183,12 +183,12 @@ pub fn parse_image_request(b: &Value) -> Result<ImageRequest, String> {
 
 // ---------------------------------------------------------------- Error
 
-fn is_blocked(t: &str) -> bool {
+pub(crate) fn is_blocked(t: &str) -> bool {
     let t = t.to_lowercase();
     ["safety", "blocked", "prohibited", "policy", "sensitive", "filter"].iter().any(|k| t.contains(k))
 }
 
-const BLOCKED_MSG: &str = "Ditolak filter keamanan AI. Ubah sedikit isi prompt atau ganti foto acuannya.";
+pub(crate) const BLOCKED_MSG: &str = "Ditolak filter keamanan AI. Ubah sedikit isi prompt atau ganti foto acuannya.";
 
 /// Ubah respons gagal Nexabot jadi pesan aman. Detail asli hanya masuk log server.
 pub fn map_http_error(status: u16, upstream: &str, path: &str) -> AppError {
@@ -396,7 +396,7 @@ fn sniff_image(b: &[u8]) -> Option<&'static str> {
     }
 }
 
-async fn download_image(state: &AppState, url: &str, with_key: bool) -> Result<(Vec<u8>, &'static str), AppError> {
+pub(crate) async fn download_image(state: &AppState, url: &str, with_key: bool) -> Result<(Vec<u8>, &'static str), AppError> {
     let mut req = state.http.get(url).timeout(Duration::from_secs(60));
     if with_key {
         req = req.header("x-api-key", &state.cfg.nexabot_key);

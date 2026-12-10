@@ -273,6 +273,7 @@ export const ENGINE_LABEL: Record<string, string> = {
   veo: 'Video Veo',
   'img-pro': 'Gambar Pro',
   'img-fast': 'Gambar cepat',
+  'img-snapgen': 'Gambar SnapGen',
 };
 
 export const ORDER_STATUS_LABEL: Record<AdminOrder['status'], string> = {

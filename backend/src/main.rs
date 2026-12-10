@@ -14,6 +14,7 @@ mod invoice;
 mod ipaymu;
 mod midtrans;
 mod nexabot;
+mod snapgen;
 mod payments;
 mod state;
 mod util;
@@ -36,7 +37,7 @@ async fn health(State(state): State<state::AppState>) -> Json<Value> {
         "llmAvailable": state.cfg.llm.is_some(),
         "generateAvailable": state.cfg.generate_enabled(),
         "photoGenAvailable": state.cfg.generate_enabled(),
-        "photoFastOnly": state.cfg.photo_fast_only,
+        "photoFastOnly": state.cfg.photo_fast_only && !snapgen::enabled(&state),
         "provider": null,
         "model": if state.cfg.llm.is_some() { "active" } else { "local" },
     }))
