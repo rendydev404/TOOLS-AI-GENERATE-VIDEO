@@ -153,7 +153,7 @@ mod tests {
         let r = DirectRequest {
             reference_id: "UGC-261209-ABCDE",
             amount: 79_000,
-            item_name: "Paket Coba - 60 kredit UGC Marketing",
+            item_name: "Paket Coba - 60 kredit Video Jualan",
             buyer_name: "Ani",
             buyer_email: "ani@contoh.test",
             buyer_phone: "081234567890",

@@ -1,14 +1,15 @@
-// Landing page UGC Marketing: penawaran "upload foto produk, video iklan langsung jadi" (dari draf ugcvideo.html),
+// Landing page Video Jualan: penawaran "upload foto produk, video iklan langsung jadi" (dari draf ugcvideo.html),
 // tampilan terang kuning dengan tombol hitam. Harga diambil dari paket di server (sama dengan halaman Kredit).
 // Gaya ada di ./landing/ugc-landing.css, semuanya di bawah kelas .ul supaya tidak bocor ke aplikasi.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DEFAULT_PACKAGES, DEFAULT_PAYMENT_METHODS, formatRupiah, useSession } from '@/lib/session';
+import { VideoJualanMark } from '@/components/ui/StudioFlowLogos';
 import './landing/ugc-landing.css';
 
 const BASE = import.meta.env.BASE_URL;
 const lp = (file: string) => `${BASE}lp/${file}`;
-const WA = 'https://wa.me/628212638792?text=' + encodeURIComponent('Halo, saya mau tanya soal UGC Marketing');
+const WA = 'https://wa.me/628212638792?text=' + encodeURIComponent('Halo, saya mau tanya soal Video Jualan');
 const FONT_URL = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 /** 1 video iklan 20 detik = 4 adegan = 4 kredit. */
 const SCENES_PER_AD = 4;
@@ -392,31 +393,31 @@ function VideoLightbox({ items, index, onIndex, onClose }: { items: Example[]; i
 
 const Icon = {
   photo: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <circle cx="9" cy="11" r="2" />
       <path d="m21 16-5-5-8 8" />
     </svg>
   ),
   face: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round">
       <circle cx="12" cy="9" r="4" />
       <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
     </svg>
   ),
   drama: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 5h16v11H8l-4 4z" />
       <path d="M8 9h8M8 12h5" />
     </svg>
   ),
   text: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 7V5h16v2M9 19h6M12 5v14" />
     </svg>
   ),
   shirt: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round">
       <path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3Z" />
     </svg>
   ),
@@ -484,9 +485,9 @@ export function LandingPage() {
       <header className="ul-head">
         <div className="ul-wrap">
           <Link to="/" className="ul-logo">
-            <i>▶</i>
+            <VideoJualanMark size={36} />
             <span>
-              UGC Marketing
+              Video Jualan
               <small>by akbaralatas · Video iklan otomatis</small>
             </span>
           </Link>
@@ -707,7 +708,7 @@ export function LandingPage() {
               <tr>
                 <th />
                 <th>Cara lama</th>
-                <th>Pakai UGC Marketing</th>
+                <th>Pakai Video Jualan</th>
               </tr>
             </thead>
             <tbody>

@@ -7,7 +7,7 @@ use lettre::message::{header, Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
-pub const APP_NAME: &str = "UGC Marketing";
+pub const APP_NAME: &str = "Video Jualan";
 
 /// Isi email. Selain heading & lines, semua opsional.
 #[derive(Default, Clone, Debug)]

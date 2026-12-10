@@ -68,7 +68,7 @@ export function MulaiGuideModal({ open, onClose }: { open: boolean; onClose: () 
     <CustomModal
       open={open}
       onClose={close}
-      title="Cara pakai UGC Marketing"
+      title="Cara pakai Video Jualan"
       description={`Langkah ${i + 1} dari ${SLIDES.length}`}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-3">

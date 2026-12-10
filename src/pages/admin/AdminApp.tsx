@@ -183,7 +183,7 @@ export default function AdminApp() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = 'Admin · UGC Marketing';
+    document.title = 'Admin · Video Jualan';
     return () => {
       document.title = prev;
     };

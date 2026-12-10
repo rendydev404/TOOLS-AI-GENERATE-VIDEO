@@ -297,7 +297,7 @@ impl Config {
             port: env_num("SMTP_PORT", 587u16),
             user: env("SMTP_USER"),
             pass: env("SMTP_PASS"),
-            from: env_or("SMTP_FROM", "UGC Marketing <info@akbaralatas.com>"),
+            from: env_or("SMTP_FROM", "Video Jualan <info@akbaralatas.com>"),
             reply_to: nonempty(env("MAIL_REPLY_TO")),
         });
 

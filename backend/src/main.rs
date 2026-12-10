@@ -196,7 +196,7 @@ async fn main() -> anyhow::Result<()> {
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
-    tracing::info!("UGC Marketing server di http://0.0.0.0:{port}");
+    tracing::info!("Video Jualan server di http://0.0.0.0:{port}");
     axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await?;
     tracing::info!("server berhenti dengan rapi");
     Ok(())

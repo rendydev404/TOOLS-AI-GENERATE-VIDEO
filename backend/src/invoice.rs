@@ -131,7 +131,7 @@ pub async fn load(state: &AppState, order_id: &str, token: Option<&str>) -> Resu
     }))
 }
 
-const LOGO: &str = r##"<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#111111"/><path d="M10 10L29 8.5L29.5 13.5L10.5 15L10 10Z" fill="#FFFFFF"/><rect x="11" y="18" width="18" height="3.8" rx="1" fill="#FFFFFF"/><rect x="11" y="24" width="13" height="3.8" rx="1" fill="#FFFFFF"/><rect x="11" y="30" width="7" height="3.8" rx="1.9" fill="#2B6AD2"/></svg>"##;
+const LOGO: &str = r##"<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 13v-2a6 6 0 0 1 12 0v2" fill="none" stroke="#0f0f0f" stroke-width="3" stroke-linecap="round"/><path d="M7 13h26l-2.2 21.5a3 3 0 0 1-3 2.5H12.2a3 3 0 0 1-3-2.5z" fill="#ff0000"/><path d="M17 20.5v9l8-4.5z" fill="#fff"/><circle cx="31" cy="11" r="4.2" fill="#0f0f0f"/><path d="M29.3 11l1.2 1.2 2.2-2.4" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>"##;
 
 const CSS: &str = r#"
 *{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-text-size-adjust:100%}
@@ -188,13 +188,13 @@ pub fn render(inv: &Invoice, app_url: &str) -> String {
     let web = app_url.trim_start_matches("https://").trim_start_matches("http://");
     let harga = rupiah(inv.amount);
     let masa = match inv.expires_at {
-        Some(e) => format!("{} kredit UGC Marketing · berlaku {} hari ({} – {})", inv.credits, inv.days, tanggal_pendek(inv.paid_at), tanggal_pendek(e)),
-        None => format!("{} kredit UGC Marketing · berlaku {} hari", inv.credits, inv.days),
+        Some(e) => format!("{} kredit Video Jualan · berlaku {} hari ({} – {})", inv.credits, inv.days, tanggal_pendek(inv.paid_at), tanggal_pendek(e)),
+        None => format!("{} kredit Video Jualan · berlaku {} hari", inv.credits, inv.days),
     };
     let dibayar = format!("{}, {}", tanggal(inv.paid_at), jam(inv.paid_at));
     format!(
         r#"<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Invoice {id} · UGC Marketing</title>
+<meta name="robots" content="noindex,nofollow"><title>Invoice {id} · Video Jualan</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500;600&family=Google+Sans+Code:wght@400;500&display=swap">
@@ -205,7 +205,7 @@ pub fn render(inv: &Invoice, app_url: &str) -> String {
 </div>
 <div class="paper"><div class="strip"></div><div class="inner">
   <div class="top">
-    <div class="brand">{logo}<div><b>UGC Marketing</b><span>Ide konten, naskah &amp; video AI untuk jualan</span></div></div>
+    <div class="brand">{logo}<div><b>Video Jualan</b><span>Ide konten, naskah &amp; video AI untuk jualan</span></div></div>
     <div class="from">{web}<br>info@akbaralatas.com</div>
   </div>
   <div class="ttl"><h1>Invoice</h1><div class="meta">No. <b class="mono">{id}</b><br>Tanggal <b>{tgl}</b></div></div>
@@ -390,7 +390,7 @@ mod tests {
     fn invoice_berisi_data_dan_aman() {
         let html = render(&contoh(), "https://studioflow.akbaralatas.com");
         assert!(html.contains("UGC-261209-A7F3C91E02") && html.contains("Rp149.000") && html.contains("LUNAS"));
-        assert!(html.contains("150 kredit UGC Marketing · berlaku 30 hari (9 Des 2026 – 8 Jan 2027)"));
+        assert!(html.contains("150 kredit Video Jualan · berlaku 30 hari (9 Des 2026 – 8 Jan 2027)"));
         assert!(html.contains("studioflow.akbaralatas.com") && html.contains("GoPay") && html.contains("15.32 WIB"));
         // Nama pembeli di-escape
         assert!(html.contains("Rizky &lt;Pratama&gt;") && !html.contains("<Pratama>"));

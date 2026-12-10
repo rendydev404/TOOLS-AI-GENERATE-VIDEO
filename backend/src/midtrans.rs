@@ -234,7 +234,7 @@ mod tests {
             charge_id: "UGC-1",
             amount: 29_000,
             item_id: "coba",
-            item_name: "Paket Coba - 30 kredit UGC Marketing",
+            item_name: "Paket Coba - 30 kredit Video Jualan",
             buyer_name: "Ani",
             buyer_email: "a@b.co",
             method: method(id),

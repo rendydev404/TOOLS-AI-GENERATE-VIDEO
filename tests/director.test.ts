@@ -199,7 +199,7 @@ describe('Rangkai Director Engine', () => {
 
     expect(txt).toContain('PAKET PROMPT UGC MARKETING');
     expect(txt).toContain('Style Minecraft (Voxel)');
-    expect(md).toContain('# Paket Prompt UGC Marketing');
+    expect(md).toContain('# Paket Prompt Video Jualan');
     expect(csv).toContain('"Kopi Susu Gula Aren Senja"');
   });
 

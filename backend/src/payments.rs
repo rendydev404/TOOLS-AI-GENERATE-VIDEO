@@ -165,7 +165,7 @@ pub async fn create_order(State(state): State<AppState>, CurrentUser(user): Curr
         .execute(&state.db)
         .await?;
 
-    let item_name = format!("Paket {} - {} kredit UGC Marketing", pkg.name, pkg.credits);
+    let item_name = format!("Paket {} - {} kredit Video Jualan", pkg.name, pkg.credits);
     let buyer_name = if user.name.trim().is_empty() { user.email.split('@').next().unwrap_or("Pembeli") } else { user.name.trim() };
 
     if let (Some(cfg), Some(phone)) = (ipaymu_cfg, phone.as_deref()) {
@@ -282,7 +282,7 @@ async fn refresh_pending(state: &AppState, mut order: OrderRow) -> ApiResult<Ord
     let Some(attempt) = claimed else { return Ok(load_order(state, &order.id).await?.unwrap_or(order)) };
     let charge_id = format!("{}-R{attempt}", order.id);
     let pkg_name = credits::find_package(&state.packages, &order.package_id).map(|p| p.name).unwrap_or_else(|| order.package_id.clone());
-    let item_name = format!("Paket {} - {} kredit UGC Marketing", pkg_name, order.credits);
+    let item_name = format!("Paket {} - {} kredit Video Jualan", pkg_name, order.credits);
     let email: Option<(String, String)> = sqlx::query_as("SELECT name, email FROM users WHERE id = $1").bind(order.user_id).fetch_optional(&state.db).await?;
     let (name, email) = email.unwrap_or_default();
     let buyer_name = if name.trim().is_empty() { email.split('@').next().unwrap_or("Pembeli").to_string() } else { name.trim().to_string() };
@@ -470,9 +470,9 @@ pub fn paid_email(p: &PaidEmail) -> mail::Email {
     mail::Email {
         badge: "Pembayaran berhasil".into(),
         heading: if name.is_empty() { "Terima kasih!".into() } else { format!("Terima kasih, {name}!") },
-        preheader: "Terima kasih sudah berlangganan UGC Marketing. Selamat membuat video!".into(),
+        preheader: "Terima kasih sudah berlangganan Video Jualan. Selamat membuat video!".into(),
         lines: vec![
-            "Terima kasih sudah berlangganan UGC Marketing. Pembayaranmu sudah kami terima.".into(),
+            "Terima kasih sudah berlangganan Video Jualan. Pembayaranmu sudah kami terima.".into(),
             format!("{} kredit sudah masuk ke akunmu. Selamat membuat video, semoga jualannya makin laris!", p.credits),
         ],
         buttons: vec![("Mulai bikin video".into(), format!("{}/mulai", p.app_url))],
@@ -521,7 +521,7 @@ async fn send_paid_emails(state: &AppState, order_id: &str) -> Result<(), sqlx::
             let token: Option<String> = sqlx::query_scalar("SELECT invoice_token FROM orders WHERE id = $1").bind(order_id).fetch_one(&state.db).await?;
             if let Some(token) = token {
                 let url = format!("{app}{}", crate::invoice::path(order_id, &token));
-                mail::send_bg(state, email.clone(), format!("Invoice {order_id} · UGC Marketing"), invoice_email(&inv, &url));
+                mail::send_bg(state, email.clone(), format!("Invoice {order_id} · Video Jualan"), invoice_email(&inv, &url));
             }
         }
         Ok(None) => {}
@@ -542,7 +542,7 @@ async fn send_paid_emails(state: &AppState, order_id: &str) -> Result<(), sqlx::
             admin,
             format!("Penjualan baru UGC: Paket {pkg_name} {}", rupiah(amount as i64)),
             mail::Email {
-                heading: "Ada pesanan UGC Marketing lunas".into(),
+                heading: "Ada pesanan Video Jualan lunas".into(),
                 lines: vec![
                     format!("Paket {pkg_name} ({order_credits} kredit) — {}", rupiah(amount as i64)),
                     format!("Pembeli: {} · {email}", if name.trim().is_empty() { "-" } else { name.trim() }),

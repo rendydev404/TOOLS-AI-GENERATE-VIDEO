@@ -83,7 +83,7 @@ export function AppShell({
             <StudioFlowLogo size={28} />
             <div className="min-w-0">
               <div className="font-display text-[16px] font-medium leading-none text-[var(--text-primary)]">
-                UGC Marketing
+                Video Jualan
               </div>
               <div className="mt-1 text-[11.5px] leading-none text-[var(--text-tertiary)]">Video iklan AI</div>
             </div>
@@ -154,7 +154,7 @@ export function AppShell({
           <div className="flex shrink-0 items-center gap-1">
             <Link to="/" className="flex items-center gap-2.5 px-1">
               <StudioFlowLogo size={26} />
-              <span className={`font-display text-[16px] font-medium ${actions ? 'sr-only' : ''}`}>UGC Marketing</span>
+              <span className={`font-display text-[16px] font-medium ${actions ? 'sr-only' : ''}`}>Video Jualan</span>
             </Link>
           </div>
 

@@ -24,7 +24,7 @@ export function SettingsPage() {
     const payload = JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        app: 'UGC Marketing',
+        app: 'Video Jualan',
         version: '1.0.0',
         projects,
         library,
@@ -59,7 +59,7 @@ export function SettingsPage() {
       <div className="mx-auto flex max-w-[720px] flex-col gap-6">
         <div>
           <h1 className="font-display text-[25px] font-bold text-[var(--text-primary)]">
-            Pengaturan UGC Marketing
+            Pengaturan Video Jualan
           </h1>
           <p className="mt-1 text-[14px] font-medium text-[var(--text-secondary)]">
             Kelola cadangan data proyek di browser kamu.

@@ -520,7 +520,7 @@ export function ProjectDetailPage() {
           <div className="fx-card rounded-2xl p-5">
             <h2 className="font-display text-[17px] font-medium text-[var(--text-primary)]">Sebelum mulai</h2>
             <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-              Google Flow adalah situs pembuat video AI dari Google. Videonya dibuat di sana, UGC Marketing menyiapkan
+              Google Flow adalah situs pembuat video AI dari Google. Videonya dibuat di sana, Video Jualan menyiapkan
               kalimat perintahnya (prompt). Polanya selalu sama: <strong>salin prompt</strong>, <strong>tempel di Flow</strong>,{' '}
               <strong>klik tombol panah</strong>.
             </p>

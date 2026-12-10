@@ -17,7 +17,7 @@ export function AuthLayout({ title, subtitle, children, footer }: { title: strin
     <div className="flex min-h-dvh flex-col items-center bg-[var(--bg-canvas)] px-4 py-10 sm:py-16">
       <Link to="/" className="mb-8 flex items-center gap-2.5 text-[15px] font-medium text-[var(--text-primary)]">
         <StudioFlowLogo size={30} />
-        UGC Marketing
+        Video Jualan
       </Link>
       <div className="w-full max-w-[400px] rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8">
         <h1 className="font-display text-[24px] font-medium leading-tight text-[var(--text-primary)]">{title}</h1>
@@ -159,7 +159,7 @@ export function MasukPage() {
         </Button>
       </form>
       <p className="mt-5 text-[12.5px] leading-relaxed text-[var(--text-tertiary)]">
-        Beli lewat Member Area akbaralatas.com? Buka UGC Marketing dari Member Area, otomatis masuk dan dapat 5 video + 5 gambar gratis.
+        Beli lewat Member Area akbaralatas.com? Buka Video Jualan dari Member Area, otomatis masuk dan dapat 5 video + 5 gambar gratis.
       </p>
     </AuthLayout>
   );
@@ -328,7 +328,7 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Atur password" subtitle="Bikin password baru untuk akun UGC Marketing kamu. Setelah disimpan, kamu langsung masuk.">
+    <AuthLayout title="Atur password" subtitle="Bikin password baru untuk akun Video Jualan kamu. Setelah disimpan, kamu langsung masuk.">
       <form onSubmit={submit} className="space-y-4">
         {error && (
           <Notice kind="danger">

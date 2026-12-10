@@ -313,9 +313,9 @@ pub const RESET_MINUTES: i32 = 60;
 /// Isi email link atur password.
 pub fn reset_email(hello: &str, what: &str, link: &str) -> mail::Email {
     mail::Email {
-        heading: "Atur password UGC Marketing".into(),
+        heading: "Atur password Video Jualan".into(),
         lines: vec![
-            format!("{hello}, klik tombol di bawah untuk {what} akun UGC Marketing kamu. Link berlaku {RESET_MINUTES} menit dan cuma bisa dipakai sekali."),
+            format!("{hello}, klik tombol di bawah untuk {what} akun Video Jualan kamu. Link berlaku {RESET_MINUTES} menit dan cuma bisa dipakai sekali."),
             "Kalau kamu tidak meminta ini, abaikan saja email ini. Password kamu tidak berubah.".into(),
         ],
         buttons: vec![("Atur password".into(), link.to_string())],
@@ -332,7 +332,7 @@ pub async fn forgot(State(state): State<AppState>, headers: HeaderMap, Json(b): 
     }
     let email = normalize_email(&b.email).ok_or_else(|| AppError::bad_request("Format email belum benar. Contoh: nama@gmail.com"))?;
     let user = find_user_by_email(&state, &email).await?.ok_or_else(|| {
-        AppError::not_found("Email ini belum terdaftar di UGC Marketing. Pastikan sama persis dengan email saat daftar, atau daftar dulu.")
+        AppError::not_found("Email ini belum terdaftar di Video Jualan. Pastikan sama persis dengan email saat daftar, atau daftar dulu.")
             .code("not_registered")
     })?;
     if is_banned(&state, user.id).await? {
@@ -354,7 +354,7 @@ pub async fn forgot(State(state): State<AppState>, headers: HeaderMap, Json(b): 
     let link = format!("{}/reset-password?token={}", state.cfg.app_url, token);
     let hello = if user.name.trim().is_empty() { "Halo".to_string() } else { format!("Halo {}", user.name.trim()) };
     let what = if user.password_hash.is_some() { "ganti password" } else { "bikin password" };
-    mail::send_bg(&state, user.email.clone(), "Atur password UGC Marketing".into(), reset_email(&hello, what, &link));
+    mail::send_bg(&state, user.email.clone(), "Atur password Video Jualan".into(), reset_email(&hello, what, &link));
     Ok(Json(json!({
         "ok": true,
         "message": format!("Link atur password sudah kami kirim ke {}. Cek inbox dan folder Spam ya, link berlaku {RESET_MINUTES} menit.", user.email),

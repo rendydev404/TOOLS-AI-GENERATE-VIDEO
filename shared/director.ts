@@ -1858,8 +1858,8 @@ export function buildFlowSteps(
         phase: 'aset',
         title: both ? 'Unggah 2 Foto: Avatar & Produk' : avatarPhoto ? 'Unggah Foto Avatar' : 'Unggah Foto Produk Asli',
         instruction: both
-          ? 'Unggah foto yang sama dengan yang kamu pasang di UGC Marketing. Fotonya ada di bawah.'
-          : 'Unggah foto yang sama dengan yang kamu pasang di UGC Marketing. Fotonya ada di bawah.',
+          ? 'Unggah foto yang sama dengan yang kamu pasang di Video Jualan. Fotonya ada di bawah.'
+          : 'Unggah foto yang sama dengan yang kamu pasang di Video Jualan. Fotonya ada di bawah.',
         substeps: [
           `Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`,
           both
@@ -1902,7 +1902,7 @@ export function buildFlowSteps(
           id: `step-asset-upload-${n}`,
           phase: 'aset',
           title: `Unggah Foto Produk ${n}`,
-          instruction: 'Unggah foto yang sama dengan yang kamu pasang di UGC Marketing. Fotonya ada di bawah.',
+          instruction: 'Unggah foto yang sama dengan yang kamu pasang di Video Jualan. Fotonya ada di bawah.',
           substeps: [`Klik ${V.addMedia}, lalu pilih "${L.menuUpload}".`, `Pilih foto produk ${n}, lalu tunggu sampai muncul.`],
           buttons: [
             { label: '+', hint: 'kanan atas', kind: 'button' },
@@ -2981,7 +2981,7 @@ export function exportPackAsText(pack: Pack): string {
 
 export function exportPackAsMarkdown(pack: Pack): string {
   const lines: string[] = [
-    `# Paket Prompt UGC Marketing — ${pack.title}`,
+    `# Paket Prompt Video Jualan — ${pack.title}`,
     '',
     `> ${pack.summary}`,
     '',

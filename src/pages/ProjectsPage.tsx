@@ -71,7 +71,7 @@ export function ProjectsPage() {
             Proyek Saya
           </h1>
           <p className="mt-1 text-[14px] font-medium text-[var(--text-secondary)]">
-            Semua panduan video UGC Marketing kamu tersimpan otomatis di browser ini.
+            Semua panduan video kamu di Video Jualan tersimpan otomatis di browser ini.
           </p>
         </div>
 
