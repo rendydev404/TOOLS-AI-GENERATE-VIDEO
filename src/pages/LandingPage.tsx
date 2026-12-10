@@ -1,5 +1,5 @@
-// Landing page Video Jualan: penawaran "upload foto produk, video iklan langsung jadi" (dari draf ugcvideo.html),
-// tampilan terang kuning dengan tombol hitam. Harga diambil dari paket di server (sama dengan halaman Kredit).
+// Landing page Video Jualan: penawaran "tinggal klik, video jadi" (teks hero dari draf videjualan.html),
+// tema putih-merah-hitam. Harga diambil dari paket di server (sama dengan halaman Kredit).
 // Gaya ada di ./landing/ugc-landing.css, semuanya di bawah kelas .ul supaya tidak bocor ke aplikasi.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -435,6 +435,9 @@ export function LandingPage() {
   const cheapest = packages.reduce((a, b) => (b.priceIdr < a.priceIdr ? b : a), packages[0]);
   const bestPerAd = Math.min(...packages.map((p) => p.priceIdr / Math.max(1, ads(p.credits))));
   const short = (rp: number) => `Rp${Math.round(rp / 1000)}rb`;
+  // Harga per video iklan termurah (paket terbesar), dibulatkan ke ratusan: dipakai di hero ("Mulai Rp3.400/video").
+  const perAdRounded = Math.round(bestPerAd / 100) * 100;
+  const perAdRp = formatRupiah(perAdRounded);
   const appHome = user ? homePath(user) : '/masuk';
   const buy = () => navigate(user ? '/kredit' : '/daftar');
 
@@ -506,30 +509,37 @@ export function LandingPage() {
         <div className="ul-wrap">
           <div>
             <span className="ul-pill">
-              <span /> Baru: tool + panduan jadi satu
+              <span /> Video jualan &amp; drama AI. Mulai {perAdRp}/video
             </span>
             <h1>
-              Upload foto produk.
+              Tinggal klik,
               <br />
-              <em>Video iklan langsung jadi.</em>
+              <em>video jadi.</em>
+              <br />
+              Mulai Rp{Math.floor(perAdRounded / 1000)} ribuan/video.
             </h1>
             <p className="ul-lead">
-              Panduan bikin video UGC sudah ditanam di dalam tool. Kamu cukup kasih input: foto + nama produk. Keluar{' '}
-              <b>video iklan jadi yang siap posting</b>. Tidak perlu tampil, tidak perlu sewa kreator, tidak perlu buka
-              Google Flow atau aplikasi AI lain.
+              Video iklan, video fashion, video affiliate TikTok, konten sosmed, drama apa aja, sampai kartun 3D. Kamu
+              cukup kasih input: <b>foto produk, foto wajah, atau ide ceritanya</b>. Keluar{' '}
+              <b>1 video jadi sesuai yang kamu pesan</b>. Panduannya udah ditanam di dalam tool, jadi ga perlu belajar, ga
+              perlu tampil, ga perlu buka Google Flow atau aplikasi AI lain. Sewa kreator bisa ratusan ribu per video, di
+              sini mulai {perAdRp}.
             </p>
             <div className="ul-ctas">
               <button type="button" className="ul-btn" onClick={buy}>
-                Mulai {short(cheapest.priceIdr)} · {ads(cheapest.credits)} video iklan
+                Ambil {ads(cheapest.credits)} video cuma {short(cheapest.priceIdr)}
               </button>
-              <a className="ul-btn ghost" href="#contoh">
-                Lihat contoh hasil
+              <a className="ul-btn ghost" href="#fitur">
+                Mau bikin drama?
               </a>
             </div>
             <ul className="ul-trust">
-              <li>Upload foto produk</li>
+              <li>Video iklan &amp; review</li>
+              <li>Video fashion</li>
+              <li>Affiliate TikTok</li>
+              <li>Drama apa aja</li>
               <li>Pakai wajah sendiri</li>
-              <li>Try-on outfit</li>
+              <li>Kartun 3D</li>
               <li>Sekali bayar, bukan langganan</li>
               <li>Bisa dari HP</li>
               <li>Gagal dibuat, kredit balik</li>
