@@ -20,7 +20,7 @@ COPY backend/ ./
 COPY --from=web /app/backend/js/director-core.js ./js/director-core.js
 # Sentuh sumber supaya Cargo pasti membangun kode asli: berkas dari git bisa lebih tua daripada build kosong di atas
 # (terjadi saat Cargo.toml berubah), dan tanpa ini image berisi program kosong yang langsung keluar. grep = pastikan biner asli.
-RUN touch src/main.rs && cargo build --release && grep -q 'UGC Marketing server' target/release/ugc-server
+RUN touch src/main.rs && cargo build --release && grep -q 'Video Jualan server' target/release/ugc-server
 
 # 3) Runtime kecil
 FROM debian:bookworm-slim AS runtime
