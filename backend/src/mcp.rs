@@ -47,8 +47,10 @@ Costs 1 credit per render (refunded if it fails). Sources are video_ids from bua
 - Before editing, use info_video to get exact durations, so trims and text times fit.
 - After cek_video says done, call lihat_frame on the result at a few times to check text placement and the look; if \
 something is off, fix the timeline and render again.
-- Typical ad: generated scenes joined with short transitions, a hook text in the first 2 s, subtitles of the spoken lines, \
-a price/CTA end card (color clip + texts), the shop logo, and soft background music at volume 0.15-0.3.";
+- Typical ad: generated scenes joined with short transitions, a punch-in keyframe zoom on the hook, a hook text in the first \
+2 s, karaoke or word subtitles of the spoken lines, a price/CTA end card (color clip + texts), the shop logo, and background \
+music at volume 0.2-0.4 with duck=true so it dips under speech. Use layers for picture-in-picture, reaction videos, \
+split-screen comparisons (before/after) and green-screen cut-outs.";
 
 const BUAT_VIDEO_DESC: &str = "Start generating ONE short AI video (one continuous shot, 3-15 s) from a text prompt, optionally \
 with reference photos of the product and/or a person. Costs 1 Video Jualan credit (refunded automatically if it fails). Returns \
@@ -177,7 +179,8 @@ Costs 1 Video Jualan credit per render (refunded if it fails). Returns video_id 
 
 Timeline model: clips play one after another. Each clip's `transition` blends it in from the previous clip (that overlap \
 shortens the total). All times in `texts`, `subtitles`, `overlays` and `audio` are seconds on the OUTPUT timeline. \
-Sources: video_id (omni-…, veo-…, edit-…), a public https link (mp4/mov/webm video, jpg/png/webp image, mp3/m4a/wav audio), \
+Tracks: `clips` (main sequence), `layers` (video/images on top: PiP, split screen, green screen), `overlays` (logos), \
+`texts`/`subtitles`, `audio` (music/voice-over, optional auto-ducking). Sources: video_id (omni-…, veo-…, edit-…), a public https link (mp4/mov/webm video, jpg/png/webp image, mp3/m4a/wav audio), \
 or for clips \"color:#RRGGBB\" (solid card, e.g. an end card with price text). Sizes (`size`, `width`, `margin`, `x`, `y`) are \
 percentages of the video width/height. Colours are #RRGGBB.";
 
@@ -213,6 +216,20 @@ fn edit_schema() -> Value {
                                 "duration": { "type": "number", "minimum": 0.1, "maximum": 2, "default": 0.5 }
                             },
                             "required": ["type"], "additionalProperties": false
+                        },
+                        "keyframes": {
+                            "type": "array", "maxItems": 12,
+                            "description": "Camera moves inside this clip (overrides zoom): zoom and frame centre interpolated between points. Punch-in example: [{\"time\":0,\"zoom\":1},{\"time\":0.4,\"zoom\":1.5,\"x\":50,\"y\":35}].",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "time": { "type": "number", "minimum": 0, "description": "Seconds from the start of this clip (after speed)." },
+                                    "zoom": { "type": "number", "minimum": 1, "maximum": 4, "default": 1 },
+                                    "x": { "type": "number", "minimum": 0, "maximum": 100, "default": 50, "description": "Centre x in % of the frame." },
+                                    "y": { "type": "number", "minimum": 0, "maximum": 100, "default": 50 }
+                                },
+                                "required": ["time"], "additionalProperties": false
+                            }
                         },
                         "filters": {
                             "type": "object",
@@ -256,8 +273,14 @@ fn edit_schema() -> Value {
                 "type": "object",
                 "description": "Captions of the spoken lines, one item per short phrase (2-6 words reads best).",
                 "properties": {
-                    "items": { "type": "array", "items": { "type": "object", "properties": { "text": { "type": "string" }, "start": secs, "end": secs }, "required": ["text", "start", "end"], "additionalProperties": false } },
-                    "style": { "type": "string", "enum": ["tiktok", "box", "clean"], "default": "tiktok", "description": "tiktok = bold white with black outline; box = white on dark box; clean = plain with shadow." },
+                    "items": { "type": "array", "items": { "type": "object", "properties": {
+                        "text": { "type": "string" }, "start": secs, "end": secs,
+                        "words": { "type": "array", "maxItems": 40, "description": "Optional exact timing per word (karaoke/word styles). Without it, the item time is split across words by length.",
+                            "items": { "type": "object", "properties": { "text": { "type": "string" }, "start": secs, "end": secs }, "required": ["text", "start", "end"], "additionalProperties": false } }
+                    }, "required": ["text", "start", "end"], "additionalProperties": false } },
+                    "style": { "type": "string", "enum": ["tiktok", "box", "clean", "karaoke", "word"], "default": "tiktok",
+                        "description": "tiktok = bold white, black outline; box = white on dark box; clean = plain with shadow; karaoke = the whole phrase, each word lights up in highlight_color as it is spoken; word = one word at a time with a pop (fast-paced TikTok captions)." },
+                    "highlight_color": { "allOf": [color], "default": "#FFD400", "description": "Karaoke highlight colour." },
                     "position": { "type": "string", "enum": ["top", "center", "bottom"], "default": "bottom" },
                     "size": { "type": "number", "minimum": 2, "maximum": 20, "default": 6.5 },
                     "color": { "allOf": [color] }
@@ -281,6 +304,41 @@ fn edit_schema() -> Value {
                     "required": ["source"], "additionalProperties": false
                 }
             },
+            "layers": {
+                "type": "array", "maxItems": 6,
+                "description": "Video or images ON TOP of the main video (second track): picture-in-picture, reaction cam, split screen (two videos side by side or stacked), green-screen cut-outs. Their sound is mixed in.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": { "type": "string", "description": "video_id or https link (video or image)." },
+                        "start": { "type": "number", "minimum": 0, "default": 0, "description": "When it appears on the output timeline (s)." },
+                        "end": { "type": "number", "description": "When it disappears. Default: when the source ends (video) / video end (image)." },
+                        "trim_start": { "type": "number", "minimum": 0, "default": 0 },
+                        "trim_end": { "type": "number" },
+                        "duration": { "type": "number", "description": "Images only (s)." },
+                        "position": { "type": "string", "enum": edit::LAYER_POSITIONS, "default": "bottom_right",
+                            "description": "Corners/top/bottom/center = picture-in-picture sized by width; full = covers the frame; left_half/right_half/top_half/bottom_half = split screen (the main video still shows in the other half only if you add a second layer or it is wide enough — usually add two layers, one per half)." },
+                        "x": { "type": "number", "minimum": 0, "maximum": 100, "description": "Custom centre x % (with y; overrides position for PiP)." },
+                        "y": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "width": { "type": "number", "minimum": 5, "maximum": 100, "default": 35, "description": "PiP width in % of video width." },
+                        "margin": { "type": "number", "minimum": 0, "maximum": 30, "default": 4 },
+                        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+                        "volume": { "type": "number", "minimum": 0, "maximum": 3, "default": 1, "description": "Layer's own sound. 0 = mute." },
+                        "flip": { "type": "string", "enum": ["none", "horizontal", "vertical"], "default": "none" },
+                        "chroma_key": {
+                            "type": "object",
+                            "description": "Green screen: make this colour transparent.",
+                            "properties": {
+                                "color": { "allOf": [color], "default": "#00FF00" },
+                                "similarity": { "type": "number", "minimum": 0.01, "maximum": 0.6, "default": 0.15, "description": "Higher removes more shades." },
+                                "blend": { "type": "number", "minimum": 0, "maximum": 0.5, "default": 0.08, "description": "Edge softness." }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": ["source"], "additionalProperties": false
+                }
+            },
             "audio": {
                 "type": "array", "maxItems": 8,
                 "description": "Extra audio mixed with the clips' sound: background music, voice-over, sound effects.",
@@ -294,7 +352,9 @@ fn edit_schema() -> Value {
                         "volume": { "type": "number", "minimum": 0, "maximum": 3, "default": 1, "description": "Background music: 0.15-0.3." },
                         "fade_in": { "type": "number", "minimum": 0, "maximum": 10, "default": 0 },
                         "fade_out": { "type": "number", "minimum": 0, "maximum": 10, "default": 0 },
-                        "loop": { "type": "boolean", "default": false, "description": "Repeat until the video ends (trim_end ignored)." }
+                        "loop": { "type": "boolean", "default": false, "description": "Repeat until the video ends (trim_end ignored)." },
+                        "duck": { "type": "boolean", "default": false, "description": "Auto-duck: this track gets quieter whenever someone speaks (clip sound, layers, voice-over). Use for background music." },
+                        "duck_amount": { "type": "string", "enum": ["light", "medium", "strong"], "default": "medium" }
                     },
                     "required": ["source"], "additionalProperties": false
                 }

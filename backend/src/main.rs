@@ -1,4 +1,5 @@
 //! UGC Marketing server (Rust): API + penyajian frontend. Database PostgreSQL.
+#![recursion_limit = "256"] // skema JSON tool edit_video (mcp.rs) memakai makro json! yang dalam
 mod admin;
 mod auth;
 mod config;

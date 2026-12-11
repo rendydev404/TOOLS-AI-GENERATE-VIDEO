@@ -26,6 +26,10 @@ const MAX_CLIPS: usize = 30;
 const MAX_TEXTS: usize = 80;
 const MAX_AUDIO: usize = 8;
 const MAX_OVERLAYS: usize = 10;
+const MAX_LAYERS: usize = 6;
+pub const LAYER_POSITIONS: [&str; 12] = [
+    "top_left", "top_right", "bottom_left", "bottom_right", "center", "top", "bottom", "full", "left_half", "right_half", "top_half", "bottom_half",
+];
 const SOURCE_MAX_BYTES: u64 = 200 * 1024 * 1024;
 const RENDER_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 const FPS: u32 = 30;
@@ -177,6 +181,27 @@ fn d_logo_w() -> f64 {
 fn d_margin() -> f64 {
     4.0
 }
+fn d_fifty() -> f64 {
+    50.0
+}
+fn d_pip() -> String {
+    "bottom_right".into()
+}
+fn d_pip_w() -> f64 {
+    35.0
+}
+fn d_green() -> String {
+    "#00FF00".into()
+}
+fn d_similarity() -> f64 {
+    0.15
+}
+fn d_blend() -> f64 {
+    0.08
+}
+fn d_medium() -> String {
+    "medium".into()
+}
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -194,6 +219,8 @@ pub struct EditSpec {
     pub subtitles: Option<Subtitles>,
     #[serde(default)]
     pub overlays: Vec<Overlay>,
+    #[serde(default)]
+    pub layers: Vec<Layer>,
     #[serde(default)]
     pub audio: Vec<AudioTrack>,
     #[serde(default)]
@@ -228,6 +255,67 @@ pub struct Clip {
     pub filters: Option<Filters>,
     #[serde(default = "d_none")]
     pub flip: String,
+    #[serde(default)]
+    pub keyframes: Vec<Keyframe>,
+}
+
+/// Titik kunci kamera dalam klip: waktu (detik sejak klip mulai), zoom (1 = utuh), pusat x/y (% bingkai).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Keyframe {
+    pub time: f64,
+    #[serde(default = "d_one")]
+    pub zoom: f64,
+    #[serde(default = "d_fifty")]
+    pub x: f64,
+    #[serde(default = "d_fifty")]
+    pub y: f64,
+}
+
+/// Video/gambar di atas video utama: picture-in-picture, split screen, reaction, green screen.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Layer {
+    pub source: String,
+    #[serde(default)]
+    pub start: f64,
+    #[serde(default)]
+    pub end: Option<f64>,
+    #[serde(default)]
+    pub trim_start: f64,
+    #[serde(default)]
+    pub trim_end: Option<f64>,
+    #[serde(default)]
+    pub duration: Option<f64>,
+    #[serde(default = "d_pip")]
+    pub position: String,
+    #[serde(default)]
+    pub x: Option<f64>,
+    #[serde(default)]
+    pub y: Option<f64>,
+    #[serde(default = "d_pip_w")]
+    pub width: f64,
+    #[serde(default = "d_margin")]
+    pub margin: f64,
+    #[serde(default = "d_one")]
+    pub opacity: f64,
+    #[serde(default = "d_one")]
+    pub volume: f64,
+    #[serde(default = "d_none")]
+    pub flip: String,
+    #[serde(default)]
+    pub chroma_key: Option<ChromaKey>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ChromaKey {
+    #[serde(default = "d_green")]
+    pub color: String,
+    #[serde(default = "d_similarity")]
+    pub similarity: f64,
+    #[serde(default = "d_blend")]
+    pub blend: f64,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -291,11 +379,24 @@ pub struct Subtitles {
     pub size: f64,
     #[serde(default)]
     pub color: Option<String>,
+    #[serde(default)]
+    pub highlight_color: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct SubItem {
+    pub text: String,
+    pub start: f64,
+    pub end: f64,
+    /// Waktu per kata (opsional, untuk karaoke/word). Tanpa ini waktu dibagi rata sesuai panjang kata.
+    #[serde(default)]
+    pub words: Option<Vec<SubWord>>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct SubWord {
     pub text: String,
     pub start: f64,
     pub end: f64,
@@ -337,6 +438,11 @@ pub struct AudioTrack {
     pub fade_out: f64,
     #[serde(default, rename = "loop")]
     pub repeat: bool,
+    /// Kecilkan otomatis saat ada suara bicara (klip, voiceover, layer). Untuk musik latar.
+    #[serde(default)]
+    pub duck: bool,
+    #[serde(default = "d_medium")]
+    pub duck_amount: String,
 }
 
 /// "#RGB", "#RRGGBB" atau "#RRGGBBAA" → (warna ffmpeg "0xRRGGBB", alpha 0..1).
@@ -430,6 +536,15 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
             }
             range(t.duration, 0.1, 2.0, &format!("{w}.transition.duration"))?;
         }
+        if c.keyframes.len() > 12 {
+            return Err(format!("{w}.keyframes maksimal 12."));
+        }
+        for (k, kf) in c.keyframes.iter().enumerate() {
+            range(kf.time, 0.0, 120.0, &format!("{w}.keyframes[{k}].time"))?;
+            range(kf.zoom, 1.0, 4.0, &format!("{w}.keyframes[{k}].zoom"))?;
+            range(kf.x, 0.0, 100.0, &format!("{w}.keyframes[{k}].x"))?;
+            range(kf.y, 0.0, 100.0, &format!("{w}.keyframes[{k}].y"))?;
+        }
         if let Some(f) = &c.filters {
             range(f.brightness, -1.0, 1.0, &format!("{w}.filters.brightness"))?;
             range(f.contrast.unwrap_or(1.0), 0.0, 3.0, &format!("{w}.filters.contrast"))?;
@@ -465,8 +580,11 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
         }
     }
     if let Some(s) = &spec.subtitles {
-        if !matches!(s.style.as_str(), "tiktok" | "box" | "clean") {
-            return Err("subtitles.style harus tiktok, box, atau clean.".into());
+        if !matches!(s.style.as_str(), "tiktok" | "box" | "clean" | "karaoke" | "word") {
+            return Err("subtitles.style harus tiktok, box, clean, karaoke, atau word.".into());
+        }
+        if let Some(c) = &s.highlight_color {
+            parse_color(c).ok_or("subtitles.highlight_color harus seperti #FFD400.")?;
         }
         if !matches!(s.position.as_str(), "top" | "center" | "bottom") {
             return Err("subtitles.position harus top, center, atau bottom.".into());
@@ -477,6 +595,12 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
         }
         for (i, it) in s.items.iter().enumerate() {
             check_text(&it.text, it.start, it.end, &format!("subtitles.items[{i}]"))?;
+            for (k, wd) in it.words.iter().flatten().enumerate() {
+                check_text(&wd.text, wd.start, wd.end, &format!("subtitles.items[{i}].words[{k}]"))?;
+            }
+            if it.words.as_ref().is_some_and(|w| w.len() > 40) {
+                return Err(format!("subtitles.items[{i}].words maksimal 40."));
+            }
         }
     }
     if spec.overlays.len() > MAX_OVERLAYS {
@@ -495,6 +619,49 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
         range(o.margin, 0.0, 30.0, &format!("{w}.margin"))?;
         range(o.start, 0.0, MAX_TOTAL_SECS, &format!("{w}.start"))?;
     }
+    if spec.layers.len() > MAX_LAYERS {
+        return Err(format!("Maksimal {MAX_LAYERS} layer."));
+    }
+    for (i, l) in spec.layers.iter().enumerate() {
+        let w = format!("layers[{i}]");
+        check_source(&l.source, &w, false)?;
+        range(l.start, 0.0, MAX_TOTAL_SECS, &format!("{w}.start"))?;
+        if let Some(e) = l.end {
+            if !(e.is_finite() && e > l.start + 0.1) {
+                return Err(format!("{w}.end harus lebih besar dari start."));
+            }
+        }
+        range(l.trim_start, 0.0, 3600.0, &format!("{w}.trim_start"))?;
+        if let Some(e) = l.trim_end {
+            if !(e.is_finite() && e > l.trim_start + 0.2) {
+                return Err(format!("{w}.trim_end harus lebih besar dari trim_start."));
+            }
+        }
+        if let Some(d) = l.duration {
+            range(d, 0.3, MAX_TOTAL_SECS, &format!("{w}.duration"))?;
+        }
+        if !LAYER_POSITIONS.contains(&l.position.as_str()) {
+            return Err(format!("{w}.position harus salah satu: {}.", LAYER_POSITIONS.join(", ")));
+        }
+        if let Some(x) = l.x {
+            range(x, 0.0, 100.0, &format!("{w}.x"))?;
+        }
+        if let Some(y) = l.y {
+            range(y, 0.0, 100.0, &format!("{w}.y"))?;
+        }
+        range(l.width, 5.0, 100.0, &format!("{w}.width"))?;
+        range(l.margin, 0.0, 30.0, &format!("{w}.margin"))?;
+        range(l.opacity, 0.0, 1.0, &format!("{w}.opacity"))?;
+        range(l.volume, 0.0, 3.0, &format!("{w}.volume"))?;
+        if !matches!(l.flip.as_str(), "none" | "horizontal" | "vertical") {
+            return Err(format!("{w}.flip harus none, horizontal, atau vertical."));
+        }
+        if let Some(k) = &l.chroma_key {
+            parse_color(&k.color).ok_or(format!("{w}.chroma_key.color harus seperti #00FF00."))?;
+            range(k.similarity, 0.01, 0.6, &format!("{w}.chroma_key.similarity"))?;
+            range(k.blend, 0.0, 0.5, &format!("{w}.chroma_key.blend"))?;
+        }
+    }
     if spec.audio.len() > MAX_AUDIO {
         return Err(format!("Maksimal {MAX_AUDIO} audio."));
     }
@@ -511,6 +678,9 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
         range(a.volume, 0.0, 3.0, &format!("{w}.volume"))?;
         range(a.fade_in, 0.0, 10.0, &format!("{w}.fade_in"))?;
         range(a.fade_out, 0.0, 10.0, &format!("{w}.fade_out"))?;
+        if !matches!(a.duck_amount.as_str(), "light" | "medium" | "strong") {
+            return Err(format!("{w}.duck_amount harus light, medium, atau strong."));
+        }
     }
     range(spec.fade_in, 0.0, 5.0, "fade_in")?;
     range(spec.fade_out, 0.0, 5.0, "fade_out")?;
@@ -744,6 +914,127 @@ pub fn wrap_text(text: &str, max_chars: usize) -> Vec<String> {
     lines
 }
 
+/// Ekspresi ffmpeg yang menginterpolasi nilai secara linear di antara titik (waktu, nilai); di luar rentang = nilai ujung.
+pub fn piecewise(points: &[(f64, f64)], var: &str) -> String {
+    match points {
+        [] => "1".into(),
+        [(_, v)] => n(*v),
+        _ => {
+            let last = points[points.len() - 1].1;
+            let mut expr = n(last);
+            for i in (0..points.len() - 1).rev() {
+                let ((t0, v0), (t1, v1)) = (points[i], points[i + 1]);
+                let dt = (t1 - t0).max(1e-3);
+                let seg = format!("{}+({})*({var}-{})/{}", n(v0), n(v1 - v0), n(t0), n(dt));
+                expr = format!("if(lt({var},{}),{seg},{expr})", n(t1));
+            }
+            format!("if(lt({var},{}),{},{expr})", n(points[0].0), n(points[0].1))
+        }
+    }
+}
+
+/// Warna ffmpeg "0xRRGGBB" → warna ASS "&H00BBGGRR".
+fn ass_color(c: &str) -> String {
+    let h = c.trim_start_matches("0x");
+    if h.len() != 6 {
+        return "&H00FFFFFF".into();
+    }
+    format!("&H00{}{}{}", &h[4..6], &h[2..4], &h[0..2])
+}
+
+fn ass_time(t: f64) -> String {
+    let cs = (t.max(0.0) * 100.0).round() as i64;
+    format!("{}:{:02}:{:02}.{:02}", cs / 360_000, cs / 6000 % 60, cs / 100 % 60, cs % 100)
+}
+
+fn ass_text(t: &str) -> String {
+    t.replace('\\', "/").replace('{', "(").replace('}', ")").replace('\n', " ")
+}
+
+/// Waktu tiap kata: pakai `words` bila ada, kalau tidak dibagi sesuai panjang kata dalam rentang item.
+fn word_times(it: &SubItem) -> Vec<(String, f64, f64)> {
+    if let Some(ws) = &it.words {
+        return ws.iter().map(|w| (w.text.trim().to_string(), w.start, w.end)).filter(|w| !w.0.is_empty()).collect();
+    }
+    let words: Vec<&str> = it.text.split_whitespace().collect();
+    let weight: f64 = words.iter().map(|w| w.chars().count() as f64 + 1.0).sum();
+    let span = it.end - it.start;
+    let mut t = it.start;
+    words
+        .iter()
+        .map(|w| {
+            let d = span * (w.chars().count() as f64 + 1.0) / weight.max(1.0);
+            let out = (w.to_string(), t, t + d);
+            t += d;
+            out
+        })
+        .collect()
+}
+
+/// Dokumen ASS untuk subtitle karaoke (kata menyala saat diucapkan) atau word (satu kata per tampilan, efek pop).
+pub fn ass_subtitles(s: &Subtitles, w: u32, h: u32, total: f64) -> String {
+    let fs = (w as f64 * s.size / 100.0).round().max(10.0);
+    let base = parse_color(s.color.as_deref().unwrap_or("#FFFFFF")).map(|c| c.0).unwrap_or_else(|| "0xFFFFFF".into());
+    let hl = parse_color(s.highlight_color.as_deref().unwrap_or("#FFD400")).map(|c| c.0).unwrap_or_else(|| "0xFFD400".into());
+    let (align, mv) = match s.position.as_str() {
+        "top" => (8, (h as f64 * 0.12).round()),
+        "center" => (5, 0.0),
+        _ => (2, (h as f64 * 0.18).round()),
+    };
+    let ml = (w as f64 * 0.07).round();
+    let outline = (fs * 0.08).round().max(2.0);
+    // \k: kata yang belum diucapkan = SecondaryColour, yang sudah = PrimaryColour.
+    let (primary, secondary) = if s.style == "karaoke" { (ass_color(&hl), ass_color(&base)) } else { (ass_color(&base), ass_color(&base)) };
+    let mut doc = format!(
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n\
+[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
+Style: S,Montserrat Thin,{},{primary},{secondary},&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,{},0,{align},{},{},{},1\n\n\
+[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n",
+        n(fs),
+        n(outline),
+        n(ml),
+        n(ml),
+        n(mv)
+    );
+    for it in &s.items {
+        if it.start >= total {
+            continue;
+        }
+        let words = word_times(it);
+        if words.is_empty() {
+            continue;
+        }
+        let end = it.end.min(total);
+        if s.style == "karaoke" {
+            let mut line = String::from("{\\fad(80,0)}");
+            let mut cursor = it.start;
+            for (i, (wd, ws, we)) in words.iter().enumerate() {
+                if *ws > cursor + 0.01 {
+                    line.push_str(&format!("{{\\k{}}}", ((ws - cursor) * 100.0).round() as i64));
+                }
+                let dur = ((we - ws.max(cursor)) * 100.0).round().max(1.0) as i64;
+                line.push_str(&format!("{{\\k{dur}}}{}{}", ass_text(wd), if i + 1 < words.len() { " " } else { "" }));
+                cursor = *we;
+            }
+            doc.push_str(&format!("Dialogue: 0,{},{},S,,0,0,0,,{line}\n", ass_time(it.start), ass_time(end)));
+        } else {
+            for (i, (wd, ws, we)) in words.iter().enumerate() {
+                let we = words.get(i + 1).map(|n| n.1).unwrap_or(*we).max(*ws + 0.05).min(end);
+                if *ws >= end {
+                    break;
+                }
+                doc.push_str(&format!(
+                    "Dialogue: 0,{},{},S,,0,0,0,,{{\\fscx70\\fscy70\\t(0,90,\\fscx100\\fscy100)}}{}\n",
+                    ass_time(*ws),
+                    ass_time(we),
+                    ass_text(wd)
+                ));
+            }
+        }
+    }
+    doc
+}
+
 struct Resolved {
     file: Option<PathBuf>,
     info: MediaInfo,
@@ -842,7 +1133,19 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
             }
         }
         let frames = (d * FPS as f64).ceil().max(1.0);
-        if c.zoom != "none" {
+        if !c.keyframes.is_empty() {
+            // Gerak kamera bebas: zoom & pusat bingkai diinterpolasi di antara titik kunci (waktu = frame keluaran / FPS).
+            let mut kf = c.keyframes.clone();
+            kf.sort_by(|a, b| a.time.total_cmp(&b.time));
+            let t = format!("(on/{FPS})");
+            let z = piecewise(&kf.iter().map(|k| (k.time.min(d), k.zoom)).collect::<Vec<_>>(), &t);
+            let cx = piecewise(&kf.iter().map(|k| (k.time.min(d), k.x)).collect::<Vec<_>>(), &t);
+            let cy = piecewise(&kf.iter().map(|k| (k.time.min(d), k.y)).collect::<Vec<_>>(), &t);
+            let per = if image { n(frames + 1.0) } else { "1".into() };
+            chain.push(format!(
+                "zoompan=z='max(1,{z})':x='max(0,min(iw-iw/zoom,({cx})*iw/100-iw/zoom/2))':y='max(0,min(ih-ih/zoom,({cy})*ih/100-ih/zoom/2))':d={per}:s={w}x{h}:fps={FPS}"
+            ));
+        } else if c.zoom != "none" {
             // Gambar: zoompan membuat semua frame dari 1 frame masukan (d = jumlah frame). Video: 1 frame keluar per frame masuk.
             let z = if c.zoom == "in" { format!("1+0.15*on/{}", n(frames)) } else { format!("1.15-0.15*on/{}", n(frames)) };
             let per = if image { n(frames + 1.0) } else { "1".into() };
@@ -896,6 +1199,105 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         return Err(format!("Durasi hasil {} detik, maksimal {} detik.", n(total), n(MAX_TOTAL_SECS)));
     }
 
+    // 2b. Layer: video/gambar di atas video (PiP, split screen, green screen). Suaranya ikut dicampur.
+    let mut layer_audio: Vec<String> = Vec::new();
+    for (k, l) in spec.layers.iter().enumerate() {
+        if l.start >= total - 0.05 {
+            continue;
+        }
+        let r = res.get(l.source.trim()).ok_or_else(|| format!("layers[{k}]: bahan tidak ditemukan."))?;
+        if !r.info.has_video {
+            return Err(format!("layers[{k}]: sumber harus video atau gambar."));
+        }
+        let file = r.file.as_ref().ok_or("bahan tidak ditemukan")?.to_string_lossy().to_string();
+        let room = total - l.start;
+        let mut chain: Vec<String> = Vec::new();
+        let (m, len, audio) = if r.info.is_image {
+            let len = l.duration.or(l.end.map(|e| e - l.start)).unwrap_or(room).min(room);
+            let m = add_input(vec!["-threads".into(), DEC_THREADS.into(), "-i".into(), file], &mut inputs);
+            (m, len, false)
+        } else {
+            let dur = r.info.duration.ok_or_else(|| format!("layers[{k}]: durasi video tidak terbaca."))?;
+            let te = l.trim_end.unwrap_or(dur).min(dur);
+            if l.trim_start >= te - 0.2 {
+                return Err(format!("layers[{k}]: trim_start melewati durasi video ({} detik).", n(dur)));
+            }
+            let len = (te - l.trim_start).min(room).min(l.end.map(|e| e - l.start).unwrap_or(f64::MAX));
+            let m = add_input(
+                vec!["-threads".into(), DEC_THREADS.into(), "-ss".into(), n(l.trim_start), "-t".into(), n(len), "-i".into(), file],
+                &mut inputs,
+            );
+            chain.push("setpts=PTS-STARTPTS".into());
+            (m, len, r.info.has_audio && l.volume > 0.0)
+        };
+        match l.flip.as_str() {
+            "horizontal" => chain.push("hflip".into()),
+            "vertical" => chain.push("vflip".into()),
+            _ => {}
+        }
+        let even = |v: f64| ((v / 2.0).round() * 2.0).max(2.0) as u32;
+        let mg = (w as f64 * l.margin / 100.0).round();
+        let (x, y) = match l.position.as_str() {
+            "full" | "left_half" | "right_half" | "top_half" | "bottom_half" => {
+                let (rw, rh, x, y) = match l.position.as_str() {
+                    "full" => (w, h, "0".to_string(), "0".to_string()),
+                    "left_half" => (even(w as f64 / 2.0), h, "0".into(), "0".into()),
+                    "right_half" => (even(w as f64 / 2.0), h, format!("{}", w - even(w as f64 / 2.0)), "0".into()),
+                    "top_half" => (w, even(h as f64 / 2.0), "0".into(), "0".into()),
+                    _ => (w, even(h as f64 / 2.0), "0".into(), format!("{}", h - even(h as f64 / 2.0))),
+                };
+                chain.push(format!("scale={rw}:{rh}:force_original_aspect_ratio=increase:flags={SWS},crop={rw}:{rh}"));
+                (x, y)
+            }
+            pos => {
+                chain.push(format!("scale={}:-2:flags={SWS}", even(w as f64 * l.width / 100.0)));
+                match (l.x, l.y) {
+                    (Some(cx), Some(cy)) => (format!("W*{}-w/2", n(cx / 100.0)), format!("H*{}-h/2", n(cy / 100.0))),
+                    _ => match pos {
+                        "top_left" => (n(mg), n(mg)),
+                        "top_right" => (format!("W-w-{}", n(mg)), n(mg)),
+                        "bottom_left" => (n(mg), format!("H-h-{}", n(mg))),
+                        "top" => ("(W-w)/2".into(), n(mg)),
+                        "bottom" => ("(W-w)/2".into(), format!("H-h-{}", n(mg))),
+                        "center" => ("(W-w)/2".into(), "(H-h)/2".into()),
+                        _ => (format!("W-w-{}", n(mg)), format!("H-h-{}", n(mg))),
+                    },
+                }
+            }
+        };
+        if let Some(ck) = &l.chroma_key {
+            let (col, _) = parse_color(&ck.color).unwrap_or(("0x00FF00".into(), 1.0));
+            chain.push(format!("chromakey=color={col}:similarity={}:blend={}", n(ck.similarity), n(ck.blend)));
+        }
+        if l.opacity < 0.999 {
+            chain.push(format!("format=rgba,colorchannelmixer=aa={}", n(l.opacity)));
+        }
+        if r.info.is_image {
+            chain.push(format!("loop=loop={}:size=1:start=0,setpts=N/{FPS}/TB", n((len * FPS as f64).ceil() + 1.0)));
+        }
+        chain.push(format!("trim=duration={},setpts=PTS-STARTPTS+{}/TB", n(len), n(l.start)));
+        fg.push(format!("[{m}:v]{}[ly{k}]", chain.join(",")));
+        fg.push(format!(
+            "[{cv}][ly{k}]overlay=x={x}:y={y}:eof_action=pass:enable='between(t,{},{})'[vl{k}]",
+            n(l.start),
+            n(l.start + len)
+        ));
+        cv = format!("vl{k}");
+        if audio {
+            let ms = (l.start * 1000.0).round() as i64;
+            let mut a = vec!["asetpts=PTS-STARTPTS".to_string(), format!("atrim=duration={}", n(len))];
+            if (l.volume - 1.0).abs() > 1e-6 {
+                a.push(format!("volume={}", n(l.volume)));
+            }
+            a.push("aformat=sample_rates=44100:channel_layouts=stereo".into());
+            if ms > 0 {
+                a.push(format!("adelay={ms}|{ms}"));
+            }
+            fg.push(format!("[{m}:a]{}[la{k}]", a.join(",")));
+            layer_audio.push(format!("[la{k}]"));
+        }
+    }
+
     // 3. Overlay gambar (logo/watermark/stiker).
     for (k, o) in spec.overlays.iter().enumerate() {
         let r = res.get(o.source.trim()).ok_or_else(|| format!("overlays[{k}]: bahan tidak ditemukan."))?;
@@ -930,7 +1332,8 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
     // 4. Teks & subtitle (satu drawtext per baris supaya rata tengah).
     let mut text_files: Vec<(String, String)> = Vec::new();
     let mut items: Vec<TextItem> = spec.texts.clone();
-    if let Some(s) = &spec.subtitles {
+    let ass_subs = spec.subtitles.as_ref().filter(|s| matches!(s.style.as_str(), "karaoke" | "word"));
+    if let Some(s) = spec.subtitles.as_ref().filter(|s| !matches!(s.style.as_str(), "karaoke" | "word")) {
         let (bg_col, outline) = match s.style.as_str() {
             "box" => (Some("#000000".to_string()), false),
             "clean" => (None, false),
@@ -1020,6 +1423,12 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         }
     }
 
+    if let Some(s) = ass_subs {
+        text_files.push(("subs.ass".into(), ass_subtitles(s, w, h, total)));
+        fg.push(format!("[{cv}]ass=subs.ass:fontsdir=.[vs]"));
+        cv = "vs".into();
+    }
+
     // 5. Fade awal/akhir seluruh video.
     let mut vtail = Vec::new();
     let mut atail = Vec::new();
@@ -1036,7 +1445,10 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
     fg.push(format!("[{cv}]{}[vout]", vtail.join(",")));
 
     // 6. Musik / voiceover / audio tambahan, dicampur dengan suara klip.
-    let mut mix = vec![format!("[{ca}]")];
+    // Suara "bicara" (klip, layer, audio tanpa duck) dan musik yang dikecilkan saat ada bicara (duck).
+    let mut voice: Vec<String> = vec![format!("[{ca}]")];
+    voice.extend(layer_audio);
+    let mut ducked: Vec<(String, &str)> = Vec::new();
     for (j, a) in spec.audio.iter().enumerate() {
         if a.start >= total {
             continue;
@@ -1083,13 +1495,32 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
             ch.push(format!("adelay={ms}|{ms}"));
         }
         fg.push(format!("[{m}:a]{}[am{j}]", ch.join(",")));
-        mix.push(format!("[am{j}]"));
+        if a.duck {
+            ducked.push((format!("[am{j}]"), a.duck_amount.as_str()));
+        } else {
+            voice.push(format!("[am{j}]"));
+        }
     }
-    let mut a_out = if mix.len() > 1 {
-        // amix membagi volume dengan jumlah input; dikali lagi supaya tiap trek tetap sesuai `volume` masing-masing.
-        format!("{}amix=inputs={}:duration=first:dropout_transition=0,volume={}", mix.join(""), mix.len(), mix.len())
+    // amix membagi volume dengan jumlah input; dikali lagi supaya tiap trek tetap sesuai `volume` masing-masing.
+    let amix = |labels: &[String]| format!("{}amix=inputs={}:duration=first:dropout_transition=0,volume={}", labels.join(""), labels.len(), labels.len());
+    let mut a_out = if ducked.is_empty() {
+        if voice.len() > 1 { amix(&voice) } else { format!("{}anull", voice[0]) }
     } else {
-        format!("[{ca}]anull")
+        // Sidechain: tiap musik dikompres oleh sinyal bicara, jadi otomatis mengecil saat ada yang bicara.
+        let vmix = if voice.len() > 1 { amix(&voice) } else { format!("{}anull", voice[0]) };
+        let outs: Vec<String> = (0..=ducked.len()).map(|i| format!("[vs{i}]")).collect();
+        fg.push(format!("{vmix},asplit={}{}", ducked.len() + 1, outs.join("")));
+        let mut final_mix = vec!["[vs0]".to_string()];
+        for (i, (label, amount)) in ducked.iter().enumerate() {
+            let (thr, ratio) = match *amount {
+                "light" => ("0.08", "3"),
+                "strong" => ("0.015", "15"),
+                _ => ("0.04", "7"),
+            };
+            fg.push(format!("{label}[vs{}]sidechaincompress=threshold={thr}:ratio={ratio}:attack=20:release=400:makeup=1[dk{i}]", i + 1));
+            final_mix.push(format!("[dk{i}]"));
+        }
+        amix(&final_mix)
     };
     a_out.push_str(&format!(",atrim=duration={}", n(total)));
     for t in &atail {
@@ -1170,6 +1601,9 @@ fn sources(spec: &EditSpec) -> Vec<String> {
     }
     for o in &spec.overlays {
         push(&o.source);
+    }
+    for l in &spec.layers {
+        push(&l.source);
     }
     for a in &spec.audio {
         push(&a.source);
@@ -1435,10 +1869,12 @@ pub async fn selftest() -> Result<String, String> {
         ff(&["-hide_banner", "-loglevel", "error", "-y", "-threads", "1", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=30:d=6", "-f", "lavfi", "-i", "sine=d=6", "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "src0.mp4"], &dir).await?;
         ff(&["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1080", "-frames:v", "1", "src1.png"], &dir).await?;
         ff(&["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:d=2", "src2.wav"], &dir).await?;
+        ff(&["-hide_banner", "-loglevel", "error", "-y", "-threads", "1", "-f", "lavfi", "-i", "color=c=0x00FF00:s=480x640:r=30:d=3,drawbox=x=140:y=220:w=200:h=200:color=0xE60000:t=fill", "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", "src3.mp4"], &dir).await?;
         let spec: EditSpec = serde_json::from_value(json!({
             "aspect_ratio": "9:16", "resolution": 720,
             "clips": [
-                { "source": "https://t/v", "trim_start": 0.5, "trim_end": 2.5, "zoom": "in", "filters": { "brightness": 0.05, "contrast": 1.1, "saturation": 1.2, "blur": 1 } },
+                { "source": "https://t/v", "trim_start": 0.5, "trim_end": 2.5, "filters": { "brightness": 0.05, "contrast": 1.1, "saturation": 1.2, "blur": 1 },
+                  "keyframes": [{ "time": 0, "zoom": 1 }, { "time": 1, "zoom": 1.6, "x": 40, "y": 35 }, { "time": 2, "zoom": 1.2 }] },
                 { "source": "https://t/v", "fit": "contain", "speed": 2, "flip": "horizontal", "transition": { "type": "slideleft", "duration": 0.4 } },
                 { "source": "https://t/i", "duration": 1.5, "zoom": "out", "filters": { "grayscale": true }, "transition": { "type": "circleopen", "duration": 0.4 } },
                 { "source": "color:#E60000", "duration": 1.5 }
@@ -1448,9 +1884,17 @@ pub async fn selftest() -> Result<String, String> {
                 { "text": "Rp15.000 100%", "start": 2, "end": 4, "x": 50, "y": 50, "size": 10, "animation": "slide_up", "bold": false },
                 { "text": "Tanpa animasi", "start": 4, "end": 5.5, "position": "bottom", "outline": false, "animation": "none" }
             ],
-            "subtitles": { "items": [{ "text": "Halo", "start": 0.2, "end": 1 }], "style": "box" },
+            "subtitles": { "style": "karaoke", "items": [
+                { "text": "Sekali buka langsung habis", "start": 0.2, "end": 2.2 },
+                { "text": "Pedesnya nagih", "start": 2.4, "end": 3.6, "words": [{ "text": "Pedesnya", "start": 2.4, "end": 3.0 }, { "text": "nagih", "start": 3.0, "end": 3.6 }] }
+            ] },
+            "layers": [
+                { "source": "https://t/g", "position": "bottom_right", "width": 40, "start": 0.5, "chroma_key": {} },
+                { "source": "https://t/v", "position": "top_half", "start": 2, "end": 3.5, "volume": 0.5, "opacity": 0.9 },
+                { "source": "https://t/i", "position": "left_half", "start": 4, "duration": 1 }
+            ],
             "overlays": [{ "source": "https://t/i", "position": "bottom_left", "width": 20, "opacity": 0.8 }],
-            "audio": [{ "source": "https://t/a", "volume": 0.3, "loop": true, "fade_in": 0.5, "fade_out": 0.5 }, { "source": "https://t/a", "start": 1, "trim_end": 1.5 }],
+            "audio": [{ "source": "https://t/a", "volume": 0.3, "loop": true, "fade_in": 0.5, "fade_out": 0.5, "duck": true }, { "source": "https://t/a", "start": 1, "trim_end": 1.5 }],
             "fade_in": 0.3, "fade_out": 0.3
         }))
         .map_err(|e| e.to_string())?;
@@ -1461,7 +1905,7 @@ pub async fn selftest() -> Result<String, String> {
         };
         validate(&spec)?;
         let mut res = HashMap::new();
-        for (src, file) in [("https://t/v", "src0.mp4"), ("https://t/i", "src1.png"), ("https://t/a", "src2.wav")] {
+        for (src, file) in [("https://t/v", "src0.mp4"), ("https://t/i", "src1.png"), ("https://t/a", "src2.wav"), ("https://t/g", "src3.mp4")] {
             let info = probe(&dir.join(file)).await?;
             res.insert(src.to_string(), Resolved { file: Some(PathBuf::from(file)), info });
         }
@@ -1480,6 +1924,9 @@ pub async fn selftest() -> Result<String, String> {
         let dur = info.duration.unwrap_or(0.0);
         if (dur - plan.total).abs() > 0.3 || info.width != Some(720) || info.height != Some(1280) || !info.has_audio {
             return Err(format!("hasil tidak sesuai: {dur} dtk (harus {}), {:?}x{:?}, audio {}", plan.total, info.width, info.height, info.has_audio));
+        }
+        if let Some(keep) = std::env::var("EDIT_SELFTEST_KEEP").ok().filter(|p| !p.is_empty()) {
+            tokio::fs::copy(dir.join("out.mp4"), keep).await.map_err(|e| e.to_string())?;
         }
         let size = tokio::fs::metadata(dir.join("out.mp4")).await.map(|m| m.len()).unwrap_or(0);
         Ok(format!("render uji OK: {:.2} dtk, 720x1280, dengan audio, {} KB | waktu {:.2} dtk | {bench}", dur, size / 1024, wall))
@@ -1523,6 +1970,26 @@ mod tests {
         assert_eq!(atempo_chain(1.0), "");
         assert_eq!(n(1.5), "1.5");
         assert_eq!(n(2.0), "2");
+    }
+
+    #[test]
+    fn keyframe_expression() {
+        assert_eq!(piecewise(&[(0.0, 1.0)], "T"), "1");
+        let e = piecewise(&[(0.0, 1.0), (1.0, 2.0)], "T");
+        assert_eq!(e, "if(lt(T,0),1,if(lt(T,1),1+(1)*(T-0)/1,2))");
+    }
+
+    #[test]
+    fn ass_karaoke_and_word() {
+        let s: Subtitles = serde_json::from_value(json!({ "style": "karaoke", "items": [{ "text": "Halo semua", "start": 1, "end": 2 }] })).unwrap();
+        let doc = ass_subtitles(&s, 720, 1280, 10.0);
+        assert!(doc.contains("PlayResX: 720"));
+        assert!(doc.contains("Dialogue: 0,0:00:01.00,0:00:02.00,S,,0,0,0,,{\\fad(80,0)}{\\k"));
+        assert!(doc.contains("&H0000D4FF")); // highlight #FFD400 dalam urutan BGR
+        let s: Subtitles = serde_json::from_value(json!({ "style": "word", "items": [{ "text": "Satu dua", "start": 0, "end": 1 }] })).unwrap();
+        let doc = ass_subtitles(&s, 720, 1280, 10.0);
+        assert_eq!(doc.matches("Dialogue:").count(), 2);
+        assert_eq!(ass_time(3723.456), "1:02:03.46");
     }
 
     #[test]

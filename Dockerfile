@@ -22,11 +22,41 @@ COPY --from=web /app/backend/js/director-core.js ./js/director-core.js
 # (terjadi saat Cargo.toml berubah), dan tanpa ini image berisi program kosong yang langsung keluar. grep = pastikan biner asli.
 RUN touch src/main.rs && cargo build --release && grep -q 'Video Jualan server' target/release/ugc-server
 
-# 3) Runtime kecil. ffmpeg dipakai fitur edit video MCP (hanya AI agent); font Montserrat (OFL) untuk teks & subtitle.
+# 3) ffmpeg ramping khusus editor MCP: hanya codec, format & filter yang dipakai (lihat backend/src/edit.rs).
+#    Paket ffmpeg Debian menambah ±176 MB ke image (codec AV1/VP9 encoder, SDL, X11, …) dan unduhannya ke VPS sering
+#    terputus; build ini ±10x lebih kecil. Sumber resmi ffmpeg.org, diverifikasi SHA-256. Di-cache oleh Buildx (gha).
+FROM debian:bookworm-slim AS ffmpeg
+ARG FFMPEG_VERSION=7.1.1
+ARG FFMPEG_SHA256=733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils build-essential nasm pkg-config \
+      libx264-dev libass-dev libfreetype-dev libfontconfig-dev libfribidi-dev libharfbuzz-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+    && echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | sha256sum -c - \
+    && tar xf ffmpeg.tar.xz --strip-components=1 && rm ffmpeg.tar.xz
+RUN ./configure --prefix=/opt/ffmpeg \
+      --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-network \
+      --enable-gpl --enable-pthreads --enable-zlib \
+      --enable-libx264 --enable-libass --enable-libfreetype --enable-libfontconfig --enable-libfribidi --enable-libharfbuzz \
+      --enable-avfilter --enable-swscale --enable-swresample --enable-avdevice --enable-indev=lavfi \
+      --enable-protocol=file,pipe \
+      --enable-demuxer=mov,matroska,mp3,aac,wav,ogg,flac,image2,image_png_pipe,image_jpeg_pipe,image_webp_pipe,image_gif_pipe,gif \
+      --enable-muxer=mp4,mov,image2,image2pipe,wav \
+      --enable-decoder=h264,hevc,vp8,vp9,mpeg4,mjpeg,png,webp,gif,bmp,aac,aac_latm,mp3,mp3float,mp2,opus,vorbis,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
+      --enable-encoder=libx264,aac,mjpeg,png,pcm_s16le \
+      --enable-parser=h264,hevc,vp8,vp9,mpeg4video,aac,aac_latm,mpegaudio,opus,vorbis,flac,png,mjpeg,webp,gif \
+      --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb \
+      --enable-filter=format,aformat,null,anull,scale,crop,pad,hflip,vflip,eq,hue,boxblur,zoompan,loop,setpts,asetpts,fps,setsar,tpad,trim,atrim,settb,xfade,concat,acrossfade,overlay,colorchannelmixer,drawtext,ass,chromakey,fade,afade,anullsrc,color,atempo,volume,apad,adelay,amix,alimiter,asplit,sidechaincompress,aresample,testsrc2,sine,drawbox,split \
+    && make -j"$(nproc)" && make install && strip /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe
+
+# 4) Runtime kecil. ffmpeg (di atas) dipakai fitur edit video MCP; font Montserrat (OFL) untuk teks & subtitle.
 FROM debian:bookworm-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg \
-    && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc \
-    && ffmpeg -hide_banner -filters 2>/dev/null | grep -qw drawtext && ffmpeg -hide_banner -filters 2>/dev/null | grep -qw xfade
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+      libx264-164 libass9 libfreetype6 libfontconfig1 libfribidi0 libharfbuzz0b \
+    && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc
+COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
+RUN for f in drawtext ass xfade chromakey sidechaincompress zoompan; do ffmpeg -hide_banner -filters 2>/dev/null | grep -qw "$f" || { echo "filter $f tidak ada"; exit 1; }; done
 WORKDIR /app
 COPY --from=server /app/backend/target/release/ugc-server /app/ugc-server
 COPY --from=web /app/dist/client /app/dist/client

@@ -2,7 +2,8 @@ name: Build & Deploy StudioFlow (GHCR to VPS 3)
 
 on:
   push:
-    branches: [main]
+    # main = build + deploy. ci/** = hanya build & uji (selftest edit, smoke test), tanpa push image & tanpa deploy.
+    branches: [main, 'ci/**']
   workflow_dispatch:
 
 permissions:
@@ -10,7 +11,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: deploy-studioflow-${{ github.repository }}
+  group: deploy-studioflow-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -48,7 +49,10 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Self-test edit video (ffmpeg di image mendukung semua filter)
-        run: docker run --rm studioflow:ci /app/ugc-server --selftest-edit
+        run: |
+          docker run --rm studioflow:ci /app/ugc-server --selftest-edit
+          docker image inspect studioflow:ci --format 'Ukuran image: {{.Size}} byte'
+          docker history studioflow:ci --format '{{.Size}}\t{{.CreatedBy}}' | head -12
 
       - name: Smoke test StudioFlow container (/api/health & /)
         run: |
@@ -78,6 +82,7 @@ jobs:
           docker rm -f smoke smoke-db
 
       - name: Push Docker image to GHCR
+        if: github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -94,9 +99,10 @@ jobs:
   deploy:
     name: Pull & Restart on VPS 3
     needs: build
-    if: github.repository == 'rendydev404/TOOLS-AI-GENERATE-VIDEO'
+    if: github.repository == 'rendydev404/TOOLS-AI-GENERATE-VIDEO' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Pull image ke VPS 3 (koneksi ke GHCR ±650 KB/s): beri waktu cukup supaya tidak terpotong di tengah unduhan.
+    timeout-minutes: 25
 
     steps:
       - name: Redeploy StudioFlow on VPS 3 via restricted SSH key
