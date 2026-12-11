@@ -12,6 +12,16 @@ export function safeNext(raw: string | null, fallback = '/mulai'): string {
   return raw;
 }
 
+/** Halaman izin aplikasi AI (ChatGPT/Claude) disajikan server, bukan SPA: harus dibuka dengan muat ulang penuh. */
+function isOAuthNext(raw: string | null): raw is string {
+  return Boolean(raw && raw.startsWith('/oauth/authorize'));
+}
+
+function goTo(navigate: (to: string, opts: { replace: boolean }) => void, to: string) {
+  if (isOAuthNext(to)) window.location.assign(to);
+  else navigate(to, { replace: true });
+}
+
 export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center bg-[var(--bg-canvas)] px-4 py-10 sm:py-16">
@@ -79,11 +89,13 @@ function Field({
 
 function GoogleButton({ label }: { label: string }) {
   const { config } = useSession();
+  const [params] = useSearchParams();
   if (!config?.googleEnabled) return null;
+  const next = params.get('next');
   return (
     <>
       <a
-        href={`${API_BASE}/auth/google`}
+        href={`${API_BASE}/auth/google${isOAuthNext(next) ? `?next=${encodeURIComponent(next)}` : ''}`}
         className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--state-hover)]"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -120,7 +132,8 @@ export function MasukPage() {
     try {
       const u = await login(email, password);
       // Tujuan dari ?next= tetap dihormati; tanpa itu, admin langsung ke dasbor admin.
-      navigate(rawNext && u.hasAccess ? safeNext(rawNext) : homePath(u), { replace: true });
+      // Menghubungkan aplikasi AI: selalu kembali ke halaman izin, walau belum punya paket.
+      goTo(navigate, rawNext && (u.hasAccess || isOAuthNext(rawNext)) ? safeNext(rawNext) : homePath(u));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk. Coba lagi.');
     } finally {
@@ -182,7 +195,8 @@ export function DaftarPage() {
     setError(null);
     try {
       const u = await register(name, email, password);
-      navigate(u.hasAccess ? safeNext(params.get('next')) : '/kredit?baru=1', { replace: true });
+      const next = params.get('next');
+      goTo(navigate, isOAuthNext(next) ? next : u.hasAccess ? safeNext(next) : '/kredit?baru=1');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal mendaftar. Coba lagi.');
     } finally {
@@ -197,7 +211,7 @@ export function DaftarPage() {
       footer={
         <>
           Sudah punya akun?{' '}
-          <Link to="/masuk" className="font-medium text-[var(--accent-fg)] hover:underline">
+          <Link to={`/masuk${params.get('next') ? `?next=${encodeURIComponent(safeNext(params.get('next')))}` : ''}`} className="font-medium text-[var(--accent-fg)] hover:underline">
             Masuk
           </Link>
         </>

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Download, Trash2, Upload } from 'lucide-react';
+import { ChevronRight, Download, PlugZap, Trash2, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import { downloadTextFile } from '@/lib/api';
 import { AppShell } from '@/components/layout/AppShell';
@@ -65,6 +66,17 @@ export function SettingsPage() {
             Kelola cadangan data proyek di browser kamu.
           </p>
         </div>
+
+        <Link to="/fitur-mcp" className="fx-card flex items-center gap-3.5 rounded-2xl p-5 transition-colors hover:bg-[var(--state-hover)]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--text-primary)]">
+            <PlugZap size={19} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[16px] font-bold text-[var(--text-primary)]">MCP</span>
+            <span className="mt-0.5 block text-[13px] font-medium text-[var(--text-secondary)]">Bikin video langsung dari ChatGPT, Claude & Gemini. Cukup tempel satu alamat.</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-[var(--text-tertiary)]" />
+        </Link>
 
         {/* Backup & Restore */}
         <section className="fx-card rounded-2xl p-5 space-y-4">

@@ -9,11 +9,13 @@ mod files;
 mod generate;
 mod google;
 mod mail;
+mod mcp;
 mod member;
 mod invoice;
 mod ipaymu;
 mod midtrans;
 mod nexabot;
+mod oauth;
 mod snapgen;
 mod payments;
 mod state;
@@ -21,7 +23,7 @@ mod util;
 mod web;
 
 use axum::extract::{DefaultBodyLimit, State};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{middleware, Json, Router};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -93,6 +95,20 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/generate/image", post(generate::generate_image).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/api/generate/jobs/{engine}/{id}", get(generate::job_status))
         .route("/api/generate/jobs/{engine}/{id}/file", get(generate::job_file))
+        // AI agent (ChatGPT, Claude, …) lewat MCP + OAuth 2.1. Pengguna cukup menempel {APP_URL}/mcp.
+        .route("/mcp", get(mcp::handle_get).post(mcp::handle_post).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
+        .route("/v/{token}", get(mcp::shared_video))
+        .route("/.well-known/oauth-protected-resource", get(oauth::protected_resource_metadata))
+        .route("/.well-known/oauth-protected-resource/mcp", get(oauth::protected_resource_metadata))
+        .route("/.well-known/oauth-authorization-server", get(oauth::authorization_server_metadata))
+        .route("/.well-known/oauth-authorization-server/mcp", get(oauth::authorization_server_metadata))
+        .route("/.well-known/openid-configuration", get(oauth::authorization_server_metadata))
+        .route("/oauth/register", post(oauth::register))
+        .route("/oauth/authorize", get(oauth::authorize_page).post(oauth::authorize_submit))
+        .route("/oauth/token", post(oauth::token))
+        .route("/oauth/revoke", post(oauth::revoke))
+        .route("/api/mcp/connections", get(oauth::list_connections))
+        .route("/api/mcp/connections/{client_id}", delete(oauth::delete_connection))
 }
 
 async fn cleanup_loop(db: sqlx::PgPool) {
@@ -104,7 +120,10 @@ async fn cleanup_loop(db: sqlx::PgPool) {
             "DELETE FROM sso_nonces WHERE expires_at < now()",
             "DELETE FROM password_resets WHERE expires_at < now() - interval '1 day'",
             "UPDATE orders SET status = 'expired', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day'",
-        ] {
+        ]
+        .into_iter()
+        .chain(oauth::CLEANUP_QUERIES)
+        {
             if let Err(err) = sqlx::query(q).execute(&db).await {
                 tracing::warn!(error = %err, "pembersihan berkala gagal");
             }
@@ -192,6 +211,7 @@ async fn main() -> anyhow::Result<()> {
         .layer(middleware::from_fn_with_state(state.clone(), web::asset_guard))
         .layer(middleware::from_fn_with_state(state.clone(), web::origin_guard))
         .layer(middleware::from_fn(web::security_headers))
+        .layer(middleware::from_fn(web::public_cors))
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(CompressionLayer::new())
         .with_state(state);

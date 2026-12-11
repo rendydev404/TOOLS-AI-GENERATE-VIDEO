@@ -36,7 +36,7 @@ async fn free_assets_used_today(state: &AppState, user_id: i64) -> Result<i64, s
     .await
 }
 
-async fn active_jobs(state: &AppState, user_id: i64) -> Result<i64, sqlx::Error> {
+pub(crate) async fn active_jobs(state: &AppState, user_id: i64) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT COUNT(*) FROM gen_jobs WHERE user_id = $1 AND kind = 'video' AND state IN ('queued', 'processing') \
          AND created_at > now() - interval '30 minutes'",
@@ -113,8 +113,14 @@ async fn fail_and_refund(state: &AppState, job_id: i64, user_id: i64, error: &st
 }
 
 pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
-    require_access(&state, &user).await?;
-    let req = nexabot::parse_video_request(&body).map_err(AppError::bad_request)?;
+    start_video(&state, &user, &body).await.map(Json)
+}
+
+/// Mulai satu video (dipakai halaman Generate dan MCP). Kredit dipotong dulu, dikembalikan bila pengiriman gagal.
+pub(crate) async fn start_video(state: &AppState, user: &User, body: &Value) -> ApiResult<Value> {
+    let state = state.clone();
+    require_access(&state, user).await?;
+    let req = nexabot::parse_video_request(body).map_err(AppError::bad_request)?;
     if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
         // Bisa jadi status di database sudah basi (video sudah selesai tapi belum dicek, atau kiriman terputus).
         // Segarkan dulu sebelum menolak.
@@ -140,12 +146,12 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
                 .execute(&state.db)
                 .await?;
             let balance = credits::balance(&state.db, user.id).await?;
-            Ok(Json(json!({
+            Ok(json!({
                 "ok": true,
                 "job": { "jobId": sub.job_id, "engine": req.engine.as_str(), "estSeconds": sub.est_seconds, "creditCost": SCENE_CREDITS },
                 "balance": balance.total,
                 "credits": balance.to_json(),
-            })))
+            }))
         }
         Err(err) => {
             // Batas waktu saat mengirim: job mungkin tetap jalan di Nexabot; kredit tetap dikembalikan ke pengguna
@@ -288,15 +294,20 @@ pub async fn job_status(
     Path((engine, id)): Path<(String, String)>,
 ) -> ApiResult<Json<Value>> {
     let engine = Engine::parse(&engine).ok_or_else(|| AppError::bad_request("ID video tidak valid."))?;
-    let job = owned_job(&state, user.id, engine, &id).await?;
+    Ok(Json(json!({ "ok": true, "job": job_status_for(&state, user.id, engine, &id).await? })))
+}
+
+/// Status terbaru satu video milik pengguna (cache 3 detik), sekaligus disimpan ke gen_jobs.
+pub(crate) async fn job_status_for(state: &AppState, user_id: i64, engine: Engine, id: &str) -> ApiResult<Value> {
+    let job = owned_job(state, user_id, engine, id).await?;
     let cache_key = format!("{}:{}", engine.as_str(), id);
     if let Some((at, cached)) = state.job_cache.lock().unwrap_or_else(|e| e.into_inner()).get(&cache_key).cloned() {
         if at.elapsed() < Duration::from_secs(3) {
-            return Ok(Json(json!({ "ok": true, "job": cached })));
+            return Ok(cached);
         }
     }
-    let status = nexabot::job_status(&state, engine, &id).await?;
-    apply_status(&state, job.id, user.id, &job.state, job.refunded, &status).await?;
+    let status = nexabot::job_status(state, engine, id).await?;
+    apply_status(state, job.id, user_id, &job.state, job.refunded, &status).await?;
     {
         let mut cache = state.job_cache.lock().unwrap_or_else(|e| e.into_inner());
         if cache.len() > 5000 {
@@ -304,7 +315,7 @@ pub async fn job_status(
         }
         cache.insert(cache_key, (Instant::now(), status.clone()));
     }
-    Ok(Json(json!({ "ok": true, "job": status })))
+    Ok(status)
 }
 
 pub async fn job_file(

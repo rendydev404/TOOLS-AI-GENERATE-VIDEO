@@ -384,7 +384,7 @@ pub struct ImageFile {
     pub height: Option<i64>,
 }
 
-fn sniff_image(b: &[u8]) -> Option<&'static str> {
+pub(crate) fn sniff_image(b: &[u8]) -> Option<&'static str> {
     if b.len() >= 8 && b[..4] == [0x89, 0x50, 0x4e, 0x47] {
         Some("image/png")
     } else if b.len() >= 3 && b[..3] == [0xff, 0xd8, 0xff] {

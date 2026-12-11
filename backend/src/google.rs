@@ -32,10 +32,29 @@ fn state_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
         .expect("cookie valid")
 }
 
-pub async fn start(State(state): State<AppState>) -> Response {
+/// Tujuan setelah masuk dengan Google. Hanya halaman izin aplikasi AI (/oauth/authorize) yang diteruskan.
+const NEXT_COOKIE: &str = "ugc_next";
+
+fn valid_next(next: &str) -> bool {
+    next.starts_with("/oauth/authorize") && next.len() <= 4000 && !next.chars().any(|c| c.is_control())
+}
+
+fn next_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
+    let secure = if state.cfg.cookie_secure { "; Secure" } else { "" };
+    HeaderValue::from_str(&format!("{NEXT_COOKIE}={value}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"))
+        .expect("cookie valid")
+}
+
+#[derive(Deserialize)]
+pub struct StartQuery {
+    next: Option<String>,
+}
+
+pub async fn start(State(state): State<AppState>, Query(q): Query<StartQuery>) -> Response {
     let Some(g) = state.cfg.google.clone() else {
         return redirect("/masuk?error=google_off", vec![]);
     };
+    let next = q.next.filter(|n| valid_next(n)).map(|n| next_cookie(&state, &urlencoding::encode(&n), 600));
     let csrf = random_token();
     let url = format!(
         "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope={}&state={}&prompt=select_account",
@@ -44,7 +63,9 @@ pub async fn start(State(state): State<AppState>) -> Response {
         urlencoding::encode("openid email profile"),
         csrf
     );
-    redirect(&url, vec![state_cookie(&state, &csrf, 600)])
+    let mut cookies = vec![state_cookie(&state, &csrf, 600)];
+    cookies.extend(next);
+    redirect(&url, cookies)
 }
 
 #[derive(Deserialize)]
@@ -147,6 +168,17 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
     }
     let user = member::refresh_member_status(&state, user, false).await;
     let session = auth::start_session(&state, user.id, &headers).await?;
-    let to = if user.is_admin { "/admin" } else if is_new { "/mulai?daftar=google" } else { "/mulai" };
-    Ok(redirect(to, vec![clear, session]))
+    let next = auth::cookie_value(&headers, NEXT_COOKIE)
+        .and_then(|v| urlencoding::decode(&v).ok().map(|s| s.into_owned()))
+        .filter(|n| valid_next(n));
+    let to = if let Some(n) = next.as_deref() {
+        n
+    } else if user.is_admin {
+        "/admin"
+    } else if is_new {
+        "/mulai?daftar=google"
+    } else {
+        "/mulai"
+    };
+    Ok(redirect(to, vec![clear, next_cookie(&state, "", 0), session]))
 }

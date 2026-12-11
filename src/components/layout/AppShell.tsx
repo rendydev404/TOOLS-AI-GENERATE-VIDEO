@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Folder,
   LogOut,
+  PlugZap,
   SlidersHorizontal,
   Sparkles,
   Type,
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { to: '/proyek', label: 'Proyek Saya', mobileLabel: 'Proyek', icon: Folder, exact: false },
   { to: '/massal', label: 'Massal CSV', mobileLabel: 'Massal', icon: Table2, exact: false },
   { to: '/pustaka', label: 'Pustaka', mobileLabel: 'Pustaka', icon: Bookmark, exact: false },
+  { to: '/fitur-mcp', label: 'MCP', mobileLabel: 'MCP', icon: PlugZap, exact: false, mobileHidden: true },
   {
     to: '/pengaturan',
     label: 'Pengaturan',
