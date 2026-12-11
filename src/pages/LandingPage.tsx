@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DEFAULT_PACKAGES, DEFAULT_PAYMENT_METHODS, formatRupiah, homePath, useSession } from '@/lib/session';
 import { VideoJualanMark } from '@/components/ui/StudioFlowLogos';
+import { ChatGPTLogo, ClaudeLogo, GeminiLogo } from '@/components/ui/AiLogos';
 import './landing/ugc-landing.css';
 
 const BASE = import.meta.env.BASE_URL;
@@ -423,6 +424,146 @@ const Icon = {
   ),
 };
 
+const AI_EDITS = [
+  ['🎬', 'Gabung & potong klip', '20 transisi halus, atur kecepatan'],
+  ['💬', 'Subtitle karaoke', 'Kata menyala pas diucapkan, ala TikTok'],
+  ['🎵', 'Musik auto-ducking', 'Otomatis mengecil saat ada yang ngomong'],
+  ['🪟', 'Video di atas video', 'PiP, split screen, reaction'],
+  ['🟩', 'Green screen', 'Latar hijau hilang dalam sekali perintah'],
+  ['🔍', 'Zoom punch-in', 'Kamera ngedeketin produk pas hook'],
+  ['🏷️', 'Logo, harga, CTA', 'End card jualan siap closing'],
+  ['📐', 'Semua ukuran', '9:16 · 1:1 · 4:5 · 16:9'],
+] as const;
+
+/** Section "AI Agent / MCP": Video Jualan bisa dipakai & diedit langsung dari Claude, ChatGPT, Gemini. */
+function AiAgentSection({ ctaTo }: { ctaTo: string }) {
+  return (
+    <section className="ul-band ul-ai" id="ai-agent">
+      <div className="ul-wrap">
+        <div className="ul-ai-head">
+          <span className="ul-ai-new">
+            <i /> BARU · Terhubung lewat MCP
+          </span>
+          <h2>
+            Nggak perlu buka aplikasi lagi.
+            <br />
+            <em>Tinggal chat, video jadi.</em>
+          </h2>
+          <p className="ul-lead">
+            Hubungkan Video Jualan ke AI yang tiap hari kamu pakai. Ketik permintaanmu kayak nyuruh asisten pribadi: AI-nya yang
+            bikin video, <b>ngedit sendiri</b>, pasang subtitle, musik, dan logo, lalu kirim link videonya ke kamu. Kamu tinggal
+            posting.
+          </p>
+        </div>
+
+        <div className="ul-ai-logos" aria-label="Bisa dipakai di">
+          <div className="ul-ai-logo">
+            <span className="tile">
+              <ClaudeLogo size={34} />
+            </span>
+            <b>Claude</b>
+          </div>
+          <div className="ul-ai-logo">
+            <span className="tile">
+              <ChatGPTLogo size={34} className="ul-ai-gpt" />
+            </span>
+            <b>ChatGPT</b>
+          </div>
+          <div className="ul-ai-logo">
+            <span className="tile">
+              <GeminiLogo size={34} />
+            </span>
+            <b>Gemini</b>
+          </div>
+          <div className="ul-ai-logo more">
+            <span className="tile">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            <b>AI agent lainnya</b>
+          </div>
+        </div>
+
+        <div className="ul-ai-grid">
+          <div className="ul-chat" aria-label="Contoh percakapan">
+            <div className="ul-chat-top">
+              <span className="av">
+                <ClaudeLogo size={18} />
+              </span>
+              <b>Claude</b>
+              <span className="conn">
+                <i /> Video Jualan terhubung
+              </span>
+            </div>
+            <div className="ul-msg me">
+              Bikinin iklan 20 detik buat keripik pedas <b>"Kriuk Mantap"</b>, 9:16. Kasih subtitle karaoke, musik yang ngecil pas ada
+              yang ngomong, sama logo tokoku di pojok ya.
+            </div>
+            <div className="ul-msg ai">
+              <span className="ul-tool">⚙ buat_video × 3 adegan</span>
+              <span className="ul-tool">✂ edit_video: gabung · transisi · subtitle · musik · logo</span>
+              <span className="ul-tool">👀 lihat_frame: cek hasil</span>
+              <p>Beres! Iklannya udah jadi dan aku cek, teks & logonya pas. Tinggal unduh:</p>
+              <span className="ul-file">
+                <span className="play">▶</span>
+                <span>
+                  iklan-kriuk-mantap.mp4
+                  <small>20 detik · 9:16 · siap posting</small>
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="ul-ai-side">
+            <h3>Editor sekelas CapCut, yang ngedit AI-mu.</h3>
+            <ul className="ul-ai-edits">
+              {AI_EDITS.map(([ic, t, d]) => (
+                <li key={t}>
+                  <span className="ic" aria-hidden="true">
+                    {ic}
+                  </span>
+                  <span>
+                    <b>{t}</b>
+                    <small>{d}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="ul-ai-steps">
+          <div>
+            <span className="n">1</span>
+            <b>Salin 1 link MCP</b>
+            <small>Ada di menu MCP aplikasi</small>
+          </div>
+          <div>
+            <span className="n">2</span>
+            <b>Tempel di Claude, ChatGPT, atau Gemini</b>
+            <small>Menu konektor / apps</small>
+          </div>
+          <div>
+            <span className="n">3</span>
+            <b>Klik "Izinkan". Selesai.</b>
+            <small>Tanpa API key, tanpa coding</small>
+          </div>
+        </div>
+
+        <div className="ul-ai-cta">
+          <Link to={ctaTo} className="ul-btn">
+            Hubungkan ke AI-mu sekarang
+          </Link>
+          <p>
+            Pakai kredit yang sama: 1 kredit per video, 1 kredit per edit. Gagal? Kredit balik otomatis.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function LandingPage() {
   useFont();
   const { user, config } = useSession();
@@ -480,6 +621,14 @@ export function LandingPage() {
     ['Langganan bulanan?', 'Bukan. Sekali bayar, kredit berlaku 30 hari. Habis? Tinggal beli paket lagi kapan saja.'],
     ['Sudah beli UGC Marketing di Member Area?', `Login pakai email yang sama, kamu langsung dapat ${bonusVideos} video + ${bonusImages} gambar gratis buat mencoba.`],
     ['Kalau videonya gagal dibuat?', 'Kreditnya dikembalikan otomatis. Kamu hanya membayar video yang berhasil jadi.'],
+    [
+      'Bisa dipakai dari ChatGPT, Claude, atau Gemini?',
+      'Bisa. Lewat fitur MCP, Video Jualan terhubung ke Claude, ChatGPT, Gemini, dan AI agent lain yang mendukung MCP (misalnya Claude Code atau Cursor). Salin 1 link dari menu MCP, tempel di menu konektor AI-mu, klik Izinkan. Setelah itu cukup chat: AI-nya yang bikin video, ngedit, pasang subtitle & musik, lalu kirim link-nya.',
+    ],
+    [
+      'Apa itu MCP? Perlu bayar AI-nya?',
+      'MCP (Model Context Protocol) itu "colokan" resmi yang bikin AI bisa memakai aplikasi lain. Konektor kustom di Claude bisa dipakai di paket gratis; di ChatGPT butuh paket berbayar; di Gemini sedang diluncurkan bertahap. Biaya video tetap dari kredit Video Jualan: 1 kredit per video, 1 kredit per edit.',
+    ],
     ['Aman buat akun saya?', 'Platform seperti TikTok meminta konten AI ditandai. Nyalakan label konten AI saat upload dan hindari klaim berlebihan, supaya akun dan komisi kamu aman.'],
   ];
 
@@ -491,11 +640,12 @@ export function LandingPage() {
             <VideoJualanMark size={36} />
             <span>
               Video Jualan
-              <small>by akbaralatas · Video iklan otomatis</small>
+              <small>Video iklan otomatis</small>
             </span>
           </Link>
           <nav className="ul-nav" aria-label="Menu">
             <a href="#fitur" className="hide-sm">Fitur</a>
+            <a href="#ai-agent" className="hide-sm">AI Agent</a>
             <a href="#harga" className="hide-sm">Harga</a>
             <a href={WA} target="_blank" rel="noreferrer" className="hide-sm">Tanya dulu</a>
             <Link to={appHome} className="solid">
@@ -534,6 +684,9 @@ export function LandingPage() {
               </a>
             </div>
             <ul className="ul-trust">
+              <li className="ai">
+                <a href="#ai-agent">Bisa lewat ChatGPT, Claude &amp; Gemini</a>
+              </li>
               <li>Video iklan &amp; review</li>
               <li>Video fashion</li>
               <li>Affiliate TikTok</li>
@@ -684,6 +837,8 @@ export function LandingPage() {
           </p>
         </div>
       </section>
+
+      <AiAgentSection ctaTo={user ? '/fitur-mcp' : '/daftar'} />
 
       <section className="ul-band ul-tint">
         <div className="ul-wrap">
