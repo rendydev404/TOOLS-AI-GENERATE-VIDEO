@@ -1,6 +1,6 @@
 //! Kredit: 1 kredit = 1 adegan video atau 1 foto. Jatah dipakai mulai dari yang paling cepat kedaluwarsa;
 //! bonus Member Area (tanpa kedaluwarsa) dipakai paling akhir. Semua perubahan tercatat di credit_ledger.
-//! Kredit paket bisa dipakai untuk apa saja; bonus Member Area dibatasi per jenis (5 klip video + 5 gambar).
+//! Semua kredit (paket maupun bonus Member Area) bisa dipakai untuk apa saja: video, gambar, atau edit.
 use crate::auth::User;
 use crate::error::{ApiResult, AppError};
 use chrono::{DateTime, Utc};
@@ -136,8 +136,8 @@ pub async fn balance(db: &PgPool, user_id: i64) -> Result<Balance, sqlx::Error> 
         "WITH g AS (SELECT remaining, scope, source, expires_at FROM credit_grants \
                     WHERE user_id = $1 AND remaining > 0 AND (expires_at IS NULL OR expires_at > now())) \
          SELECT COALESCE(SUM(remaining), 0)::BIGINT, \
-                COALESCE(SUM(remaining) FILTER (WHERE scope IS DISTINCT FROM 'image'), 0)::BIGINT, \
-                COALESCE(SUM(remaining) FILTER (WHERE scope IS DISTINCT FROM 'video'), 0)::BIGINT, \
+                COALESCE(SUM(remaining), 0)::BIGINT, \
+                COALESCE(SUM(remaining), 0)::BIGINT, \
                 COALESCE(SUM(remaining) FILTER (WHERE source = 'member_bonus' AND scope = 'video'), 0)::BIGINT, \
                 COALESCE(SUM(remaining) FILTER (WHERE source = 'member_bonus' AND scope = 'image'), 0)::BIGINT, \
                 MIN(expires_at), \
@@ -163,8 +163,8 @@ pub async fn has_access(db: &PgPool, user: &User) -> Result<bool, sqlx::Error> {
 
 pub fn no_credits(scope: Scope) -> AppError {
     let msg = match scope {
-        Scope::Video => "Kredit untuk video habis. Beli paket kredit untuk lanjut generate.",
-        Scope::Image => "Kredit untuk gambar habis. Beli paket kredit untuk lanjut generate.",
+        Scope::Video => "Kredit habis. Beli paket kredit untuk lanjut generate.",
+        Scope::Image => "Kredit habis. Beli paket kredit untuk lanjut generate.",
     };
     AppError::new(axum::http::StatusCode::PAYMENT_REQUIRED, msg).code("no_credits")
 }
@@ -177,11 +177,9 @@ pub async fn spend(tx: &mut Transaction<'_, Postgres>, user_id: i64, scope: Scop
     let grants: Vec<(i64, i32)> = sqlx::query_as(
         "SELECT id, remaining FROM credit_grants \
          WHERE user_id = $1 AND remaining > 0 AND (expires_at IS NULL OR expires_at > now()) \
-           AND (scope IS NULL OR scope = $2) \
          ORDER BY expires_at ASC NULLS LAST, id ASC FOR UPDATE",
     )
     .bind(user_id)
-    .bind(scope.as_str())
     .fetch_all(&mut **tx)
     .await?;
     let available: i64 = grants.iter().map(|g| g.1 as i64).sum();

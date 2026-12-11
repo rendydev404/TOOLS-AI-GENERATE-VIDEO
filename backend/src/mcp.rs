@@ -556,9 +556,10 @@ async fn cek_saldo(state: &AppState, user: &User) -> ToolResult {
     let enabled = state.cfg.generate_enabled();
     let videos_left = balance.video / i64::from(SCENE_CREDITS);
     let mut text = format!(
-        "Akun: {}\nSisa kredit: {} (cukup untuk {} video, 1 kredit per video)\nVideo sedang diproses: {}/{}",
-        user.email, balance.total, videos_left, active, state.cfg.max_active_jobs
+        "Akun: {}\nSisa kredit: {} (bisa dipakai untuk apa saja: 1 kredit per video, 1 kredit per edit)",
+        user.email, balance.total
     );
+    text.push_str(&format!("\nVideo sedang diproses: {}/{}", active, state.cfg.max_active_jobs));
     if let Some(exp) = balance.next_expiry {
         text.push_str(&format!("\n{} kredit berlaku sampai {}", balance.expiring_amount, exp.format("%d-%m-%Y")));
     }
@@ -573,6 +574,7 @@ async fn cek_saldo(state: &AppState, user: &User) -> ToolResult {
             "email": user.email,
             "credits": balance.total,
             "videoCredits": balance.video,
+            "creditsPerEdit": crate::edit::EDIT_CREDITS,
             "creditsPerVideo": SCENE_CREDITS,
             "canGenerate": enabled && has_access && videos_left > 0,
             "activeVideos": active,
