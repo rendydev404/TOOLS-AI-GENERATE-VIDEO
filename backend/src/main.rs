@@ -22,6 +22,7 @@ mod snapgen;
 mod payments;
 mod state;
 mod util;
+mod watermark;
 mod web;
 
 use axum::extract::{DefaultBodyLimit, State};
@@ -164,9 +165,23 @@ async fn connect_db(url: &str) -> anyhow::Result<sqlx::PgPool> {
 async fn main() -> anyhow::Result<()> {
     // Dipakai CI: pastikan ffmpeg di image mendukung semua filter edit video, tanpa database.
     if std::env::args().any(|a| a == "--selftest-edit") {
+        let wm = async {
+            let dir = std::env::temp_dir().join(format!("vj-wm-selftest-{}", util::random_hex(4)));
+            tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+            let out = watermark::selftest(&dir).await;
+            let _ = tokio::fs::remove_dir_all(&dir).await;
+            out
+        };
         match edit::selftest().await {
             Ok(msg) => {
                 println!("{msg}");
+                match wm.await {
+                    Ok(msg) => println!("{msg}"),
+                    Err(err) => {
+                        eprintln!("selftest hapus watermark gagal:\n{err}");
+                        std::process::exit(1);
+                    }
+                }
                 return Ok(());
             }
             Err(err) => {
@@ -220,6 +235,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(cleanup_loop(db));
     tokio::spawn(payments::reconcile_loop(state.clone()));
     tokio::spawn(generate::reconcile_loop(state.clone()));
+    tokio::spawn(watermark::worker(state.clone()));
     tokio::spawn(member::order_sync_loop(state.clone()));
     // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.
     tokio::task::spawn_blocking(|| auth::dummy_hash().len());

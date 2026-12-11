@@ -42,12 +42,12 @@ RUN ./configure --prefix=/opt/ffmpeg \
       --enable-avfilter --enable-swscale --enable-swresample --enable-avdevice --enable-indev=lavfi \
       --enable-protocol=file,pipe \
       --enable-demuxer=mov,matroska,mp3,aac,wav,ogg,flac,image2,image_png_pipe,image_jpeg_pipe,image_webp_pipe,image_gif_pipe,gif \
-      --enable-muxer=mp4,mov,image2,image2pipe,wav \
+      --enable-muxer=mp4,mov,image2,image2pipe,wav,rawvideo \
       --enable-decoder=wrapped_avframe,pcm_f64le,pcm_s64le,pcm_s16be,h264,hevc,vp8,vp9,mpeg4,mjpeg,png,webp,gif,bmp,aac,aac_latm,mp3,mp3float,mp2,opus,vorbis,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
-      --enable-encoder=libx264,aac,mjpeg,png,pcm_s16le \
+      --enable-encoder=libx264,aac,mjpeg,png,pcm_s16le,rawvideo \
       --enable-parser=h264,hevc,vp8,vp9,mpeg4video,aac,aac_latm,mpegaudio,opus,vorbis,flac,png,mjpeg,webp,gif \
       --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb \
-      --enable-filter=format,aformat,null,anull,scale,crop,pad,hflip,vflip,eq,hue,boxblur,zoompan,loop,setpts,asetpts,fps,setsar,tpad,trim,atrim,settb,xfade,concat,acrossfade,overlay,colorchannelmixer,drawtext,ass,chromakey,fade,afade,anullsrc,color,atempo,volume,apad,adelay,amix,alimiter,asplit,sidechaincompress,aresample,testsrc2,sine,drawbox,split \
+      --enable-filter=format,aformat,null,anull,scale,crop,pad,hflip,vflip,eq,hue,boxblur,zoompan,loop,setpts,asetpts,fps,setsar,tpad,trim,atrim,settb,xfade,concat,acrossfade,overlay,colorchannelmixer,drawtext,ass,chromakey,fade,afade,anullsrc,color,atempo,volume,apad,adelay,amix,alimiter,asplit,sidechaincompress,aresample,testsrc2,sine,drawbox,split,lut2,gblur,maskedmerge \
     && make -j"$(nproc)" && make install && strip /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe
 
 # 4) Runtime kecil. ffmpeg (di atas) dipakai fitur edit video MCP; font Montserrat (OFL) untuk teks & subtitle.
@@ -56,7 +56,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
       libx264-164 libass9 libfreetype6 libfontconfig1 libfribidi0 libharfbuzz0b \
     && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
-RUN for f in drawtext ass xfade chromakey sidechaincompress zoompan; do ffmpeg -hide_banner -filters 2>/dev/null | grep -qw "$f" || { echo "filter $f tidak ada"; exit 1; }; done
+RUN for f in drawtext ass xfade chromakey sidechaincompress zoompan lut2 gblur maskedmerge; do ffmpeg -hide_banner -filters 2>/dev/null | grep -qw "$f" || { echo "filter $f tidak ada"; exit 1; }; done
 WORKDIR /app
 COPY --from=server /app/backend/target/release/ugc-server /app/ugc-server
 COPY --from=web /app/dist/client /app/dist/client

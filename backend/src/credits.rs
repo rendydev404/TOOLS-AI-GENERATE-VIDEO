@@ -88,14 +88,6 @@ pub enum Scope {
     Image,
 }
 
-impl Scope {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Scope::Video => "video",
-            Scope::Image => "image",
-        }
-    }
-}
 
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]

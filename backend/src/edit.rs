@@ -43,10 +43,10 @@ pub const TRANSITIONS: [&str; 20] = [
     "slideup", "slidedown", "smoothleft", "smoothright", "circleopen", "circleclose", "zoomin", "pixelize", "radial", "hblur",
 ];
 
-fn ffmpeg_bin() -> String {
+pub(crate) fn ffmpeg_bin() -> String {
     std::env::var("FFMPEG_BIN").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "ffmpeg".into())
 }
-fn ffprobe_bin() -> String {
+pub(crate) fn ffprobe_bin() -> String {
     std::env::var("FFPROBE_BIN").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "ffprobe".into())
 }
 fn font_dir() -> PathBuf {
@@ -59,7 +59,7 @@ fn tune(key: &str, default: &str) -> String {
 }
 
 /// ffmpeg dengan prioritas CPU rendah (`nice -n 10` di Linux) supaya permintaan web tetap cepat saat ada render.
-fn ffmpeg_cmd() -> Command {
+pub(crate) fn ffmpeg_cmd() -> Command {
     #[cfg(unix)]
     {
         static NICE: OnceLock<bool> = OnceLock::new();
@@ -851,7 +851,7 @@ pub async fn cache_janitor() {
     }
 }
 
-async fn stream_to_file(mut res: reqwest::Response, dest: &Path) -> Result<(), String> {
+pub(crate) async fn stream_to_file(mut res: reqwest::Response, dest: &Path) -> Result<(), String> {
     let mut file = tokio::fs::File::create(dest).await.map_err(|_| "gagal menyimpan bahan.".to_string())?;
     let mut total: u64 = 0;
     while let Some(chunk) = res.chunk().await.map_err(|_| "unduhan terputus.".to_string())? {

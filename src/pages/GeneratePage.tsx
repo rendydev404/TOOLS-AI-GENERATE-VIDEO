@@ -399,7 +399,7 @@ export function GeneratePage() {
               {doneScenes < plan.scenes.length && ` · perkiraan ${plan.estimatedMinutes} menit`}
             </div>
             <div className="flex items-center gap-2 text-[15px] text-[var(--text-primary)]">
-              <Coins size={16} /> Butuh <b className="font-medium">{remainingCost} kredit</b> · saldo video kamu{' '}
+              <Coins size={16} /> Butuh <b className="font-medium">{remainingCost} kredit</b> · saldo kamu{' '}
               <Link to="/kredit" className={`font-medium hover:underline ${balance < remainingCost ? 'text-[var(--warning-fg)]' : 'text-[var(--accent-fg)]'}`}>
                 {balance} kredit
               </Link>

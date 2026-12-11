@@ -307,7 +307,7 @@ export function TextToVideoPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-soft)] pt-4">
             <span className="text-[13px] text-[var(--text-secondary)]">
-              Biaya <strong className="text-[var(--text-primary)]">1 kredit</strong> · saldo video kamu{' '}
+              Biaya <strong className="text-[var(--text-primary)]">1 kredit</strong> · saldo kamu{' '}
               <Link to="/kredit" className={`font-medium hover:underline ${balance < 1 ? 'text-[var(--warning-fg)]' : 'text-[var(--accent-fg)]'}`}>
                 {balance} kredit
               </Link>

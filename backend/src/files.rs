@@ -1,8 +1,8 @@
 //! Salinan file hasil generate di database (tabel job_files) selama 72 jam, untuk dilihat admin.
-//! Gambar disimpan langsung saat selesai. Video diunduh dari Nexabot oleh loop berkala begitu selesai (file Omni
-//! di sana hanya bertahan 30 menit). Lewat 72 jam dihapus otomatis.
+//! Gambar disimpan langsung saat selesai. Video diunduh dari Nexabot oleh watermark::worker begitu selesai, dibersihkan
+//! dari watermark, lalu disimpan di sini (file Omni di Nexabot hanya bertahan 30 menit). Lewat 72 jam dihapus otomatis.
 use crate::error::{ApiResult, AppError};
-use crate::nexabot::{self, Engine};
+
 use crate::state::AppState;
 use axum::body::Body;
 use axum::http::{header, HeaderMap, StatusCode};
@@ -14,8 +14,6 @@ pub const KEEP_HOURS: i32 = 72;
 pub(crate) const MAX_BYTES: usize = 60 * 1024 * 1024;
 /// Potongan terbesar per permintaan Range (memori server tetap kecil walau videonya besar).
 const RANGE_CHUNK: i64 = 2 * 1024 * 1024;
-/// Video yang selesai lebih lama dari ini sudah tidak dicoba diunduh (file Nexabot dihapus di menit ke-30).
-const ARCHIVE_WINDOW_MINUTES: i32 = 28;
 
 pub async fn save(db: &sqlx::PgPool, job_id: i64, mime: &str, bytes: &[u8]) -> Result<(), sqlx::Error> {
     if bytes.is_empty() || bytes.len() > MAX_BYTES {
@@ -33,47 +31,6 @@ pub async fn save(db: &sqlx::PgPool, job_id: i64, mime: &str, bytes: &[u8]) -> R
     .execute(db)
     .await?;
     Ok(())
-}
-
-async fn download(state: &AppState, engine: Engine, upstream: &str) -> Result<Vec<u8>, String> {
-    let mut res = nexabot::open_file(state, engine, upstream, None).await.map_err(|e| e.message)?;
-    if res.content_length().is_some_and(|n| n as usize > MAX_BYTES) {
-        return Err("file terlalu besar".into());
-    }
-    let mut buf = Vec::with_capacity(res.content_length().unwrap_or(0) as usize);
-    while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
-        if buf.len() + chunk.len() > MAX_BYTES {
-            return Err("file terlalu besar".into());
-        }
-        buf.extend_from_slice(&chunk);
-    }
-    Ok(buf)
-}
-
-/// Unduh video yang baru selesai dan belum punya salinan. Dipanggil tiap menit; satu per satu supaya ringan.
-pub async fn archive_videos(state: &AppState) -> Result<usize, sqlx::Error> {
-    let rows: Vec<(i64, String, String)> = sqlx::query_as(
-        "SELECT j.id, j.engine, j.upstream_id FROM gen_jobs j \
-         WHERE j.kind = 'video' AND j.state = 'done' AND j.upstream_id NOT LIKE 'pending-%' \
-         AND j.finished_at > now() - make_interval(mins => $1) \
-         AND NOT EXISTS (SELECT 1 FROM job_files f WHERE f.job_id = j.id) \
-         ORDER BY j.id LIMIT 10",
-    )
-    .bind(ARCHIVE_WINDOW_MINUTES)
-    .fetch_all(&state.db)
-    .await?;
-    let mut saved = 0;
-    for (id, engine, upstream) in rows {
-        let Some(engine) = Engine::parse(&engine) else { continue };
-        match download(state, engine, &upstream).await {
-            Ok(bytes) => {
-                save(&state.db, id, "video/mp4", &bytes).await?;
-                saved += 1;
-            }
-            Err(error) => tracing::warn!(job = id, %error, "simpan salinan video gagal"),
-        }
-    }
-    Ok(saved)
 }
 
 /// Salin file dari database ke disk per potongan 4 MB (memori tetap kecil walau videonya besar). false = tidak ada salinan.

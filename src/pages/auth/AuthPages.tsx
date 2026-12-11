@@ -173,7 +173,7 @@ export function MasukPage() {
         </Button>
       </form>
       <p className="mt-5 text-[12.5px] leading-relaxed text-[var(--text-tertiary)]">
-        Beli lewat Member Area akbaralatas.com? Buka Video Jualan dari Member Area, otomatis masuk dan dapat 5 video + 5 gambar gratis.
+        Beli lewat Member Area akbaralatas.com? Buka Video Jualan dari Member Area, otomatis masuk dan dapat 10 kredit gratis (bebas untuk video, foto, atau edit).
       </p>
     </AuthLayout>
   );
@@ -232,7 +232,7 @@ export function DaftarPage() {
         </Button>
       </form>
       <p className="mt-5 text-[12.5px] leading-relaxed text-[var(--text-tertiary)]">
-        Sudah beli di Member Area akbaralatas.com? Pakai email yang sama, jatah 5 video + 5 gambar gratis langsung masuk ke akunmu.
+        Sudah beli di Member Area akbaralatas.com? Pakai email yang sama, 10 kredit gratis langsung masuk ke akunmu (bebas untuk video, foto, atau edit).
       </p>
     </AuthLayout>
   );

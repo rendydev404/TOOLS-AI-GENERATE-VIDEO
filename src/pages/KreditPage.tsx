@@ -284,7 +284,7 @@ function BalanceCard({ user, sceneCredits, photoCredits }: { user: SessionUser; 
           )}
           {(c.memberVideo > 0 || c.memberImage > 0) && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[12.5px] text-[var(--text-secondary)]">
-              Termasuk jatah Member Area: {c.memberVideo} video · {c.memberImage} gambar
+              Termasuk bonus Member Area: {c.memberVideo + c.memberImage} kredit
             </span>
           )}
           {user.memberAreaBuyer && (

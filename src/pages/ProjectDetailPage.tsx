@@ -405,7 +405,7 @@ export function ProjectDetailPage() {
               <div className="text-[15px] font-bold text-[var(--text-primary)]">Generate videonya di sini</div>
               <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
                 {pack.scenes.length} adegan · butuh <strong className="text-[var(--text-primary)]">{creditsNeeded} kredit</strong> ·
-                saldo video kamu{' '}
+                saldo kamu{' '}
                 <strong className={creditShort ? 'text-[var(--warning-fg)]' : 'text-[var(--text-primary)]'}>{videoBalance} kredit</strong>
               </p>
               {creditShort && (

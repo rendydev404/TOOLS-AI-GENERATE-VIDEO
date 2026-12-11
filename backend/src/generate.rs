@@ -162,7 +162,8 @@ pub(crate) async fn start_video(state: &AppState, user: &User, body: &Value) -> 
     }
 }
 
-/// Simpan status terbaru dari Nexabot ke gen_jobs (gagal = kredit dikembalikan sekali).
+/// Simpan status terbaru dari Nexabot ke gen_jobs (gagal = kredit dikembalikan sekali). Video yang selesai di Nexabot
+/// tetap 'processing' (finished_at terisi) sampai watermark-nya dihapus oleh `watermark::worker`.
 async fn apply_status(state: &AppState, job_id: i64, user_id: i64, old_state: &str, refunded: bool, status: &Value) -> Result<(), sqlx::Error> {
     let new_state = status["state"].as_str().unwrap_or("processing");
     if new_state == old_state {
@@ -174,11 +175,19 @@ async fn apply_status(state: &AppState, job_id: i64, user_id: i64, old_state: &s
         }
         return Ok(());
     }
-    sqlx::query("UPDATE gen_jobs SET state = $2, finished_at = CASE WHEN $2 IN ('done','failed') THEN now() ELSE finished_at END WHERE id = $1")
+    if new_state == "done" {
+        let r = sqlx::query(
+            "UPDATE gen_jobs SET state = 'processing', finished_at = now() WHERE id = $1 AND state IN ('queued', 'processing') AND finished_at IS NULL",
+        )
         .bind(job_id)
-        .bind(new_state)
         .execute(&state.db)
         .await?;
+        if r.rows_affected() > 0 {
+            crate::watermark::wake();
+        }
+        return Ok(());
+    }
+    sqlx::query("UPDATE gen_jobs SET state = $2 WHERE id = $1 AND finished_at IS NULL").bind(job_id).bind(new_state).execute(&state.db).await?;
     Ok(())
 }
 
@@ -221,7 +230,7 @@ async fn fail_orphans(state: &AppState, user: Option<i64>) -> Result<usize, sqlx
 async fn refresh_active(state: &AppState, user: Option<i64>, limit: i64) -> Result<(), sqlx::Error> {
     let rows = sqlx::query_as::<_, ActiveRow>(
         "SELECT id, user_id, engine, upstream_id, state, refunded FROM gen_jobs \
-         WHERE kind = 'video' AND state IN ('queued', 'processing') AND upstream_id NOT LIKE 'pending-%' \
+         WHERE kind = 'video' AND state IN ('queued', 'processing') AND finished_at IS NULL AND upstream_id NOT LIKE 'pending-%' \
          AND ($1::BIGINT IS NULL OR user_id = $1) \
          AND created_at > now() - interval '6 hours' AND created_at < now() - interval '30 seconds' \
          ORDER BY created_at LIMIT $2",
@@ -256,10 +265,7 @@ pub async fn reconcile_loop(state: AppState) {
         if let Err(err) = refresh_active(&state, None, 100).await {
             tracing::warn!(error = %err, "cek video berjalan gagal");
         }
-        // Salin video yang baru selesai ke database (dilihat admin, 72 jam), lalu buang yang sudah lewat.
-        if let Err(err) = crate::files::archive_videos(&state).await {
-            tracing::warn!(error = %err, "simpan salinan video gagal");
-        }
+        // Salinan video (sudah tanpa watermark) dibuat oleh watermark::worker; di sini buang yang lewat 72 jam.
         match crate::files::purge(&state.db).await {
             Ok(n) if n > 0 => tracing::info!(files = n, "salinan hasil lewat 72 jam dihapus"),
             Ok(_) => {}
@@ -306,8 +312,16 @@ pub(crate) async fn job_status_for(state: &AppState, user_id: i64, engine: Engin
             return Ok(cached);
         }
     }
-    let status = nexabot::job_status(state, engine, id).await?;
+    let mut status = nexabot::job_status(state, engine, id).await?;
     apply_status(state, job.id, user_id, &job.state, job.refunded, &status).await?;
+    if status["state"] == "done" && job.state != "done" {
+        // Nexabot selesai, watermark sedang dihapus: pengguna baru melihat video setelah bersih.
+        let ready: bool = sqlx::query_scalar("SELECT state = 'done' FROM gen_jobs WHERE id = $1").bind(job.id).fetch_one(&state.db).await?;
+        if !ready {
+            status["state"] = json!("processing");
+            status["progress"] = json!("Menyiapkan video final…");
+        }
+    }
     {
         let mut cache = state.job_cache.lock().unwrap_or_else(|e| e.into_inner());
         if cache.len() > 5000 {
@@ -325,7 +339,11 @@ pub async fn job_file(
     headers: HeaderMap,
 ) -> ApiResult<Response> {
     let engine = Engine::parse(&engine).ok_or_else(|| AppError::bad_request("ID video tidak valid."))?;
-    owned_job(&state, user.id, engine, &id).await?;
+    let job = owned_job(&state, user.id, engine, &id).await?;
+    // Salinan bersih (tanpa watermark) di database; video lama tanpa salinan diputar langsung dari Nexabot.
+    if let Some(res) = crate::files::serve(&state, job.id, &headers).await? {
+        return Ok(res);
+    }
     stream_video(&state, engine, &id, &headers).await
 }
 

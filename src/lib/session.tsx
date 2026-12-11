@@ -58,7 +58,7 @@ export const DEFAULT_PACKAGES: Package[] = [
   { id: 'juragan', name: 'Juragan', credits: 350, priceIdr: 299000, days: 30, highlight: false, tagline: 'Untuk jualan rutin tiap hari' },
 ];
 
-/** Saldo kredit dari server. Kredit paket bisa dipakai untuk apa saja; bonus Member Area per jenis. */
+/** Saldo kredit dari server. Semua kredit (paket maupun bonus Member Area) bisa dipakai untuk apa saja. */
 export interface CreditInfo {
   /** Semua jatah yang masih bisa dipakai. */
   balance: number;
