@@ -4,6 +4,7 @@
 //! Login lewat OAuth 2.1 (lihat oauth.rs); pengguna cukup menempel alamat {APP_URL}/mcp di aplikasi AI-nya.
 use crate::auth::User;
 use crate::credits::{self, SCENE_CREDITS};
+use crate::edit;
 use crate::error::AppError;
 use crate::generate;
 use crate::nexabot::{self, Engine};
@@ -17,6 +18,7 @@ use axum::Json;
 use base64::Engine as _;
 use serde_json::{json, Value};
 use std::net::IpAddr;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -35,7 +37,18 @@ a short plan (what happens in the shot, the spoken line, aspect ratio, duration)
 4. Call cek_video with wait_seconds=45, repeating until state is done or failed. Each call already waits on the server, so \
 don't call it in a tight loop.
 5. Give the user the watch/download link (valid 72 hours, ask them to download it).
-For a multi-scene ad, make one video per scene (each costs 1 credit). Reply in the user's language (usually Indonesian).";
+For a multi-scene ad, make one video per scene (each costs 1 credit). Reply in the user's language (usually Indonesian).
+
+Editing (like a video editor, done on the server; there is no editing screen for the user, you are the editor):
+- edit_video renders a timeline: join and trim clips, transitions, speed, colour filters, zoom, image and solid-colour clips, \
+text and TikTok-style subtitles, music or voice-over from links, logo/watermark, resize to 9:16/16:9/1:1/4:5, fade in/out. \
+Costs 1 credit per render (refunded if it fails). Sources are video_ids from buat_video, daftar_video or earlier edits \
+(edit-...), or public https links.
+- Before editing, use info_video to get exact durations, so trims and text times fit.
+- After cek_video says done, call lihat_frame on the result at a few times to check text placement and the look; if \
+something is off, fix the timeline and render again.
+- Typical ad: generated scenes joined with short transitions, a hook text in the first 2 s, subtitles of the spoken lines, \
+a price/CTA end card (color clip + texts), the shop logo, and soft background music at volume 0.15-0.3.";
 
 const BUAT_VIDEO_DESC: &str = "Start generating ONE short AI video (one continuous shot, 3-15 s) from a text prompt, optionally \
 with reference photos of the product and/or a person. Costs 1 Video Jualan credit (refunded automatically if it fails). Returns \
@@ -115,7 +128,198 @@ When done, returns a link to watch and download the MP4 (valid 72 hours). If it 
                 "additionalProperties": false
             },
             "annotations": { "title": "Daftar video", "readOnlyHint": true, "openWorldHint": false }
+        },
+        {
+            "name": "edit_video",
+            "title": "Edit video",
+            "description": EDIT_VIDEO_DESC,
+            "inputSchema": edit_schema(),
+            "annotations": { "title": "Edit video", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true }
+        },
+        {
+            "name": "info_video",
+            "title": "Info video",
+            "description": "Get the exact duration, size and whether there is sound for a video_id (omni-…, veo-…, edit-…) or a public \
+https link (video, image or audio). Free. Use it before edit_video to set trims and text times.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "video_id": { "type": "string", "description": "video_id from buat_video / daftar_video / edit_video." },
+                    "source": { "type": "string", "description": "Alternatively a public https link to a video, image or audio file." }
+                },
+                "additionalProperties": false
+            },
+            "annotations": { "title": "Info video", "readOnlyHint": true, "openWorldHint": true }
+        },
+        {
+            "name": "lihat_frame",
+            "title": "Lihat frame",
+            "description": "See still frames (JPEG images) of a video at given seconds, like a preview monitor. Free. Use it to check an \
+edit result (text placement, logo, colours) or to choose where to cut.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "video_id": { "type": "string", "description": "video_id (omni-…, veo-…, edit-…) or use source for a link." },
+                    "source": { "type": "string" },
+                    "times": { "type": "array", "items": { "type": "number", "minimum": 0 }, "maxItems": 4, "description": "Seconds to capture, e.g. [0.5, 3, 7]. Default [1]." },
+                    "width": { "type": "integer", "minimum": 160, "maximum": 720, "default": 480 }
+                },
+                "additionalProperties": false
+            },
+            "annotations": { "title": "Lihat frame", "readOnlyHint": true, "openWorldHint": true }
         }
+    ])
+}
+
+const EDIT_VIDEO_DESC: &str = "Edit and render a new video from a timeline (server-side video editor, like CapCut/Premiere). \
+Costs 1 Video Jualan credit per render (refunded if it fails). Returns video_id edit-… right away; rendering takes about \
+20 s to 3 min, then call cek_video. Max 120 s output.
+
+Timeline model: clips play one after another. Each clip's `transition` blends it in from the previous clip (that overlap \
+shortens the total). All times in `texts`, `subtitles`, `overlays` and `audio` are seconds on the OUTPUT timeline. \
+Sources: video_id (omni-…, veo-…, edit-…), a public https link (mp4/mov/webm video, jpg/png/webp image, mp3/m4a/wav audio), \
+or for clips \"color:#RRGGBB\" (solid card, e.g. an end card with price text). Sizes (`size`, `width`, `margin`, `x`, `y`) are \
+percentages of the video width/height. Colours are #RRGGBB.";
+
+fn edit_schema() -> Value {
+    let color = json!({ "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" });
+    let secs = json!({ "type": "number", "minimum": 0 });
+    json!({
+        "type": "object",
+        "properties": {
+            "title": { "type": "string", "description": "Short name for this edit (shown in daftar_video)." },
+            "aspect_ratio": { "type": "string", "enum": ["9:16", "16:9", "1:1", "4:5"], "default": "9:16" },
+            "resolution": { "type": "integer", "enum": [720, 1080], "default": 720, "description": "Short side in pixels." },
+            "background_color": { "allOf": [color], "default": "#000000", "description": "Used for fit=contain bars." },
+            "clips": {
+                "type": "array", "minItems": 1, "maxItems": 30,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": { "type": "string", "description": "video_id, https link (video/image), or \"color:#RRGGBB\"." },
+                        "trim_start": { "type": "number", "minimum": 0, "default": 0, "description": "Video: start point in the source (s)." },
+                        "trim_end": { "type": "number", "description": "Video: end point in the source (s). Default: source end." },
+                        "duration": { "type": "number", "minimum": 0.3, "maximum": 60, "description": "Image/colour clips only (s). Default 3." },
+                        "speed": { "type": "number", "minimum": 0.25, "maximum": 4, "default": 1 },
+                        "volume": { "type": "number", "minimum": 0, "maximum": 3, "default": 1, "description": "Clip's own sound. 0 = mute." },
+                        "fit": { "type": "string", "enum": ["cover", "contain"], "default": "cover", "description": "cover crops to fill; contain adds bars." },
+                        "zoom": { "type": "string", "enum": ["none", "in", "out"], "default": "none", "description": "Slow Ken Burns zoom." },
+                        "flip": { "type": "string", "enum": ["none", "horizontal", "vertical"], "default": "none" },
+                        "transition": {
+                            "type": "object",
+                            "description": "Blend from the previous clip into this one (not allowed on the first clip).",
+                            "properties": {
+                                "type": { "type": "string", "enum": edit::TRANSITIONS },
+                                "duration": { "type": "number", "minimum": 0.1, "maximum": 2, "default": 0.5 }
+                            },
+                            "required": ["type"], "additionalProperties": false
+                        },
+                        "filters": {
+                            "type": "object",
+                            "properties": {
+                                "brightness": { "type": "number", "minimum": -1, "maximum": 1, "default": 0 },
+                                "contrast": { "type": "number", "minimum": 0, "maximum": 3, "default": 1 },
+                                "saturation": { "type": "number", "minimum": 0, "maximum": 3, "default": 1 },
+                                "grayscale": { "type": "boolean", "default": false },
+                                "blur": { "type": "number", "minimum": 0, "maximum": 20, "default": 0 }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": ["source"], "additionalProperties": false
+                }
+            },
+            "texts": {
+                "type": "array", "maxItems": 80,
+                "description": "Text on screen: hooks, prices, CTAs, labels. Long text wraps automatically.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "text": { "type": "string", "maxLength": 300 },
+                        "start": secs, "end": secs,
+                        "position": { "type": "string", "enum": ["top", "center", "bottom"], "default": "center" },
+                        "x": { "type": "number", "minimum": 0, "maximum": 100, "description": "Optional centre x in % (overrides position)." },
+                        "y": { "type": "number", "minimum": 0, "maximum": 100, "description": "Optional centre y in % (overrides position)." },
+                        "size": { "type": "number", "minimum": 2, "maximum": 20, "default": 6, "description": "Font size in % of video width (6 ≈ normal, 9 ≈ big hook)." },
+                        "color": { "allOf": [color], "default": "#FFFFFF" },
+                        "background": { "allOf": [color], "description": "Box colour behind the text, e.g. #E60000. Omit for no box." },
+                        "background_opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.6 },
+                        "outline": { "type": "boolean", "default": true },
+                        "outline_color": { "allOf": [color], "default": "#000000" },
+                        "bold": { "type": "boolean", "default": true },
+                        "animation": { "type": "string", "enum": ["none", "fade", "slide_up", "pop"], "default": "fade" }
+                    },
+                    "required": ["text", "start", "end"], "additionalProperties": false
+                }
+            },
+            "subtitles": {
+                "type": "object",
+                "description": "Captions of the spoken lines, one item per short phrase (2-6 words reads best).",
+                "properties": {
+                    "items": { "type": "array", "items": { "type": "object", "properties": { "text": { "type": "string" }, "start": secs, "end": secs }, "required": ["text", "start", "end"], "additionalProperties": false } },
+                    "style": { "type": "string", "enum": ["tiktok", "box", "clean"], "default": "tiktok", "description": "tiktok = bold white with black outline; box = white on dark box; clean = plain with shadow." },
+                    "position": { "type": "string", "enum": ["top", "center", "bottom"], "default": "bottom" },
+                    "size": { "type": "number", "minimum": 2, "maximum": 20, "default": 6.5 },
+                    "color": { "allOf": [color] }
+                },
+                "required": ["items"], "additionalProperties": false
+            },
+            "overlays": {
+                "type": "array", "maxItems": 10,
+                "description": "Images on top of the video: logo, watermark, sticker, product cut-out (PNG with transparency works).",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": { "type": "string", "description": "https link to an image." },
+                        "start": { "type": "number", "minimum": 0, "default": 0 },
+                        "end": { "type": "number", "description": "Default: video end." },
+                        "position": { "type": "string", "enum": ["top_left", "top_right", "bottom_left", "bottom_right", "top", "bottom", "center"], "default": "top_right" },
+                        "width": { "type": "number", "minimum": 2, "maximum": 100, "default": 18, "description": "% of video width." },
+                        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+                        "margin": { "type": "number", "minimum": 0, "maximum": 30, "default": 4, "description": "% of video width from the edge." }
+                    },
+                    "required": ["source"], "additionalProperties": false
+                }
+            },
+            "audio": {
+                "type": "array", "maxItems": 8,
+                "description": "Extra audio mixed with the clips' sound: background music, voice-over, sound effects.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "source": { "type": "string", "description": "https link to mp3/m4a/wav, or a video_id to use its sound." },
+                        "start": { "type": "number", "minimum": 0, "default": 0, "description": "When it starts on the output timeline (s)." },
+                        "trim_start": { "type": "number", "minimum": 0, "default": 0 },
+                        "trim_end": { "type": "number" },
+                        "volume": { "type": "number", "minimum": 0, "maximum": 3, "default": 1, "description": "Background music: 0.15-0.3." },
+                        "fade_in": { "type": "number", "minimum": 0, "maximum": 10, "default": 0 },
+                        "fade_out": { "type": "number", "minimum": 0, "maximum": 10, "default": 0 },
+                        "loop": { "type": "boolean", "default": false, "description": "Repeat until the video ends (trim_end ignored)." }
+                    },
+                    "required": ["source"], "additionalProperties": false
+                }
+            },
+            "fade_in": { "type": "number", "minimum": 0, "maximum": 5, "default": 0, "description": "Fade from black at the start (s)." },
+            "fade_out": { "type": "number", "minimum": 0, "maximum": 5, "default": 0, "description": "Fade to black at the end (s)." }
+        },
+        "required": ["clips"],
+        "additionalProperties": false
+    })
+}
+
+/// Logo Video Jualan untuk daftar konektor di aplikasi AI (MCP 2025-11-25 `serverInfo.icons`). Versi 48 px ditanam
+/// sebagai data URI (selalu terbaca walau klien menolak URL), sisanya dari domain yang sama dengan server.
+fn server_icons(state: &AppState) -> Value {
+    static ICON48: OnceLock<String> = OnceLock::new();
+    let data = ICON48.get_or_init(|| {
+        format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(include_bytes!("../assets/icon-48.png")))
+    });
+    let base = &state.cfg.app_url;
+    json!([
+        { "src": data, "mimeType": "image/png", "sizes": ["48x48"] },
+        { "src": format!("{base}/icon-192.png"), "mimeType": "image/png", "sizes": ["192x192"] },
+        { "src": format!("{base}/icon-512.png"), "mimeType": "image/png", "sizes": ["512x512"] },
+        { "src": format!("{base}/favicon.svg"), "mimeType": "image/svg+xml", "sizes": ["any"] }
     ])
 }
 
@@ -200,7 +404,9 @@ async fn handle_message(state: &AppState, user: &User, msg: &Value) -> Option<Va
                     "name": "video-jualan",
                     "title": "Video Jualan",
                     "version": env!("CARGO_PKG_VERSION"),
+                    "description": "Bikin & edit video jualan AI (UGC/affiliate) langsung dari chat.",
                     "websiteUrl": state.cfg.app_url,
+                    "icons": server_icons(state),
                 },
                 "instructions": INSTRUCTIONS,
             })
@@ -263,6 +469,9 @@ async fn call_tool(state: &AppState, user: &User, name: &str, args: &Value) -> T
         "buat_video" => buat_video(state, user, args).await,
         "cek_video" => cek_video(state, user, args).await,
         "daftar_video" => daftar_video(state, user, args).await,
+        "edit_video" => edit_video(state, user, args).await,
+        "info_video" => info_video(state, user, args).await,
+        "lihat_frame" => lihat_frame(state, user, args).await,
         _ => Err(ToolError::Unknown),
     }
 }
@@ -318,12 +527,6 @@ fn video_id(engine: &str, upstream: &str) -> String {
     format!("{engine}-{upstream}")
 }
 
-fn parse_video_id(raw: &str) -> Option<(Engine, &str)> {
-    let (engine, id) = raw.trim().split_once(['-', ':', '/'])?;
-    let engine = Engine::parse(engine)?;
-    nexabot::valid_job_id(id).then_some((engine, id))
-}
-
 async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
     let prompt = args["prompt"].as_str().unwrap_or_default();
     let refs: Vec<&str> = match &args["reference_images"] {
@@ -365,13 +568,13 @@ async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
 }
 
 /// Tautan tonton/unduh tanpa login (token acak, dibuat sekali per video).
-async fn share_link(state: &AppState, user_id: i64, engine: Engine, upstream: &str) -> Result<Option<String>, sqlx::Error> {
+async fn share_link(state: &AppState, user_id: i64, engine: &str, upstream: &str) -> Result<Option<String>, sqlx::Error> {
     let token: Option<String> = sqlx::query_scalar(
         "UPDATE gen_jobs SET share_token = COALESCE(share_token, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')) \
          WHERE user_id = $1 AND engine = $2 AND upstream_id = $3 AND kind = 'video' RETURNING share_token",
     )
     .bind(user_id)
-    .bind(engine.as_str())
+    .bind(engine)
     .bind(upstream)
     .fetch_optional(&state.db)
     .await?;
@@ -380,18 +583,25 @@ async fn share_link(state: &AppState, user_id: i64, engine: Engine, upstream: &s
 
 async fn cek_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
     let raw = args["video_id"].as_str().unwrap_or_default();
-    let (engine, id) = parse_video_id(raw).ok_or_else(|| ToolError::Message("video_id tidak valid. Contoh: omni-1a2b3c4d5e6f.".into()))?;
+    let target = edit::parse_ref(raw).ok_or_else(|| ToolError::Message("video_id tidak valid. Contoh: omni-1a2b3c4d5e6f atau edit-0123456789abcdef.".into()))?;
     let wait = args["wait_seconds"].as_u64().unwrap_or(MAX_WAIT_SECS).min(MAX_WAIT_SECS);
     let deadline = Instant::now() + Duration::from_secs(wait);
+    let (engine, id) = match target {
+        edit::VideoRef::Gen(e, id) => (e.as_str(), id),
+        edit::VideoRef::Edit(id) => ("edit", id),
+    };
     let status = loop {
-        let status = generate::job_status_for(state, user.id, engine, id).await?;
+        let status = match target {
+            edit::VideoRef::Gen(e, id) => generate::job_status_for(state, user.id, e, id).await?,
+            edit::VideoRef::Edit(id) => edit::status(state, user.id, id).await?,
+        };
         let st = status["state"].as_str().unwrap_or("processing");
         if st == "done" || st == "failed" || Instant::now() + Duration::from_secs(5) > deadline {
             break status;
         }
-        tokio::time::sleep(Duration::from_secs(5)).await;
+        tokio::time::sleep(Duration::from_secs(if engine == "edit" { 3 } else { 5 })).await;
     };
-    let vid = video_id(engine.as_str(), id);
+    let vid = video_id(engine, id);
     let st = status["state"].as_str().unwrap_or("processing");
     match st {
         "done" => {
@@ -493,6 +703,79 @@ async fn daftar_video(state: &AppState, user: &User, args: &Value) -> ToolResult
     Ok(tool_ok(text, json!({ "videos": items, "hasMore": has_more, "nextOffset": has_more.then_some(offset + limit) })))
 }
 
+// ---------------------------------------------------------------- Editing video (hanya lewat AI agent)
+
+async fn edit_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
+    let spec: edit::EditSpec = serde_json::from_value(args.clone())
+        .map_err(|e| ToolError::Message(format!("Timeline tidak valid: {e}. Lihat skema tool edit_video.")))?;
+    let started = edit::start(state, user, spec).await.map_err(|e| explain(state, e))?;
+    Ok(tool_ok(
+        format!(
+            "Video sedang diedit. video_id: {}\n{} kredit terpakai, sisa {} kredit.\n\
+             Panggil cek_video dengan video_id ini dan wait_seconds=45 sampai selesai, lalu lihat_frame untuk memeriksa hasilnya.",
+            started.video_id,
+            edit::EDIT_CREDITS,
+            started.credits_left
+        ),
+        json!({ "videoId": started.video_id, "state": "processing", "creditCost": edit::EDIT_CREDITS, "creditsLeft": started.credits_left }),
+    ))
+}
+
+fn source_arg(args: &Value) -> Result<String, ToolError> {
+    let s = args["source"].as_str().or_else(|| args["video_id"].as_str()).unwrap_or_default().trim().to_string();
+    if s.is_empty() {
+        return Err(ToolError::Message("Isi video_id (mis. omni-1a2b3c… atau edit-…) atau source berupa link https.".into()));
+    }
+    Ok(s)
+}
+
+async fn info_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
+    let source = source_arg(args)?;
+    if !state.limiter.check(&format!("peek:{}", user.id), 30, Duration::from_secs(60)) {
+        return Err(ToolError::Message("Terlalu cepat. Tunggu sebentar.".into()));
+    }
+    let info = edit::info(state, user.id, &source).await.map_err(ToolError::Message)?;
+    let kind = if info.is_image { "gambar" } else if info.has_video { "video" } else if info.has_audio { "audio" } else { "tidak dikenal" };
+    let size = match (info.width, info.height) {
+        (Some(w), Some(h)) => format!("{w}x{h}"),
+        _ => "-".into(),
+    };
+    let dur = info.duration.map(|d| format!("{d:.2} detik")).unwrap_or_else(|| "-".into());
+    Ok(tool_ok(
+        format!("{source}: {kind}, durasi {dur}, ukuran {size}, suara: {}.", if info.has_audio { "ada" } else { "tidak ada" }),
+        json!({
+            "source": source, "kind": kind, "durationSeconds": info.duration, "width": info.width, "height": info.height,
+            "hasAudio": info.has_audio, "hasVideo": info.has_video,
+        }),
+    ))
+}
+
+async fn lihat_frame(state: &AppState, user: &User, args: &Value) -> ToolResult {
+    let source = source_arg(args)?;
+    if !state.limiter.check(&format!("peek:{}", user.id), 30, Duration::from_secs(60)) {
+        return Err(ToolError::Message("Terlalu cepat. Tunggu sebentar.".into()));
+    }
+    let mut times: Vec<f64> = match &args["times"] {
+        Value::Array(a) => a.iter().filter_map(|v| v.as_f64()).filter(|t| t.is_finite() && *t >= 0.0).collect(),
+        Value::Number(x) => x.as_f64().into_iter().collect(),
+        _ => vec![],
+    };
+    if times.is_empty() {
+        times.push(1.0);
+    }
+    times.truncate(4);
+    let width = args["width"].as_u64().unwrap_or(480).clamp(160, 720) as u32;
+    let frames = edit::frames(state, user.id, &source, &times, width).await.map_err(ToolError::Message)?;
+    let mut content = vec![json!({
+        "type": "text",
+        "text": format!("Frame dari {source} pada detik {}.", frames.iter().map(|(t, _)| format!("{t:.1}")).collect::<Vec<_>>().join(", ")),
+    })];
+    for (_, jpg) in &frames {
+        content.push(json!({ "type": "image", "data": base64::engine::general_purpose::STANDARD.encode(jpg), "mimeType": "image/jpeg" }));
+    }
+    Ok(json!({ "content": content, "isError": false }))
+}
+
 // ---------------------------------------------------------------- Foto acuan dari link
 
 fn is_public_ip(ip: IpAddr) -> bool {
@@ -527,13 +810,10 @@ fn is_public_ip(ip: IpAddr) -> bool {
     }
 }
 
-/// Unduh foto acuan dari link publik → data URI. Alamat jaringan internal ditolak (SSRF) dan IP yang sudah
-/// dicek dipakai langsung untuk koneksi, jadi DNS tidak bisa diganti di tengah jalan.
-async fn fetch_reference(raw: &str) -> Result<String, String> {
-    if raw.starts_with("data:") {
-        return Ok(raw.to_string());
-    }
-    let mut url = reqwest::Url::parse(raw).map_err(|_| "link tidak valid.".to_string())?;
+/// GET ke link publik dengan pengaman SSRF: hanya http(s), IP publik, DNS yang sudah dicek dipakai langsung untuk
+/// koneksi (tidak bisa diganti di tengah jalan), dan pengalihan dicek ulang (maks 3).
+pub(crate) async fn safe_get(raw: &str) -> Result<reqwest::Response, String> {
+    let mut url = reqwest::Url::parse(raw.trim()).map_err(|_| "link tidak valid.".to_string())?;
     for _ in 0..4 {
         if !matches!(url.scheme(), "https" | "http") {
             return Err("link harus diawali https://".into());
@@ -542,42 +822,51 @@ async fn fetch_reference(raw: &str) -> Result<String, String> {
         let port = url.port_or_known_default().unwrap_or(443);
         let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.trim_matches(['[', ']']), port))
             .await
-            .map_err(|_| "alamat gambar tidak ditemukan.".to_string())?
+            .map_err(|_| "alamat file tidak ditemukan.".to_string())?
             .collect();
         if addrs.is_empty() || addrs.iter().any(|a| !is_public_ip(a.ip())) {
-            return Err("alamat gambar tidak diizinkan.".into());
+            return Err("alamat file tidak diizinkan.".into());
         }
         let client = reqwest::Client::builder()
             .user_agent("VideoJualan-MCP/1.0")
             .redirect(reqwest::redirect::Policy::none())
             .resolve_to_addrs(&host, &addrs)
             .connect_timeout(Duration::from_secs(8))
-            .timeout(Duration::from_secs(25))
+            .timeout(Duration::from_secs(120))
             .build()
             .map_err(|_| "gagal menyiapkan unduhan.".to_string())?;
-        let mut res = client.get(url.clone()).send().await.map_err(|_| "gambar tidak bisa diunduh.".to_string())?;
+        let res = client.get(url.clone()).send().await.map_err(|_| "file tidak bisa diunduh.".to_string())?;
         if res.status().is_redirection() {
-            let next = res.headers().get(header::LOCATION).and_then(|v| v.to_str().ok()).ok_or("gambar tidak bisa diunduh.")?;
-            url = url.join(next).map_err(|_| "gambar tidak bisa diunduh.".to_string())?;
+            let next = res.headers().get(header::LOCATION).and_then(|v| v.to_str().ok()).ok_or("file tidak bisa diunduh.")?;
+            url = url.join(next).map_err(|_| "file tidak bisa diunduh.".to_string())?;
             continue;
         }
         if !res.status().is_success() {
-            return Err(format!("gambar tidak bisa diunduh (HTTP {}).", res.status().as_u16()));
+            return Err(format!("file tidak bisa diunduh (HTTP {}).", res.status().as_u16()));
         }
-        if res.content_length().is_some_and(|n| n as usize > REF_MAX_BYTES) {
-            return Err("gambar terlalu besar (maks 4 MB).".into());
-        }
-        let mut buf = Vec::new();
-        while let Some(chunk) = res.chunk().await.map_err(|_| "unduhan gambar terputus.".to_string())? {
-            if buf.len() + chunk.len() > REF_MAX_BYTES {
-                return Err("gambar terlalu besar (maks 4 MB).".into());
-            }
-            buf.extend_from_slice(&chunk);
-        }
-        let mime = nexabot::sniff_image(&buf).ok_or("link bukan file gambar langsung (JPG/PNG/WEBP). Pakai link yang langsung membuka gambarnya.")?;
-        return Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&buf)));
+        return Ok(res);
     }
     Err("terlalu banyak pengalihan link.".into())
+}
+
+/// Unduh foto acuan dari link publik → data URI.
+async fn fetch_reference(raw: &str) -> Result<String, String> {
+    if raw.starts_with("data:") {
+        return Ok(raw.to_string());
+    }
+    let mut res = safe_get(raw).await?;
+    if res.content_length().is_some_and(|n| n as usize > REF_MAX_BYTES) {
+        return Err("gambar terlalu besar (maks 4 MB).".into());
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = res.chunk().await.map_err(|_| "unduhan gambar terputus.".to_string())? {
+        if buf.len() + chunk.len() > REF_MAX_BYTES {
+            return Err("gambar terlalu besar (maks 4 MB).".into());
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    let mime = nexabot::sniff_image(&buf).ok_or("link bukan file gambar langsung (JPG/PNG/WEBP). Pakai link yang langsung membuka gambarnya.")?;
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&buf)))
 }
 
 // ---------------------------------------------------------------- Tautan tonton/unduh (/v/{token})
@@ -652,10 +941,11 @@ mod tests {
 
     #[test]
     fn video_ids() {
-        assert_eq!(parse_video_id("omni-1a2b3c4d5e6f"), Some((Engine::Omni, "1a2b3c4d5e6f")));
-        assert_eq!(parse_video_id(" veo:abcdef0123456789 "), Some((Engine::Veo, "abcdef0123456789")));
-        assert_eq!(parse_video_id("omni-xyz"), None);
-        assert_eq!(parse_video_id("sora-1a2b3c4d5e6f"), None);
+        use edit::{parse_ref, VideoRef};
+        assert_eq!(parse_ref("omni-1a2b3c4d5e6f"), Some(VideoRef::Gen(Engine::Omni, "1a2b3c4d5e6f")));
+        assert_eq!(parse_ref(" veo:abcdef0123456789 "), Some(VideoRef::Gen(Engine::Veo, "abcdef0123456789")));
+        assert_eq!(parse_ref("omni-xyz"), None);
+        assert_eq!(parse_ref("sora-1a2b3c4d5e6f"), None);
         assert_eq!(video_id("omni", "abc"), "omni-abc");
     }
 
@@ -663,7 +953,7 @@ mod tests {
     fn tool_schemas_are_objects() {
         let t = tools();
         let names: Vec<&str> = t.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["cek_saldo", "buat_video", "cek_video", "daftar_video"]);
+        assert_eq!(names, ["cek_saldo", "buat_video", "cek_video", "daftar_video", "edit_video", "info_video", "lihat_frame"]);
         assert!(t.as_array().unwrap().iter().all(|x| x["inputSchema"]["type"] == "object"));
     }
 }

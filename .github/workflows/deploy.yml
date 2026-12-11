@@ -47,6 +47,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Self-test edit video (ffmpeg di image mendukung semua filter)
+        run: docker run --rm studioflow:ci /app/ugc-server --selftest-edit
+
       - name: Smoke test StudioFlow container (/api/health & /)
         run: |
           set -euo pipefail

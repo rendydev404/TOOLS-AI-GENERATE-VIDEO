@@ -11,7 +11,7 @@ use axum::response::Response;
 /// Lama file disimpan.
 pub const KEEP_HOURS: i32 = 72;
 /// Batas ukuran satu file (video 15 dtk 1080p jauh di bawah ini).
-const MAX_BYTES: usize = 60 * 1024 * 1024;
+pub(crate) const MAX_BYTES: usize = 60 * 1024 * 1024;
 /// Potongan terbesar per permintaan Range (memori server tetap kecil walau videonya besar).
 const RANGE_CHUNK: i64 = 2 * 1024 * 1024;
 /// Video yang selesai lebih lama dari ini sudah tidak dicoba diunduh (file Nexabot dihapus di menit ke-30).
@@ -74,6 +74,36 @@ pub async fn archive_videos(state: &AppState) -> Result<usize, sqlx::Error> {
         }
     }
     Ok(saved)
+}
+
+/// Salin file dari database ke disk per potongan 4 MB (memori tetap kecil walau videonya besar). false = tidak ada salinan.
+pub async fn copy_to_file(db: &sqlx::PgPool, job_id: i64, dest: &std::path::Path) -> Result<bool, String> {
+    use tokio::io::AsyncWriteExt;
+    const CHUNK: i32 = 4 * 1024 * 1024;
+    let size: Option<i32> = sqlx::query_scalar("SELECT size FROM job_files WHERE job_id = $1 AND expires_at > now()")
+        .bind(job_id)
+        .fetch_optional(db)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(size) = size else { return Ok(false) };
+    let mut file = tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?;
+    let mut offset = 0i32;
+    while offset < size {
+        let part: Vec<u8> = sqlx::query_scalar("SELECT substring(data FROM $2 FOR $3) FROM job_files WHERE job_id = $1")
+            .bind(job_id)
+            .bind(offset + 1)
+            .bind(CHUNK.min(size - offset))
+            .fetch_one(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        if part.is_empty() {
+            break;
+        }
+        file.write_all(&part).await.map_err(|e| e.to_string())?;
+        offset += part.len() as i32;
+    }
+    file.flush().await.map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 /// Hapus salinan yang sudah lewat 72 jam.

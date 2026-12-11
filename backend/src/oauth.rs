@@ -264,45 +264,99 @@ fn esc(s: &str) -> String {
     out
 }
 
-const LOGO: &str = r##"<svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M14 13v-2a6 6 0 0 1 12 0v2" stroke="#0f0f0f" stroke-width="3" stroke-linecap="round"/><path d="M7 13h26l-2.2 21.5a3 3 0 0 1-3 2.5H12.2a3 3 0 0 1-3-2.5z" fill="#ff0000"/><path d="M17 20.5v9l8-4.5z" fill="#fff"/></svg>"##;
+const LOGO: &str = r##"<svg width="18" height="18" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M14 13v-2a6 6 0 0 1 12 0v2" stroke="#0f0f0f" stroke-width="3" stroke-linecap="round"/><path d="M7 13h26l-2.2 21.5a3 3 0 0 1-3 2.5H12.2a3 3 0 0 1-3-2.5z" fill="#ff0000"/><path d="M17 20.5v9l8-4.5z" fill="#fff"/></svg>"##;
+const LOGO_TILE: &str = r##"<svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-label="Video Jualan"><path d="M14 13v-2a6 6 0 0 1 12 0v2" stroke="#0f0f0f" stroke-width="3" stroke-linecap="round"/><path d="M7 13h26l-2.2 21.5a3 3 0 0 1-3 2.5H12.2a3 3 0 0 1-3-2.5z" fill="#ff0000"/><path d="M17 20.5v9l8-4.5z" fill="#fff"/></svg>"##;
 
-const PAGE_CSS: &str = "*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:#f4f4f5;color:#0f0f0f;\
+// Logo resmi aplikasi AI (@lobehub/icons, MIT). Dipilih dari alamat kembali (redirect_uri), bukan dari nama aplikasi,
+// karena nama bisa diisi bebas oleh siapa pun yang mendaftar.
+const LOGO_CHATGPT: &str = r##"<svg width="32" height="32" viewBox="0 0 24 24" fill="#0f0f0f" fill-rule="evenodd" aria-label="ChatGPT"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"/></svg>"##;
+const LOGO_CLAUDE: &str = r##"<svg width="32" height="32" viewBox="0 0 24 24" aria-label="Claude"><path fill="#D97757" d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"/></svg>"##;
+macro_rules! gemini_path {
+    () => {
+        "M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z"
+    };
+}
+const LOGO_GEMINI: &str = concat!(
+    r##"<svg width="32" height="32" viewBox="0 0 24 24" aria-label="Gemini">"##,
+    r##"<path fill="#3186FF" d=""##, gemini_path!(), r##""/>"##,
+    r##"<path fill="url(#gm0)" d=""##, gemini_path!(), r##""/>"##,
+    r##"<path fill="url(#gm1)" d=""##, gemini_path!(), r##""/>"##,
+    r##"<path fill="url(#gm2)" d=""##, gemini_path!(), r##""/>"##,
+    r##"<defs><linearGradient gradientUnits="userSpaceOnUse" id="gm0" x1="7" x2="11" y1="15.5" y2="12"><stop stop-color="#08B962"/><stop offset="1" stop-color="#08B962" stop-opacity="0"/></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="gm1" x1="8" x2="11.5" y1="5.5" y2="11"><stop stop-color="#F94543"/><stop offset="1" stop-color="#F94543" stop-opacity="0"/></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="gm2" x1="3.5" x2="17.5" y1="13.5" y2="12"><stop stop-color="#FABC12"/><stop offset=".46" stop-color="#FABC12" stop-opacity="0"/></linearGradient></defs></svg>"##
+);
+
+const ICON_VIDEO: &str = r##"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e60000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>"##;
+const ICON_LIST: &str = r##"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e60000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg>"##;
+const ICON_LOCK: &str = r##"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>"##;
+const ICON_SHIELD: &str = r##"<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8a93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>"##;
+const ICON_WARN: &str = r##"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>"##;
+const ICON_CHECK_WHITE: &str = r##"<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>"##;
+
+const PAGE_CSS: &str = "*{box-sizing:border-box}html,body{margin:0}body{min-height:100dvh;background:#f5f5f6;color:#0f0f0f;\
 font:15px/1.55 \"Google Sans Text\",\"Google Sans\",Roboto,system-ui,-apple-system,\"Segoe UI\",sans-serif;-webkit-font-smoothing:antialiased;\
-display:flex;flex-direction:column;align-items:center;padding:40px 16px}\
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;margin-bottom:22px}\
-.card{width:100%;max-width:440px;background:#fff;border:1px solid #e4e4e7;border-radius:24px;padding:28px}\
-h1{font:600 22px/1.3 \"Google Sans\",system-ui,sans-serif;margin:0 0 6px}\
-.sub{color:#52525b;margin:0 0 20px;font-size:14px}.sub b{color:#0f0f0f;font-weight:600}\
-.app{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:#fafafa;border:1px solid #f0f0f0;margin-bottom:18px}\
-.app i{flex:none;width:40px;height:40px;border-radius:12px;background:#0f0f0f;color:#fff;display:grid;place-items:center;font:600 17px/1 system-ui;font-style:normal}\
-.app b{display:block;font-weight:600;overflow-wrap:anywhere}.app span{display:block;font-size:12.5px;line-height:1.4;color:#71717a;overflow-wrap:anywhere}\
-ul{list-style:none;margin:0 0 18px;padding:0}li{display:flex;gap:10px;padding:7px 0;font-size:14px;color:#27272a}\
-li svg{flex:none;margin-top:2px}.note{font-size:12.5px;color:#71717a;margin:0 0 20px}\
-.btns{display:flex;gap:10px}.btns button{flex:1;height:46px;border-radius:999px;font:600 15px system-ui,sans-serif;cursor:pointer}\
-.btns button:focus{outline:none}.btns button:focus-visible{outline:2px solid #0f0f0f;outline-offset:2px}.no{background:#fff;border:1px solid #d4d4d8;color:#0f0f0f}.yes{background:#e60000;border:0;color:#fff}.yes:hover{background:#c80000}\
-.btn{display:inline-block;margin-top:6px;padding:11px 22px;border-radius:999px;background:#0f0f0f;color:#fff;text-decoration:none;font-weight:600}\
-.foot{margin-top:18px;font-size:12.5px;color:#a1a1aa}";
+display:flex;flex-direction:column;align-items:center;padding:56px 16px 32px}\
+button{font:inherit;cursor:pointer}\
+.card{width:100%;max-width:448px;background:#fff;border:1px solid #e7e7ea;border-radius:24px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -12px rgba(0,0,0,.1);overflow:hidden}\
+.pad{padding:32px}.top{padding:32px 32px 0;text-align:center}\
+.pair{display:flex;align-items:center;justify-content:center;margin-bottom:22px}\
+.tile{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;background:#fff;border:1px solid #e7e7ea;box-shadow:0 2px 6px rgba(0,0,0,.06)}\
+.tile i{font:600 24px/1 \"Google Sans\",system-ui,sans-serif;font-style:normal;color:#0f0f0f}\
+.link{width:72px;height:2px;background:repeating-linear-gradient(90deg,#d4d4d8 0 6px,transparent 6px 11px);position:relative}\
+.link i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:#16a34a;display:grid;place-items:center;box-shadow:0 0 0 4px #fff}\
+h1{font:600 22px/1.3 \"Google Sans\",system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.01em;overflow-wrap:anywhere}\
+.sub{margin:0;color:#6b6b73;font-size:14px}\
+.acct{margin:22px 32px 0;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #ededf0;border-radius:14px}\
+.av{flex:none;width:34px;height:34px;border-radius:50%;background:#0f0f0f;color:#fff;display:grid;place-items:center;font-weight:600}\
+.who{min-width:0}.who b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\
+.who span{display:block;font-size:12.5px;color:#6b6b73;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\
+.acct form{margin-left:auto;flex:none}.swap{background:none;border:0;padding:4px 0;font-size:13px;font-weight:500;color:#0f0f0f;text-decoration:underline;text-underline-offset:3px}\
+.body{padding:22px 32px 28px}\
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8a8a93;margin:0 0 10px}\
+.perm{display:flex;gap:12px;align-items:flex-start;padding:10px 0}\
+.perm .ib{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#fff1f1}\
+.perm.no .ib{background:#f4f4f5}\
+.perm b{display:block;font-size:14px;font-weight:600}.perm span{font-size:13px;color:#6b6b73}\
+hr{border:0;border-top:1px solid #f0f0f2;margin:12px 0}\
+.btn{display:block;width:100%;height:48px;border-radius:999px;font-weight:600;font-size:15px;border:0}\
+.btn:focus{outline:none}.btn:focus-visible{outline:2px solid #0f0f0f;outline-offset:2px}\
+.yes{background:#e60000;color:#fff;margin-top:20px;box-shadow:0 6px 16px -6px rgba(230,0,0,.55)}.yes:hover{background:#cc0000}\
+.no{background:transparent;color:#3f3f46;margin-top:8px}.no:hover{background:#f4f4f5}\
+.foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:20px;font-size:12.5px;color:#8a8a93;text-align:center}\
+.foot svg{flex:none}\
+.go{display:inline-block;margin-top:20px;padding:11px 22px;border-radius:999px;background:#0f0f0f;color:#fff;text-decoration:none;font-weight:600}\
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;margin-top:22px;color:#8a8a93;font-size:13px}\
+.warn{margin:18px 32px 0;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;color:#78350f;font-size:13px;text-align:left}\
+.warn svg{flex:none;margin-top:1px}.warn b{font-weight:600}\
+@media(max-width:520px){body{padding:28px 14px}.top,.body{padding-left:22px;padding-right:22px}.pad{padding:26px 22px}.acct,.warn{margin-left:22px;margin-right:22px}}";
+
+/// Domain situs untuk footer (dari APP_URL), mis. "videojualan.com".
+fn site_host() -> &'static str {
+    static HOST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HOST.get_or_init(|| {
+        let url = std::env::var("APP_URL").unwrap_or_default();
+        let host = url.split("://").nth(1).unwrap_or(&url).split('/').next().unwrap_or_default().to_string();
+        if host.is_empty() { "videojualan.com".into() } else { host }
+    })
+}
 
 pub(crate) fn page(title: &str, body: &str) -> String {
     format!(
         "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
 <meta name=\"robots\" content=\"noindex\"><title>{} · Video Jualan</title><link rel=\"icon\" href=\"/favicon.svg\"><style>{PAGE_CSS}</style></head>\
-<body><div class=\"brand\">{LOGO}Video Jualan</div>{body}<div class=\"foot\">Video Jualan · studioflow.akbaralatas.com</div></body></html>",
-        esc(title)
+<body>{body}<div class=\"brand\">{LOGO}Video Jualan · {}</div></body></html>",
+        esc(title),
+        esc(site_host())
     )
 }
 
 pub fn error_page(status: StatusCode, title: &str, message: &str) -> Response {
     let body = format!(
-        "<div class=\"card\"><h1>{}</h1><p class=\"sub\">{}</p><a class=\"btn\" href=\"/fitur-mcp\">Lihat panduan</a></div>",
+        "<div class=\"card pad\"><h1>{}</h1><p class=\"sub\">{}</p><a class=\"go\" href=\"/fitur-mcp\">Lihat panduan</a></div>",
         esc(title),
         esc(message)
     );
     no_store((status, Html(page(title, &body))).into_response())
 }
-
-const CHECK: &str = r##"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>"##;
-const CROSS: &str = r##"<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>"##;
 
 /// Token CSRF form izin: HMAC dari token sesi (rahasia milik browser pengguna), jadi tidak perlu disimpan.
 fn consent_csrf(session_token: &str, client_id: &str) -> String {
@@ -313,6 +367,25 @@ fn redirect_host(uri: &str) -> String {
     match split_url(uri) {
         Some((_, host, _)) if !host.is_empty() => host.to_string(),
         _ => uri.split(':').next().unwrap_or_default().to_string(),
+    }
+}
+
+/// Aplikasi AI yang dikenali dari alamat kembalinya → (nama resmi, logo resmi).
+fn known_app(redirect_uri: &str) -> Option<(&'static str, &'static str)> {
+    let (scheme, host, _) = split_url(redirect_uri)?;
+    if scheme != "https" {
+        return None;
+    }
+    let host = host.to_ascii_lowercase();
+    let on = |d: &str| host == d || host.ends_with(&format!(".{d}"));
+    if on("chatgpt.com") || on("openai.com") {
+        Some(("ChatGPT", LOGO_CHATGPT))
+    } else if on("claude.ai") || on("claude.com") || on("anthropic.com") {
+        Some(("Claude", LOGO_CLAUDE))
+    } else if on("gemini.google.com") || on("google.com") {
+        Some(("Gemini", LOGO_GEMINI))
+    } else {
+        None
     }
 }
 
@@ -383,9 +456,23 @@ async fn check_request(state: &AppState, p: &AuthorizeParams) -> Result<Checked,
     Ok(Checked { redirect_uri, code_challenge: challenge.to_string(), state: p.state.clone(), client })
 }
 
-fn consent_page(user: &User, c: &Checked, p: &AuthorizeParams, csrf: &str) -> String {
-    let name = esc(&c.client.name);
-    let initial = c.client.name.chars().next().map(|ch| ch.to_uppercase().to_string()).unwrap_or_else(|| "A".into());
+/// Token CSRF tombol "Ganti akun".
+fn switch_csrf(session_token: &str) -> String {
+    hex::encode(hmac_sha256(session_token.as_bytes(), b"oauth-switch"))
+}
+
+fn consent_page(user: &User, c: &Checked, p: &AuthorizeParams, csrf: &str, switch: (&str, &str)) -> String {
+    let (official, logo) = match known_app(&c.redirect_uri) {
+        Some((n, l)) => (Some(n), Some(l)),
+        None => (None, None),
+    };
+    let name = esc(official.unwrap_or(&c.client.name));
+    let tile = match logo {
+        Some(l) => l.to_string(),
+        None => format!("<i>{}</i>", esc(&c.client.name.chars().next().map(|ch| ch.to_uppercase().to_string()).unwrap_or_else(|| "A".into()))),
+    };
+    let display_name = if user.name.trim().is_empty() { user.email.split('@').next().unwrap_or_default().to_string() } else { user.name.trim().to_string() };
+    let avatar = display_name.chars().next().map(|ch| ch.to_uppercase().to_string()).unwrap_or_else(|| "U".into());
     let hidden = |k: &str, v: &str| format!("<input type=\"hidden\" name=\"{k}\" value=\"{}\">", esc(v));
     let mut fields = String::new();
     for (k, v) in [
@@ -404,22 +491,42 @@ fn consent_page(user: &User, c: &Checked, p: &AuthorizeParams, csrf: &str) -> St
     if let Some(r) = &p.resource {
         fields.push_str(&hidden("resource", r));
     }
+    let (here, switch_token) = switch;
+    // Nama aplikasi diisi bebas oleh pendaftar: kalau alamat kembalinya bukan aplikasi AI yang dikenal (atau komputer
+    // pengguna sendiri), ingatkan pengguna untuk memeriksa alamatnya.
+    let host = redirect_host(&c.redirect_uri);
+    let local = c.redirect_uri.starts_with("http://") || !c.redirect_uri.starts_with("https://");
+    let warn = if official.is_none() && !local {
+        format!(
+            "<div class=\"warn\">{ICON_WARN}<span><b>Aplikasi ini belum dikenali.</b> Izinkan hanya kalau kamu memang sedang \
+             menghubungkan Video Jualan dari <b>{}</b>.</span></div>",
+            esc(&host)
+        )
+    } else {
+        String::new()
+    };
     let body = format!(
-        "<div class=\"card\"><h1>Hubungkan {name} ke Video Jualan?</h1>\
-<p class=\"sub\">Masuk sebagai <b>{email}</b></p>\
-<div class=\"app\"><i>{initial}</i><div><b>{name}</b><span>Kembali ke {host} setelah diizinkan</span></div></div>\
-<ul><li>{CHECK}<span>Membuat video jualan memakai kredit kamu (1 kredit per video, dikembalikan otomatis bila gagal)</span></li>\
-<li>{CHECK}<span>Melihat sisa kredit dan daftar video kamu</span></li>\
-<li>{CROSS}<span>Tidak bisa melihat password, data pembayaran, atau membeli kredit</span></li></ul>\
-<p class=\"note\">Koneksi bisa diputus kapan saja di menu <b>MCP</b>.</p>\
-<form method=\"post\" action=\"/oauth/authorize\">{fields}<div class=\"btns\">\
-<button class=\"no\" type=\"submit\" name=\"decision\" value=\"deny\">Batal</button>\
-<button class=\"yes\" type=\"submit\" name=\"decision\" value=\"allow\">Izinkan</button></div></form></div>",
+        "<div class=\"card\"><div class=\"top\">\
+<div class=\"pair\"><div class=\"tile\">{tile}</div><div class=\"link\"><i>{ICON_CHECK_WHITE}</i></div><div class=\"tile\">{LOGO_TILE}</div></div>\
+<h1>Hubungkan {name} ke Video Jualan</h1><p class=\"sub\">{name} meminta izin untuk memakai akun Video Jualan kamu.</p></div>{warn}\
+<div class=\"acct\"><div class=\"av\">{avatar}</div><div class=\"who\"><b>{display}</b><span>{email}</span></div>\
+<form method=\"post\" action=\"/oauth/switch\">{h_next}{h_csrf}<button class=\"swap\" type=\"submit\">Ganti akun</button></form></div>\
+<div class=\"body\"><p class=\"lbl\">{name} akan bisa</p>\
+<div class=\"perm\"><div class=\"ib\">{ICON_VIDEO}</div><div><b>Membuat video jualan</b><span>1 kredit per video, dikembalikan otomatis bila gagal</span></div></div>\
+<div class=\"perm\"><div class=\"ib\">{ICON_LIST}</div><div><b>Melihat saldo &amp; daftar video</b><span>Untuk memberi tahu sisa kredit dan link hasil video</span></div></div>\
+<hr><div class=\"perm no\"><div class=\"ib\">{ICON_LOCK}</div><div><b>Tidak bisa</b><span>Melihat password, data pembayaran, atau membeli kredit</span></div></div>\
+<form method=\"post\" action=\"/oauth/authorize\">{fields}\
+<button class=\"btn yes\" type=\"submit\" name=\"decision\" value=\"allow\">Izinkan akses</button>\
+<button class=\"btn no\" type=\"submit\" name=\"decision\" value=\"deny\">Batal</button></form>\
+<div class=\"foot\">{ICON_SHIELD}<span>Setelah diizinkan kamu kembali ke {host}. Putuskan kapan saja di menu MCP.</span></div></div></div>",
+        display = esc(&display_name),
+        avatar = esc(&avatar),
         email = esc(&user.email),
-        initial = esc(&initial),
-        host = esc(&redirect_host(&c.redirect_uri)),
+        host = esc(&host),
+        h_next = hidden("next", here),
+        h_csrf = hidden("csrf", switch_token),
     );
-    page(&format!("Hubungkan {}", c.client.name), &body)
+    page(&format!("Hubungkan {}", official.unwrap_or(&c.client.name)), &body)
 }
 
 /// GET /oauth/authorize: belum masuk → ke /masuk lalu kembali ke sini; sudah masuk → halaman izin.
@@ -438,7 +545,34 @@ pub async fn authorize_page(State(state): State<AppState>, headers: HeaderMap, u
     };
     let session = auth::cookie_value(&headers, auth::SESSION_COOKIE).unwrap_or_default();
     let csrf = consent_csrf(&session, &checked.client.client_id);
-    no_store(Html(consent_page(&user, &checked, &p, &csrf)).into_response())
+    let here = uri.path_and_query().map(|pq| pq.as_str().to_string()).unwrap_or_else(|| "/oauth/authorize".into());
+    let switch = switch_csrf(&session);
+    no_store(Html(consent_page(&user, &checked, &p, &csrf, (&here, &switch))).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct SwitchForm {
+    next: Option<String>,
+    csrf: Option<String>,
+}
+
+/// POST /oauth/switch: tombol "Ganti akun" di halaman izin. Keluar, lalu masuk lagi dan kembali ke halaman izin.
+pub async fn switch_account(State(state): State<AppState>, headers: HeaderMap, Form(f): Form<SwitchForm>) -> Response {
+    let session = auth::cookie_value(&headers, auth::SESSION_COOKIE).unwrap_or_default();
+    let next = f.next.filter(|n| n.starts_with("/oauth/authorize") && n.len() <= 4000 && !n.chars().any(|c| c.is_control()));
+    let (Some(next), false) = (next, session.is_empty()) else {
+        return error_page(StatusCode::BAD_REQUEST, "Permintaan ditolak", "Ulangi menghubungkan dari aplikasi AI kamu.");
+    };
+    if !ct_eq(f.csrf.as_deref().unwrap_or_default(), &switch_csrf(&session)) {
+        return error_page(StatusCode::FORBIDDEN, "Permintaan ditolak", "Halaman izin sudah kedaluwarsa. Ulangi dari aplikasi AI kamu.");
+    }
+    if let Err(err) = sqlx::query("DELETE FROM sessions WHERE token_hash = $1").bind(sha256(session.as_bytes())).execute(&state.db).await {
+        tracing::error!(error = %err, "keluar untuk ganti akun gagal");
+        return error_page(StatusCode::INTERNAL_SERVER_ERROR, "Terjadi kesalahan", "Coba lagi sebentar lagi.");
+    }
+    let mut res = redirect_to(&format!("/masuk?next={}", urlencoding::encode(&next)), StatusCode::SEE_OTHER);
+    res.headers_mut().append(header::SET_COOKIE, auth::session_cookie(&state, "", 0));
+    res
 }
 
 /// POST /oauth/authorize: tombol Izinkan / Batal.
@@ -823,5 +957,16 @@ mod tests {
         assert_eq!(esc("<b>\"x\"</b>"), "&lt;b&gt;&quot;x&quot;&lt;/b&gt;");
         assert_eq!(clean_client_name(Some("  ")), "Aplikasi AI");
         assert_eq!(clean_client_name(Some("Claude\u{0007}")), "Claude");
+    }
+
+    #[test]
+    fn official_logo_follows_redirect_host_not_name() {
+        assert_eq!(known_app("https://chatgpt.com/connector_platform_oauth_redirect").map(|a| a.0), Some("ChatGPT"));
+        assert_eq!(known_app("https://claude.ai/api/mcp/auth_callback").map(|a| a.0), Some("Claude"));
+        assert_eq!(known_app("https://gemini.google.com/mcp/oauth/callback/1").map(|a| a.0), Some("Gemini"));
+        assert_eq!(known_app("https://chatgpt.com.evil.com/cb"), None);
+        assert_eq!(known_app("https://evilchatgpt.com/cb"), None);
+        assert_eq!(known_app("http://127.0.0.1:3000/cb"), None);
+        assert_eq!(known_app("cursor://anysphere.cursor-mcp/oauth/callback"), None);
     }
 }

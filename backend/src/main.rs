@@ -4,6 +4,7 @@ mod auth;
 mod config;
 mod credits;
 mod director;
+mod edit;
 mod error;
 mod files;
 mod generate;
@@ -105,6 +106,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/.well-known/openid-configuration", get(oauth::authorization_server_metadata))
         .route("/oauth/register", post(oauth::register))
         .route("/oauth/authorize", get(oauth::authorize_page).post(oauth::authorize_submit))
+        .route("/oauth/switch", post(oauth::switch_account))
         .route("/oauth/token", post(oauth::token))
         .route("/oauth/revoke", post(oauth::revoke))
         .route("/api/mcp/connections", get(oauth::list_connections))
@@ -159,6 +161,19 @@ async fn connect_db(url: &str) -> anyhow::Result<sqlx::PgPool> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Dipakai CI: pastikan ffmpeg di image mendukung semua filter edit video, tanpa database.
+    if std::env::args().any(|a| a == "--selftest-edit") {
+        match edit::selftest().await {
+            Ok(msg) => {
+                println!("{msg}");
+                return Ok(());
+            }
+            Err(err) => {
+                eprintln!("selftest edit gagal:\n{err}");
+                std::process::exit(1);
+            }
+        }
+    }
     config::load_dotenv();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "ugc_server=info,tower_http=warn".into()))
@@ -197,6 +212,10 @@ async fn main() -> anyhow::Result<()> {
         tracking: Arc::new(std::sync::RwLock::new(tracking)),
         nexabot_balance: Arc::new(Mutex::new(None)),
     };
+    // Render edit yang terputus karena restart/deploy: kredit dikembalikan.
+    edit::recover(&state).await;
+    tokio::spawn(async { edit::available().await });
+    tokio::spawn(edit::cache_janitor());
     tokio::spawn(cleanup_loop(db));
     tokio::spawn(payments::reconcile_loop(state.clone()));
     tokio::spawn(generate::reconcile_loop(state.clone()));

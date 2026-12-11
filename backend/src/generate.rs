@@ -63,13 +63,13 @@ pub async fn status(State(state): State<AppState>, CurrentUser(user): CurrentUse
 }
 
 /// Apa yang diminta pengguna, disimpan bersama job supaya admin bisa melihatnya.
-struct JobDetail<'a> {
-    prompt: &'a str,
-    params: Value,
+pub(crate) struct JobDetail<'a> {
+    pub prompt: &'a str,
+    pub params: Value,
 }
 
 /// Catat job + potong kredit dalam satu transaksi. Mengembalikan id baris job.
-async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engine: &str, cost: i32, detail: JobDetail<'_>) -> ApiResult<i64> {
+pub(crate) async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engine: &str, cost: i32, detail: JobDetail<'_>) -> ApiResult<i64> {
     let mut tx = state.db.begin().await?;
     let placeholder = format!("pending-{}", crate::util::random_hex(8));
     let job_id: i64 = sqlx::query_scalar(
@@ -86,7 +86,7 @@ async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engi
     .bind(&detail.params)
     .fetch_one(&mut *tx)
     .await?;
-    let note = if kind == "video" { "Generate video adegan" } else if purpose == "photo" { "Generate foto produk" } else { "Generate gambar" };
+    let note = if purpose == "edit" { "Edit video (MCP)" } else if kind == "video" { "Generate video adegan" } else if purpose == "photo" { "Generate foto produk" } else { "Generate gambar" };
     let scope = if kind == "video" { Scope::Video } else { Scope::Image };
     credits::spend(&mut tx, user_id, scope, cost, &format!("job:{job_id}"), note).await?;
     tx.commit().await?;
@@ -94,7 +94,7 @@ async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engi
 }
 
 /// Tandai gagal & kembalikan kredit (sekali saja).
-async fn fail_and_refund(state: &AppState, job_id: i64, user_id: i64, error: &str) -> Result<i64, sqlx::Error> {
+pub(crate) async fn fail_and_refund(state: &AppState, job_id: i64, user_id: i64, error: &str) -> Result<i64, sqlx::Error> {
     let mut tx = state.db.begin().await?;
     let claimed: Option<i32> = sqlx::query_scalar(
         "UPDATE gen_jobs SET state = 'failed', error = $2, finished_at = COALESCE(finished_at, now()), refunded = TRUE \

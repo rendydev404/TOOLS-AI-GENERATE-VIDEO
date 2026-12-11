@@ -22,14 +22,16 @@ COPY --from=web /app/backend/js/director-core.js ./js/director-core.js
 # (terjadi saat Cargo.toml berubah), dan tanpa ini image berisi program kosong yang langsung keluar. grep = pastikan biner asli.
 RUN touch src/main.rs && cargo build --release && grep -q 'Video Jualan server' target/release/ugc-server
 
-# 3) Runtime kecil
+# 3) Runtime kecil. ffmpeg dipakai fitur edit video MCP (hanya AI agent); font Montserrat (OFL) untuk teks & subtitle.
 FROM debian:bookworm-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg \
+    && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc \
+    && ffmpeg -hide_banner -filters 2>/dev/null | grep -qw drawtext && ffmpeg -hide_banner -filters 2>/dev/null | grep -qw xfade
 WORKDIR /app
 COPY --from=server /app/backend/target/release/ugc-server /app/ugc-server
 COPY --from=web /app/dist/client /app/dist/client
-ENV PORT=8787 STATIC_DIR=/app/dist/client RUST_LOG=ugc_server=info,tower_http=warn
+COPY backend/assets/fonts /app/assets/fonts
+ENV PORT=8787 STATIC_DIR=/app/dist/client FONT_DIR=/app/assets/fonts RUST_LOG=ugc_server=info,tower_http=warn
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -fsS http://127.0.0.1:8787/api/health || exit 1
