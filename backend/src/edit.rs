@@ -1183,7 +1183,9 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         match &spec.clips[i].transition {
             Some(t) => {
                 let td = t.duration.min(total - 0.1).min(d - 0.1).max(0.05);
-                fg.push(format!("[{cv}][v{i}]xfade=transition={}:duration={}:offset={}[vx{i}]", t.kind, n(td), n(total - td)));
+                // fps=… setelah xfade: ffmpeg 7.1 tidak meneruskan frame rate dari xfade, sehingga transisi berikutnya menolak
+                // masukannya ("constant frame rate … 1/0"). Tidak mengubah apa pun di versi lain.
+                fg.push(format!("[{cv}][v{i}]xfade=transition={}:duration={}:offset={},fps={FPS},settb=AVTB[vx{i}]", t.kind, n(td), n(total - td)));
                 fg.push(format!("[{ca}][a{i}]acrossfade=d={}[ax{i}]", n(td)));
                 total += d - td;
             }
@@ -1425,7 +1427,7 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
 
     if let Some(s) = ass_subs {
         text_files.push(("subs.ass".into(), ass_subtitles(s, w, h, total)));
-        fg.push(format!("[{cv}]ass=subs.ass:fontsdir=.[vs]"));
+        fg.push(format!("[{cv}]ass=subs.ass:fontsdir=fonts[vs]"));
         cv = "vs".into();
     }
 
@@ -1585,6 +1587,14 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
     Ok(Plan { args, total, text_files })
 }
 
+/// Font untuk subtitle ASS di subfolder sendiri: libass mencoba memuat SEMUA file di `fontsdir` sebagai font.
+async fn copy_ass_fonts(dir: &Path) -> Result<(), String> {
+    let fonts = dir.join("fonts");
+    tokio::fs::create_dir_all(&fonts).await.map_err(|_| "gagal menyiapkan font.".to_string())?;
+    tokio::fs::copy(font_dir().join("Montserrat-800.ttf"), fonts.join("Montserrat-800.ttf")).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------- Mulai & jalankan render
 
 /// Sumber unik di timeline: (source, perlu file?).
@@ -1692,6 +1702,7 @@ async fn render_in(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec,
     for (src, dst) in [("Montserrat-800.ttf", "fb.ttf"), ("Montserrat-500.ttf", "fr.ttf")] {
         tokio::fs::copy(fonts.join(src), dir.join(dst)).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;
     }
+    copy_ass_fonts(dir).await?;
     let mut cmd = ffmpeg_cmd();
     cmd.args(&plan.args).current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let mut child = cmd.spawn().map_err(|_| "ffmpeg tidak bisa dijalankan.".to_string())?;
@@ -1916,6 +1927,7 @@ pub async fn selftest() -> Result<String, String> {
         for (src, dst) in [("Montserrat-800.ttf", "fb.ttf"), ("Montserrat-500.ttf", "fr.ttf")] {
             tokio::fs::copy(font_dir().join(src), dir.join(dst)).await.map_err(|e| format!("font {src}: {e}"))?;
         }
+        copy_ass_fonts(&dir).await?;
         let args: Vec<&str> = plan.args.iter().map(String::as_str).filter(|a| *a != "-progress" && *a != "pipe:1").collect();
         let t0 = std::time::Instant::now();
         let bench = ff(&args, &dir).await?;
