@@ -640,7 +640,7 @@ export function LandingPage() {
             <VideoJualanMark size={36} />
             <span>
               Video Jualan
-              <small>Video iklan otomatis</small>
+              <small>Bikin video tinggal klik</small>
             </span>
           </Link>
           <nav className="ul-nav" aria-label="Menu">
