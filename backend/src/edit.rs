@@ -1154,7 +1154,9 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
             chain.push(format!("loop=loop={}:size=1:start=0,setpts=N/{FPS}/TB", n(frames + 1.0)));
         }
         chain.push(format!("fps={FPS},format=yuv420p,setsar=1"));
-        chain.push(format!("tpad=stop_mode=clone:stop_duration=1,trim=duration={},setpts=PTS-STARTPTS,settb=AVTB", n(d)));
+        // Tanpa setpts di ujung (klip sudah mulai dari 0): di ffmpeg 7.x setpts selalu membuat frame rate "tidak
+        // diketahui", sedangkan xfade butuh frame rate tetap. tpad/trim/settb meneruskan frame rate dari fps di atas.
+        chain.push(format!("tpad=stop_mode=clone:stop_duration=1,trim=duration={},settb=AVTB", n(d)));
         fg.push(format!("[{v_label}]{}[v{i}]", chain.join(",")));
         match audio_from {
             Some(k) => {
@@ -1183,9 +1185,7 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         match &spec.clips[i].transition {
             Some(t) => {
                 let td = t.duration.min(total - 0.1).min(d - 0.1).max(0.05);
-                // fps=… setelah xfade: ffmpeg 7.1 tidak meneruskan frame rate dari xfade, sehingga transisi berikutnya menolak
-                // masukannya ("constant frame rate … 1/0"). Tidak mengubah apa pun di versi lain.
-                fg.push(format!("[{cv}][v{i}]xfade=transition={}:duration={}:offset={},fps={FPS},settb=AVTB[vx{i}]", t.kind, n(td), n(total - td)));
+                fg.push(format!("[{cv}][v{i}]xfade=transition={}:duration={}:offset={}[vx{i}]", t.kind, n(td), n(total - td)));
                 fg.push(format!("[{ca}][a{i}]acrossfade=d={}[ax{i}]", n(td)));
                 total += d - td;
             }
