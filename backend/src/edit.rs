@@ -1757,6 +1757,7 @@ async fn render_in(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec,
     .execute(&state.db)
     .await
     .map_err(|_| "gagal menyimpan hasil.".to_string())?;
+    crate::videos::save_thumb(state, job_id, &dir.join("out.mp4")).await;
     Ok(total)
 }
 

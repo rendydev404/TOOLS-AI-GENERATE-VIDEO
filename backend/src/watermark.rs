@@ -223,7 +223,9 @@ async fn process(state: &AppState, job_id: i64, engine: Engine, upstream: &str) 
         };
         let bytes = tokio::fs::read(&file).await.map_err(|e| e.to_string())?;
         crate::files::save(&state.db, job_id, "video/mp4", &bytes).await.map_err(|e| e.to_string())?;
-        mark_done(state, job_id).await.map_err(|e| e.to_string())
+        mark_done(state, job_id).await.map_err(|e| e.to_string())?;
+        crate::videos::save_thumb(state, job_id, &file).await;
+        Ok(())
     }
     .await;
     let _ = tokio::fs::remove_dir_all(&dir).await;

@@ -159,6 +159,7 @@ export function GeneratePage() {
   const ctxFor = useCallback(
     (taskId: string): TaskContext => ({
       signal: abortRef.current?.signal,
+      projectTitle: project?.name,
       getUserPhoto: async (which) => {
         if (!project) return null;
         const photoId = which === 'avatar' ? project.answers.avatarPhotoId : productPhotoIdFor(project.answers, itemNumber(which));

@@ -55,6 +55,8 @@ export interface VideoRequest {
   durationS: number;
   /** Hanya Omni Flash. */
   resolution: 720 | 1080;
+  /** Judul di riwayat Proyek Saya (tidak dikirim ke penyedia AI). */
+  title?: string;
   /** Foto acuan sebagai data URI: sfv = 1 start frame, i2v = bahan (produk/karakter). */
   media: string[];
 }

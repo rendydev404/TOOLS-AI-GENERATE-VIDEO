@@ -352,6 +352,8 @@ export async function generateImageApi(
 // ---------------------------------------------------------------- Menjalankan satu tugas rencana
 
 export interface TaskContext {
+  /** Nama proyek, untuk judul video di riwayat Proyek Saya. */
+  projectTitle?: string;
   /** Ambil foto unggahan pengguna (dari IndexedDB foto). */
   getUserPhoto: (which: UserPhoto) => Promise<Blob | null>;
   /** Ambil hasil tugas lain yang sudah selesai (gambar aset / video adegan). */
@@ -412,6 +414,7 @@ async function runSceneTask(task: SceneVideoTask, ctx: TaskContext): Promise<Blo
         aspect: task.aspect,
         durationS: task.durationS,
         resolution: task.resolution,
+        title: [ctx.projectTitle, task.title].filter(Boolean).join(' · '),
         media,
       }),
     busyOpts(ctx)

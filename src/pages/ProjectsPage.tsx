@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Copy,
@@ -13,14 +13,23 @@ import { useApp } from '@/context/AppContext';
 import { GENRES } from '@shared/genres';
 import type { Project, ProjectStatus } from '@shared/types';
 import { AppShell } from '@/components/layout/AppShell';
+import { useVideoHistory, VideoHistory } from '@/components/VideoHistory';
 import { Button, ProgressBar, SegmentedControl, StatusBadge, Tag } from '@/components/ui/Primitives';
 import { ConfirmModal, CustomModal, CustomSearchBar } from '@/components/ui/CustomControls';
 
 type FilterTab = 'semua' | ProjectStatus;
+/** Video = hasil jadi dari server (72 jam); Naskah = naskah & prompt yang tersimpan di browser ini. */
+type View = 'video' | 'naskah';
 
 export function ProjectsPage() {
   const navigate = useNavigate();
   const { projects, duplicateProject, deleteProject, upsertProject, pushToast } = useApp();
+
+  const history = useVideoHistory();
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get('tab') === 'naskah' ? 'naskah' : 'video';
+  const setView = (v: View) => setParams(v === 'naskah' ? { tab: 'naskah' } : {}, { replace: true });
+  const videoCount = history.videos ? `${history.videos.length}${history.hasMore ? '+' : ''}` : undefined;
 
   const [filter, setFilter] = useState<FilterTab>('semua');
   const [search, setSearch] = useState('');
@@ -72,11 +81,35 @@ export function ProjectsPage() {
             Proyek Saya
           </h1>
           <p className="mt-1 text-[14px] font-medium text-[var(--text-secondary)]">
-            Semua panduan video kamu di Video Jualan tersimpan otomatis di browser ini.
+            {view === 'video'
+              ? 'Semua video di akunmu, dari perangkat mana pun. Tersimpan 72 jam lalu terhapus permanen, jadi unduh yang mau disimpan.'
+              : 'Naskah dan prompt yang kamu susun, tersimpan di browser ini.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl<View>
+            value={view}
+            onChange={setView}
+            items={[
+              { value: 'video', label: videoCount ? `Video (${videoCount})` : 'Video' },
+              { value: 'naskah', label: `Naskah (${projects.length})` },
+            ]}
+          />
+          <CustomSearchBar
+            value={search}
+            onChange={setSearch}
+            placeholder={view === 'video' ? 'Cari video...' : 'Cari naskah...'}
+            className="w-full sm:w-64"
+          />
+        </div>
+
+        {view === 'video' && <VideoHistory state={history} search={search} onCreate={() => navigate('/mulai')} />}
+
+        {view === 'naskah' && (
+        <>
+        {projects.length > 0 && (
+          <div className="flex max-w-full self-start">
           <SegmentedControl<FilterTab>
             value={filter}
             onChange={setFilter}
@@ -99,20 +132,14 @@ export function ProjectsPage() {
               },
             ]}
           />
-
-          <CustomSearchBar
-            value={search}
-            onChange={setSearch}
-            placeholder="Cari nama proyek..."
-            className="w-full sm:w-64"
-          />
-        </div>
+          </div>
+        )}
 
         {filteredProjects.length === 0 ? (
           <div className="fx-card flex flex-col items-center justify-center rounded-2xl px-6 py-14 text-center">
             <FolderPlus size={28} strokeWidth={2} className="text-[var(--accent-fg)]" />
             <h2 className="mt-3 font-display text-[18px] font-bold text-[var(--text-primary)]">
-              {projects.length === 0 ? 'Belum ada proyek tersimpan' : 'Tidak ada proyek yang cocok'}
+              {projects.length === 0 ? 'Belum ada naskah di browser ini' : 'Tidak ada naskah yang cocok'}
             </h2>
             <p className="mt-1 text-[13.5px] font-medium text-[var(--text-secondary)]">
               {projects.length === 0
@@ -245,6 +272,8 @@ export function ProjectsPage() {
               );
             })}
           </div>
+        )}
+        </>
         )}
       </div>
 

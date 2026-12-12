@@ -190,6 +190,7 @@ export function TextToVideoPage() {
             aspect,
             durationS,
             resolution: 720,
+            title: text.slice(0, 120),
             media: [],
           }),
         {

@@ -93,6 +93,8 @@ how many videos are still processing, and where to buy more credits.",
                 "properties": {
                     "prompt": { "type": "string", "minLength": 10, "maxLength": 1000,
                         "description": "Video prompt in English written with the guide above. Max 1000 characters." },
+                    "title": { "type": "string", "maxLength": 120,
+                        "description": "Short title in the user's language, shown in their video history, e.g. 'Keripik singkong - adegan 1'." },
                     "aspect_ratio": { "type": "string", "enum": ["9:16", "16:9"], "default": "9:16",
                         "description": "9:16 vertical (TikTok, Reels, Shorts) or 16:9 horizontal." },
                     "duration_seconds": { "type": "integer", "minimum": 3, "maximum": 15, "default": 8,
@@ -614,6 +616,7 @@ async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
     }
     let body = json!({
         "engine": "omni",
+        "title": args["title"].as_str(),
         "mode": if media.is_empty() { "t2v" } else { "i2v" },
         "prompt": prompt,
         "aspect": args["aspect_ratio"].as_str().unwrap_or("9:16"),

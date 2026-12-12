@@ -23,6 +23,7 @@ mod payments;
 mod state;
 mod util;
 mod video_route;
+mod videos;
 mod watermark;
 mod web;
 
@@ -94,6 +95,10 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/director/enrich", post(director::enrich))
         .route("/api/director/variation", post(director::variation))
         // Generate
+        // Riwayat video akun (Proyek Saya)
+        .route("/api/videos", get(videos::list))
+        .route("/api/videos/{id}/file", get(videos::file))
+        .route("/api/videos/{id}/thumb", get(videos::thumb))
         .route("/api/generate/status", get(generate::status))
         .route("/api/generate/video", post(generate::submit_video).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/api/generate/image", post(generate::generate_image).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))

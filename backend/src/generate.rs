@@ -117,6 +117,12 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
     start_video(&state, &user, &body).await.map(Json)
 }
 
+/// Judul untuk riwayat di Proyek Saya, mis. "Dina pulang kampung · Adegan 1". Boleh kosong.
+fn title_of(body: &Value) -> Option<String> {
+    let t = body["title"].as_str()?.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!t.is_empty()).then(|| t.chars().take(120).collect())
+}
+
 /// Mulai satu video (dipakai halaman Generate dan MCP). Kredit dipotong dulu, dikembalikan bila pengiriman gagal.
 pub(crate) async fn start_video(state: &AppState, user: &User, body: &Value) -> ApiResult<Value> {
     let state = state.clone();
@@ -135,7 +141,7 @@ pub(crate) async fn start_video(state: &AppState, user: &User, body: &Value) -> 
         prompt: &req.prompt,
         params: json!({
             "mode": req.mode, "aspect": req.aspect, "durationS": req.duration_s,
-            "resolution": req.resolution, "refs": req.media.len(),
+            "resolution": req.resolution, "refs": req.media.len(), "title": title_of(body),
         }),
     };
     let job_id = reserve(&state, user.id, "video", "scene", req.engine.as_str(), SCENE_CREDITS, detail).await?;
@@ -416,6 +422,14 @@ mod tests {
         assert_eq!(image_route("asset", true, "9:16", true, true), ImageRoute::Fast("9:16"));
         assert_eq!(image_route("asset", true, "4:5", true, true), ImageRoute::SnapGen);
         assert_eq!(fast_fallback_aspect("4:5"), "9:16");
+    }
+
+    #[test]
+    fn judul_riwayat_dirapikan() {
+        assert_eq!(title_of(&json!({ "title": "  Dina \n pulang  " })).as_deref(), Some("Dina pulang"));
+        assert_eq!(title_of(&json!({ "title": "   " })), None);
+        assert_eq!(title_of(&json!({})), None);
+        assert_eq!(title_of(&json!({ "title": "é".repeat(300) })).unwrap().chars().count(), 120);
     }
 
     #[test]
