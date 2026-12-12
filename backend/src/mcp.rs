@@ -91,16 +91,14 @@ how many videos are still processing, and where to buy more credits.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "prompt": { "type": "string", "minLength": 10, "maxLength": 1500,
-                        "description": "Video prompt in English written with the guide above. Max 1000 characters for model omni, 1500 for veo." },
+                    "prompt": { "type": "string", "minLength": 10, "maxLength": 1000,
+                        "description": "Video prompt in English written with the guide above. Max 1000 characters." },
                     "aspect_ratio": { "type": "string", "enum": ["9:16", "16:9"], "default": "9:16",
                         "description": "9:16 vertical (TikTok, Reels, Shorts) or 16:9 horizontal." },
                     "duration_seconds": { "type": "integer", "minimum": 3, "maximum": 15, "default": 8,
-                        "description": "Length in seconds. omni: 3-15. veo without photos: 4, 6 or 8 (veo with photos is always 8)." },
+                        "description": "Length in seconds, 3-15." },
                     "reference_images": { "type": "array", "maxItems": MAX_REFS, "items": { "type": "string" },
                         "description": "Optional photos the video must match (product, person). Each item is a direct public image link (https, JPG/PNG/WEBP) or a data:image/...;base64 URI. Refer to them in the prompt as image 1, image 2, ... in this order. omni: up to 5, veo: up to 3." },
-                    "model": { "type": "string", "enum": ["omni", "veo"], "default": "omni",
-                        "description": "omni (default, best for talking UGC) or veo." },
                     "resolution": { "type": "integer", "enum": [720, 1080], "default": 720 }
                 },
                 "required": ["prompt"],
@@ -615,7 +613,7 @@ async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
         media.push(Value::String(uri));
     }
     let body = json!({
-        "engine": args["model"].as_str().unwrap_or("omni"),
+        "engine": "omni",
         "mode": if media.is_empty() { "t2v" } else { "i2v" },
         "prompt": prompt,
         "aspect": args["aspect_ratio"].as_str().unwrap_or("9:16"),
@@ -975,7 +973,7 @@ pub async fn shared_video(State(state): State<AppState>, Path(token): Path<Strin
             let Some(engine) = Engine::parse(&engine) else {
                 return simple_page(StatusCode::NOT_FOUND, "Video tidak ditemukan", "Tautan tidak valid.");
             };
-            match generate::stream_video(&state, engine, &upstream, &headers).await {
+            match generate::stream_video(&state, job_id, engine, &upstream, &headers).await {
                 Ok(r) => r,
                 Err(_) => {
                     return simple_page(

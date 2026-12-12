@@ -5,10 +5,10 @@
 //! diukur dari video hasil Omni (backend/tools/wm), lalu pita tepi 2–3 px dihaluskan untuk sisa artefak kompresi.
 //! Hanya kotak kecil di sekitar logo yang dihitung; sisa video hanya di-encode ulang (libx264, 2 thread, nice 10).
 //!
-//! Alur: Nexabot selesai → job tetap 'processing' dengan finished_at terisi → `worker` mengunduh, mengecek watermark
+//! Alur: penyedia (Nexabot/SnapGen) selesai → job tetap 'processing' dengan finished_at terisi → `worker` mengunduh, mengecek watermark
 //! (korelasi rata-rata frame dengan peta α), membersihkan, menyimpan ke job_files (72 jam), lalu job jadi 'done'.
 //! Bila pembersihan gagal, video asli tetap diberikan (kredit pengguna tidak hangus), dicatat di log.
-use crate::nexabot::{self, Engine};
+use crate::nexabot::Engine;
 use crate::state::AppState;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -205,7 +205,7 @@ async fn process(state: &AppState, job_id: i64, engine: Engine, upstream: &str) 
     tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
     let result = async {
         let input = dir.join("in.mp4");
-        let res = nexabot::open_file(state, engine, upstream, None).await.map_err(|e| e.message)?;
+        let res = crate::video_route::open_file(state, job_id, engine, upstream, None).await.map_err(|e| e.message)?;
         crate::edit::stream_to_file(res, &input).await?;
         let file = match clean_file(&input, &dir).await {
             Ok(Outcome::Cleaned { ncc, secs }) => {

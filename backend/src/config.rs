@@ -196,6 +196,8 @@ pub struct Config {
     pub snapgen_key: String,
     pub snapgen_base: String,
     pub snapgen_model: String,
+    /// Video Nexabot belum selesai setelah sekian detik = SnapGen ikut mengerjakan (normalnya 95% selesai < 80 dtk).
+    pub video_stall_secs: i64,
 }
 
 fn env(key: &str) -> String {
@@ -329,7 +331,8 @@ impl Config {
             photo_fast_only: !matches!(env("PHOTO_FAST_ONLY").to_lowercase().as_str(), "0" | "false" | "no" | "off"),
             snapgen_key: env("SNAPGEN_API_KEY"),
             snapgen_base: env_or("SNAPGEN_BASE_URL", "https://api.snapgen.ai").trim_end_matches('/').to_string(),
-            snapgen_model: env_or("SNAPGEN_MODEL", "nano-banana-pro"),
+            snapgen_model: env_or("SNAPGEN_MODEL", "nano-banana-2.1"),
+            video_stall_secs: env_or("VIDEO_STALL_SECS", "100").parse().unwrap_or(100).max(1),
         })
     }
 

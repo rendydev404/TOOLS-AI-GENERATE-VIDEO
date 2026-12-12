@@ -1,11 +1,12 @@
-//! Endpoint generate video & foto. Kredit dipotong SEBELUM dikirim ke Nexabot (dalam transaksi yang sama dengan
-//! pencatatan job), lalu dikembalikan otomatis bila pengiriman gagal atau job gagal di sisi Nexabot.
+//! Endpoint generate video & foto. Kredit dipotong SEBELUM dikirim ke penyedia AI (dalam transaksi yang sama dengan
+//! pencatatan job), lalu dikembalikan otomatis bila semua penyedia gagal. Pilihan penyedia video ada di video_route.rs.
 use crate::auth::{CurrentUser, User};
 use crate::credits::{self, Scope, PHOTO_CREDITS, SCENE_CREDITS};
 use crate::error::{ApiResult, AppError};
 use crate::nexabot::{self, Engine};
 use crate::snapgen;
 use crate::state::AppState;
+use crate::video_route;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -13,7 +14,7 @@ use axum::response::Response;
 use axum::Json;
 use base64::Engine as _;
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 async fn require_access(state: &AppState, user: &User) -> ApiResult<()> {
     if !state.cfg.generate_enabled() {
@@ -120,12 +121,12 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
 pub(crate) async fn start_video(state: &AppState, user: &User, body: &Value) -> ApiResult<Value> {
     let state = state.clone();
     require_access(&state, user).await?;
-    let req = nexabot::parse_video_request(body).map_err(AppError::bad_request)?;
+    let mut req = nexabot::parse_video_request(body).map_err(AppError::bad_request)?;
+    // Model selalu Omni. Veo di Nexabot macet 30 menit lalu gagal (semua job, Des 2026); permintaan lama dialihkan.
+    req.engine = Engine::Omni;
     if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
-        // Bisa jadi status di database sudah basi (video sudah selesai tapi belum dicek, atau kiriman terputus).
-        // Segarkan dulu sebelum menolak.
+        // Kiriman yang terputus (server restart) tidak boleh menahan jatah. Yang berjalan dipantau tiap 3 detik.
         fail_orphans(&state, Some(user.id)).await?;
-        refresh_active(&state, Some(user.id), state.cfg.max_active_jobs).await?;
         if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
             return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
         }
@@ -138,73 +139,30 @@ pub(crate) async fn start_video(state: &AppState, user: &User, body: &Value) -> 
         }),
     };
     let job_id = reserve(&state, user.id, "video", "scene", req.engine.as_str(), SCENE_CREDITS, detail).await?;
-    match nexabot::submit_video(&state, &req).await {
+    match video_route::start(&state, job_id, &req).await {
         Ok(sub) => {
-            sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'processing' WHERE id = $1")
-                .bind(job_id)
-                .bind(&sub.job_id)
-                .execute(&state.db)
-                .await?;
             let balance = credits::balance(&state.db, user.id).await?;
             Ok(json!({
                 "ok": true,
-                "job": { "jobId": sub.job_id, "engine": req.engine.as_str(), "estSeconds": sub.est_seconds, "creditCost": SCENE_CREDITS },
+                "job": { "jobId": sub.public_id, "engine": req.engine.as_str(), "estSeconds": sub.est_seconds, "creditCost": SCENE_CREDITS },
                 "balance": balance.total,
                 "credits": balance.to_json(),
             }))
         }
         Err(err) => {
-            // Batas waktu saat mengirim: job mungkin tetap jalan di Nexabot; kredit tetap dikembalikan ke pengguna
+            // Batas waktu saat mengirim: job mungkin tetap jalan di penyedia; kredit tetap dikembalikan ke pengguna
             // (risiko biaya ditanggung kita, bukan pengguna).
             fail_and_refund(&state, job_id, user.id, &err.message).await?;
+            video_route::release_media(&state, job_id).await?;
             Err(err)
         }
     }
 }
 
-/// Simpan status terbaru dari Nexabot ke gen_jobs (gagal = kredit dikembalikan sekali). Video yang selesai di Nexabot
-/// tetap 'processing' (finished_at terisi) sampai watermark-nya dihapus oleh `watermark::worker`.
-async fn apply_status(state: &AppState, job_id: i64, user_id: i64, old_state: &str, refunded: bool, status: &Value) -> Result<(), sqlx::Error> {
-    let new_state = status["state"].as_str().unwrap_or("processing");
-    if new_state == old_state {
-        return Ok(());
-    }
-    if new_state == "failed" {
-        if !refunded {
-            fail_and_refund(state, job_id, user_id, status["error"].as_str().unwrap_or("gagal")).await?;
-        }
-        return Ok(());
-    }
-    if new_state == "done" {
-        let r = sqlx::query(
-            "UPDATE gen_jobs SET state = 'processing', finished_at = now() WHERE id = $1 AND state IN ('queued', 'processing') AND finished_at IS NULL",
-        )
-        .bind(job_id)
-        .execute(&state.db)
-        .await?;
-        if r.rows_affected() > 0 {
-            crate::watermark::wake();
-        }
-        return Ok(());
-    }
-    sqlx::query("UPDATE gen_jobs SET state = $2 WHERE id = $1 AND finished_at IS NULL").bind(job_id).bind(new_state).execute(&state.db).await?;
-    Ok(())
-}
-
 /// Batas umur baris job yang masih memakai ID sementara (`pending-…`). Lebih lama dari batas waktu kirim ke Nexabot
-/// (video 120 dtk, gambar pro 540 dtk), jadi baris seperti ini pasti terputus (mis. server restart saat deploy).
+/// (video 45 dtk + SnapGen 60 dtk, gambar pro 540 dtk), jadi baris seperti ini pasti terputus (mis. server restart saat deploy).
 const ORPHAN_VIDEO_MINUTES: i32 = 5;
 const ORPHAN_IMAGE_MINUTES: i32 = 15;
-
-#[derive(sqlx::FromRow)]
-struct ActiveRow {
-    id: i64,
-    user_id: i64,
-    engine: String,
-    upstream_id: String,
-    state: String,
-    refunded: bool,
-}
 
 /// Tandai gagal + kembalikan kredit untuk job yang tidak pernah sampai ke Nexabot.
 async fn fail_orphans(state: &AppState, user: Option<i64>) -> Result<usize, sqlx::Error> {
@@ -225,31 +183,7 @@ async fn fail_orphans(state: &AppState, user: Option<i64>) -> Result<usize, sqlx
     Ok(rows.len())
 }
 
-/// Cek ke Nexabot status video yang di database masih queued/processing, supaya status tetap benar walau browser
-/// pengguna sudah ditutup (biasanya status hanya diperbarui saat halaman Generate mengecek).
-async fn refresh_active(state: &AppState, user: Option<i64>, limit: i64) -> Result<(), sqlx::Error> {
-    let rows = sqlx::query_as::<_, ActiveRow>(
-        "SELECT id, user_id, engine, upstream_id, state, refunded FROM gen_jobs \
-         WHERE kind = 'video' AND state IN ('queued', 'processing') AND finished_at IS NULL AND upstream_id NOT LIKE 'pending-%' \
-         AND ($1::BIGINT IS NULL OR user_id = $1) \
-         AND created_at > now() - interval '6 hours' AND created_at < now() - interval '30 seconds' \
-         ORDER BY created_at LIMIT $2",
-    )
-    .bind(user)
-    .bind(limit)
-    .fetch_all(&state.db)
-    .await?;
-    for row in rows {
-        let Some(engine) = Engine::parse(&row.engine) else { continue };
-        match nexabot::job_status(state, engine, &row.upstream_id).await {
-            Ok(status) => apply_status(state, row.id, row.user_id, &row.state, row.refunded, &status).await?,
-            Err(err) => tracing::warn!(job = row.id, error = ?err.message, "cek status video berkala gagal"),
-        }
-    }
-    Ok(())
-}
-
-/// Tiap menit: bereskan job yang terputus dan perbarui status video yang masih berjalan.
+/// Tiap menit: bereskan job yang terputus dan buang salinan lama.
 pub async fn reconcile_loop(state: AppState) {
     if !state.cfg.generate_enabled() {
         return;
@@ -261,9 +195,6 @@ pub async fn reconcile_loop(state: AppState) {
             Ok(n) if n > 0 => tracing::warn!(jobs = n, "job terputus ditandai gagal, kredit dikembalikan"),
             Ok(_) => {}
             Err(err) => tracing::warn!(error = %err, "bereskan job terputus gagal"),
-        }
-        if let Err(err) = refresh_active(&state, None, 100).await {
-            tracing::warn!(error = %err, "cek video berjalan gagal");
         }
         // Salinan video (sudah tanpa watermark) dibuat oleh watermark::worker; di sini buang yang lewat 72 jam.
         match crate::files::purge(&state.db).await {
@@ -278,20 +209,29 @@ pub async fn reconcile_loop(state: AppState) {
 struct JobRow {
     id: i64,
     state: String,
-    refunded: bool,
+    error: Option<String>,
+    params: Option<Value>,
+    finished: bool,
+    snapgen_running: bool,
+    submitting: bool,
 }
 
 async fn owned_job(state: &AppState, user_id: i64, engine: Engine, upstream: &str) -> ApiResult<JobRow> {
     if !nexabot::valid_job_id(upstream) {
         return Err(AppError::bad_request("ID video tidak valid."));
     }
-    sqlx::query_as::<_, JobRow>("SELECT id, state, refunded FROM gen_jobs WHERE user_id = $1 AND engine = $2 AND upstream_id = $3")
-        .bind(user_id)
-        .bind(engine.as_str())
-        .bind(upstream)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| AppError::not_found("Video tidak ditemukan."))
+    sqlx::query_as::<_, JobRow>(
+        "SELECT j.id, j.state, j.error, j.params, j.finished_at IS NOT NULL AS finished, \
+                r.snapgen_ref IS NOT NULL AS snapgen_running, r.submitting_at IS NOT NULL AS submitting \
+         FROM gen_jobs j LEFT JOIN video_routes r ON r.job_id = j.id \
+         WHERE j.user_id = $1 AND j.engine = $2 AND j.upstream_id = $3",
+    )
+    .bind(user_id)
+    .bind(engine.as_str())
+    .bind(upstream)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::not_found("Video tidak ditemukan."))
 }
 
 pub async fn job_status(
@@ -303,33 +243,11 @@ pub async fn job_status(
     Ok(Json(json!({ "ok": true, "job": job_status_for(&state, user.id, engine, &id).await? })))
 }
 
-/// Status terbaru satu video milik pengguna (cache 3 detik), sekaligus disimpan ke gen_jobs.
+/// Status satu video milik pengguna, dari database (diperbarui `video_route::watcher` tiap 3 detik).
 pub(crate) async fn job_status_for(state: &AppState, user_id: i64, engine: Engine, id: &str) -> ApiResult<Value> {
     let job = owned_job(state, user_id, engine, id).await?;
-    let cache_key = format!("{}:{}", engine.as_str(), id);
-    if let Some((at, cached)) = state.job_cache.lock().unwrap_or_else(|e| e.into_inner()).get(&cache_key).cloned() {
-        if at.elapsed() < Duration::from_secs(3) {
-            return Ok(cached);
-        }
-    }
-    let mut status = nexabot::job_status(state, engine, id).await?;
-    apply_status(state, job.id, user_id, &job.state, job.refunded, &status).await?;
-    if status["state"] == "done" && job.state != "done" {
-        // Nexabot selesai, watermark sedang dihapus: pengguna baru melihat video setelah bersih.
-        let ready: bool = sqlx::query_scalar("SELECT state = 'done' FROM gen_jobs WHERE id = $1").bind(job.id).fetch_one(&state.db).await?;
-        if !ready {
-            status["state"] = json!("processing");
-            status["progress"] = json!("Menyiapkan video final…");
-        }
-    }
-    {
-        let mut cache = state.job_cache.lock().unwrap_or_else(|e| e.into_inner());
-        if cache.len() > 5000 {
-            cache.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(60));
-        }
-        cache.insert(cache_key, (Instant::now(), status.clone()));
-    }
-    Ok(status)
+    let progress = video_route::progress_text(job.snapgen_running, job.submitting, job.finished);
+    Ok(video_route::status_json(engine.as_str(), id, &job.state, progress, &job.params.unwrap_or_default(), job.error.as_deref()))
 }
 
 pub async fn job_file(
@@ -344,13 +262,13 @@ pub async fn job_file(
     if let Some(res) = crate::files::serve(&state, job.id, &headers).await? {
         return Ok(res);
     }
-    stream_video(&state, engine, &id, &headers).await
+    stream_video(&state, job.id, engine, &id, &headers).await
 }
 
-/// Teruskan file video dari Nexabot ke browser (mendukung Range supaya bisa di-seek). Dipakai juga oleh admin.
-pub async fn stream_video(state: &AppState, engine: Engine, id: &str, headers: &HeaderMap) -> ApiResult<Response> {
+/// Teruskan file video dari penyedianya ke browser (mendukung Range supaya bisa di-seek). Dipakai juga oleh admin.
+pub async fn stream_video(state: &AppState, job_id: i64, engine: Engine, id: &str, headers: &HeaderMap) -> ApiResult<Response> {
     let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
-    let upstream = nexabot::open_file(state, engine, id, range).await?;
+    let upstream = video_route::open_file(state, job_id, engine, id, range).await?;
     let status = if upstream.status().as_u16() == 206 { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK };
     let mut res = Response::builder()
         .status(status)
@@ -421,7 +339,15 @@ pub async fn generate_image(State(state): State<AppState>, CurrentUser(user): Cu
     let detail = JobDetail { prompt: &req.prompt, params: json!({ "aspect": req.aspect, "refs": req.images.len() }) };
     let job_id = reserve(&state, user.id, "image", purpose, engine, cost, detail).await?;
     let result = match route {
-        ImageRoute::Fast(aspect) => nexabot::image_fast(&state, &req.prompt, aspect).await,
+        ImageRoute::Fast(aspect) => match nexabot::image_fast(&state, &req.prompt, aspect).await {
+            // Jalur cepat Nexabot bermasalah: langsung SnapGen, supaya video yang menunggu bahan ini tidak ikut gagal.
+            Err(err) if err.message != nexabot::BLOCKED_MSG && snapgen::enabled(&state) => {
+                tracing::warn!(job = job_id, error = %err.message, "jalur cepat gagal, pindah ke snapgen");
+                sqlx::query("UPDATE gen_jobs SET engine = 'img-snapgen' WHERE id = $1").bind(job_id).execute(&state.db).await?;
+                snapgen::image(&state, &req.prompt, &req.aspect, &req.images).await
+            }
+            other => other,
+        },
         ImageRoute::Pro => nexabot::image_pro(&state, &req).await,
         ImageRoute::SnapGen => match snapgen::image(&state, &req.prompt, &req.aspect, &req.images).await {
             // Cadangan hanya tanpa foto acuan: dengan acuan, jalur cepat akan menghasilkan produk yang berbeda.

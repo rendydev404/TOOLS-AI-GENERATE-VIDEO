@@ -22,6 +22,7 @@ mod snapgen;
 mod payments;
 mod state;
 mod util;
+mod video_route;
 mod watermark;
 mod web;
 
@@ -207,7 +208,7 @@ async fn main() -> anyhow::Result<()> {
     let tracking = admin::load_tracking(&db).await?;
     admin::bootstrap_admins(&db, &cfg.admin_emails, &std::env::var("ADMIN_INITIAL_PASSWORD").unwrap_or_default()).await?;
 
-    let http = reqwest::Client::builder().user_agent("ugc-marketing-server").connect_timeout(Duration::from_secs(10)).build()?;
+    let http = reqwest::Client::builder().user_agent("ugc-marketing-server").connect_timeout(Duration::from_secs(5)).build()?;
     let director = director::DirectorHandle::spawn()?;
     tracing::info!("mesin director siap");
     let static_dir = cfg.static_dir.clone();
@@ -223,11 +224,19 @@ async fn main() -> anyhow::Result<()> {
         http,
         director,
         limiter: Arc::new(util::RateLimiter::new()),
-        job_cache: Arc::new(Mutex::new(Default::default())),
         packages: Arc::new(std::sync::RwLock::new(packages)),
         tracking: Arc::new(std::sync::RwLock::new(tracking)),
         nexabot_balance: Arc::new(Mutex::new(None)),
     };
+    if snapgen::enabled(&state) {
+        let s = state.clone();
+        tokio::spawn(async move {
+            match snapgen::balance(&s).await {
+                Some(credit) => tracing::info!(credit, "snapgen (cadangan video) siap"),
+                None => tracing::error!("snapgen tidak bisa dihubungi atau kuncinya salah: video tanpa cadangan"),
+            }
+        });
+    }
     // Render edit yang terputus karena restart/deploy: kredit dikembalikan.
     edit::recover(&state).await;
     tokio::spawn(async { edit::available().await });
@@ -235,6 +244,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(cleanup_loop(db));
     tokio::spawn(payments::reconcile_loop(state.clone()));
     tokio::spawn(generate::reconcile_loop(state.clone()));
+    tokio::spawn(video_route::watcher(state.clone()));
     tokio::spawn(watermark::worker(state.clone()));
     tokio::spawn(member::order_sync_loop(state.clone()));
     // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.

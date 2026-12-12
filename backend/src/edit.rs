@@ -796,7 +796,7 @@ async fn source_file(state: &AppState, user_id: i64, source: &str) -> Result<Pat
                 let _ = tokio::fs::remove_file(&tmp).await;
                 return Err(format!("video {source} sudah tidak tersedia (lewat 72 jam)."));
             };
-            let res = nexabot::open_file(state, engine, upstream, None).await.map_err(|_| format!("video {source} sudah tidak tersedia."))?;
+            let res = crate::video_route::open_file(state, job_id, engine, upstream, None).await.map_err(|_| format!("video {source} sudah tidak tersedia."))?;
             stream_to_file(res, &tmp).await?;
         }
         tokio::fs::rename(&tmp, &path).await.map_err(|_| "gagal menyimpan bahan.".to_string())?;

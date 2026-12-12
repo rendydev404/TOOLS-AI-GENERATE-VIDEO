@@ -264,7 +264,8 @@ fn job_path(engine: Engine, id: &str) -> String {
 // ---------------------------------------------------------------- Video
 
 /// Batas waktu kirim ke Nexabot. Dipakai juga generate.rs untuk menentukan kapan job tanpa ID dianggap terputus.
-pub const VIDEO_SUBMIT_TIMEOUT_SECS: u64 = 120;
+/// Singkat supaya cepat pindah ke penyedia cadangan (video_route.rs) bila Nexabot tidak menjawab.
+pub const VIDEO_SUBMIT_TIMEOUT_SECS: u64 = 45;
 pub const IMAGE_SUBMIT_TIMEOUT_SECS: u64 = 540;
 
 pub struct Submitted {
@@ -328,6 +329,8 @@ pub fn normalize_job(engine: Engine, id: &str, job: &Value) -> Value {
         "expiresAt": num("local_expires_at"),
     });
     if state == "failed" {
+        // Alasan asli hanya masuk log (untuk diagnosa), pengguna melihat pesan yang sudah dirapikan.
+        tracing::warn!(id, raw = job.get("error").and_then(|v| v.as_str()).unwrap_or_default(), "nexabot: job gagal");
         let (error, retryable) = friendly_failure(job.get("error").and_then(|v| v.as_str()).unwrap_or_default());
         out["error"] = json!(error);
         out["retryable"] = json!(retryable);
@@ -341,7 +344,7 @@ pub fn normalize_job(engine: Engine, id: &str, job: &Value) -> Value {
 }
 
 pub async fn job_status(state: &AppState, engine: Engine, id: &str) -> Result<Value, AppError> {
-    let data = call_json(state, reqwest::Method::GET, &job_path(engine, id), None, Duration::from_secs(20)).await?;
+    let data = call_json(state, reqwest::Method::GET, &job_path(engine, id), None, Duration::from_secs(10)).await?;
     let job = data.get("job").filter(|j| j.is_object()).ok_or_else(|| {
         AppError::new(StatusCode::BAD_GATEWAY, "Layanan AI tidak mengirim status video.").retryable()
     })?;
@@ -368,7 +371,7 @@ pub async fn open_file(state: &AppState, engine: Engine, id: &str, range: Option
     Ok(res)
 }
 
-fn is_valid_range(r: &str) -> bool {
+pub(crate) fn is_valid_range(r: &str) -> bool {
     r.strip_prefix("bytes=").is_some_and(|rest| {
         rest.split_once('-').is_some_and(|(a, b)| a.bytes().all(|c| c.is_ascii_digit()) && b.bytes().all(|c| c.is_ascii_digit()))
     })

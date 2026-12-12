@@ -362,6 +362,9 @@ async fn nexabot_balance(state: &AppState) -> Option<f64> {
     Some(v)
 }
 
+/// 1 kredit SnapGen dalam kredit Nexabot: $10 = 2.000 kredit SnapGen (±Rp82), 1 kredit Nexabot = Rp1.000.
+const SNAPGEN_CREDIT_IN_NEXABOT: f64 = 0.082;
+
 type DayRow = (NaiveDate, i64, i64, f64, i64, i64, i64, i64, f64);
 
 pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Query<OverviewQuery>) -> ApiResult<Json<Value>> {
@@ -383,9 +386,11 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
                  COUNT(*) FILTER (WHERE kind = 'video' AND state <> 'failed') AS videos, \
                  COUNT(*) FILTER (WHERE kind = 'image' AND state <> 'failed') AS images, \
                  COUNT(*) FILTER (WHERE state = 'failed') AS failed, \
-                 SUM(CASE WHEN state = 'failed' THEN 0 WHEN engine = 'omni' THEN $6 WHEN engine = 'veo' THEN $7 \
-                          WHEN engine = 'img-pro' THEN $8 WHEN engine = 'img-fast' THEN $9 ELSE 0 END)::FLOAT8 AS ai \
-               FROM gen_jobs WHERE created_at >= $3 GROUP BY 1) \
+                 SUM(CASE WHEN state = 'failed' THEN 0 WHEN engine = 'omni' AND r.nexabot_ref IS NULL AND r.snapgen_credits > 0 THEN 0 \
+                          WHEN engine = 'omni' THEN $6 WHEN engine = 'veo' THEN $7 \
+                          WHEN engine = 'img-pro' THEN $8 WHEN engine = 'img-fast' THEN $9 ELSE 0 END \
+                     + COALESCE(r.snapgen_credits, 0) * $10)::FLOAT8 AS ai \
+               FROM gen_jobs LEFT JOIN video_routes r ON r.job_id = gen_jobs.id WHERE created_at >= $3 GROUP BY 1) \
          SELECT days.day, COALESCE(o.orders, 0), COALESCE(o.revenue, 0), COALESCE(o.fees, 0), COALESCE(u.signups, 0), \
                 COALESCE(j.videos, 0), COALESCE(j.images, 0), COALESCE(j.failed, 0), COALESCE(j.ai, 0) \
          FROM days LEFT JOIN o USING (day) LEFT JOIN u USING (day) LEFT JOIN j USING (day) ORDER BY days.day",
@@ -399,6 +404,7 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
     .bind(p.cost_veo)
     .bind(p.cost_image)
     .bind(p.cost_image_fast)
+    .bind(SNAPGEN_CREDIT_IN_NEXABOT)
     .fetch_all(&state.db)
     .await?;
 
@@ -1055,7 +1061,7 @@ pub async fn job_file(State(state): State<AppState>, _a: AdminUser, Path(id): Pa
     if !nexabot::valid_job_id(&upstream) {
         return Err(AppError::not_found("Video tidak ditemukan."));
     }
-    crate::generate::stream_video(&state, engine, &upstream, &headers).await
+    crate::generate::stream_video(&state, id, engine, &upstream, &headers).await
 }
 
 // ---------------------------------------------------------------- Log aktivitas
