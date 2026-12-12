@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { GENRES } from '@shared/genres';
 import type { Project, ProjectStatus } from '@shared/types';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button, ProgressBar, SegmentedControl, StatusBadge, Tag } from '@/components/ui/Primitives';
@@ -55,7 +56,7 @@ export function ProjectsPage() {
   return (
     <AppShell
       actions={
-        <Button size="sm" icon={<Plus size={15} strokeWidth={2} />} onClick={() => navigate('/buat')}>
+        <Button size="sm" icon={<Plus size={15} strokeWidth={2} />} onClick={() => navigate('/mulai')}>
           Buat Video Baru
         </Button>
       }
@@ -102,7 +103,7 @@ export function ProjectsPage() {
           <CustomSearchBar
             value={search}
             onChange={setSearch}
-            placeholder="Cari nama produk..."
+            placeholder="Cari nama proyek..."
             className="w-full sm:w-64"
           />
         </div>
@@ -115,11 +116,11 @@ export function ProjectsPage() {
             </h2>
             <p className="mt-1 text-[13.5px] font-medium text-[var(--text-secondary)]">
               {projects.length === 0
-                ? 'Mulai buat proyek pertamamu lewat 5 langkah simpel.'
+                ? 'Mulai buat proyek pertamamu lewat 3 langkah simpel.'
                 : 'Coba ganti kata kunci pencarian atau filter di atas.'}
             </p>
             {projects.length === 0 && (
-              <Button className="mt-4" icon={<Plus size={15} />} onClick={() => navigate('/buat')}>
+              <Button className="mt-4" icon={<Plus size={15} />} onClick={() => navigate('/mulai')}>
                 Mulai Buat Video
               </Button>
             )}
@@ -140,6 +141,13 @@ export function ProjectsPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <Tag tone="accent">
+                          {p.answers.contentMode === 'marketing'
+                            ? 'Affiliate'
+                            : p.answers.genre && p.answers.genre !== 'bebas'
+                              ? `Bebas · ${GENRES[p.answers.genre].name}`
+                              : 'Bebas'}
+                        </Tag>
                         <Tag tone="brand">{p.pack?.bible.videoStyleName || p.templateName}</Tag>
                         <Tag>{p.answers.aspect}</Tag>
                       </div>
@@ -204,7 +212,7 @@ export function ProjectsPage() {
                       {p.name}
                     </Link>
 
-                    {p.pack?.bible.hookStrategyName && (
+                    {p.pack?.bible.hookStrategyName && !p.answers.genre && (
                       <div className="mt-1 text-[12.5px] font-semibold text-[var(--accent-fg)]">
                         Hook: {p.pack.bible.hookStrategyName}
                       </div>

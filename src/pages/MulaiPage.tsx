@@ -1,5 +1,6 @@
-// Halaman Mulai: alur terpandu affiliate. 1) pilih/buat avatar (foto orang, bukan teks) 2) pilih Generate Foto atau
-// Generate Video (naskah otomatis atau tulis sendiri). Panduan pop-up muncul sekali dan bisa dibuka lagi.
+// Halaman Mulai: pilih tipe video dulu. Affiliate = alur terpandu jualan: 1) pilih/buat avatar (foto orang, bukan teks)
+// 2) Generate Foto atau Generate Video. Bebas = pilih jenis cerita lalu lanjut ke /bebas, atau Text to Video.
+// Panduan pop-up muncul sekali dan bisa dibuka lagi.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Camera, Check, Clapperboard, HelpCircle, Loader2, RefreshCw, Sparkles, Type, UserRound } from 'lucide-react';
@@ -7,6 +8,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button, Chip, RadioOption, SegmentedControl, Tag } from '@/components/ui/Primitives';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { MulaiGuideModal, isMulaiGuideHidden } from '@/components/MulaiGuideModal';
+import { GenreGrid, VideoKindPicker, type VideoKind } from '@/components/VideoType';
 import { useApp } from '@/context/AppContext';
 import { useCreditUpdater } from '@/lib/session';
 import { usePhotoUrl } from '@/lib/photos';
@@ -272,7 +274,8 @@ export function MulaiPage() {
   const [picking, setPicking] = useState(!avatar);
   const [tab, setTab] = useState<PickTab>('siap');
   const [ownScript, setOwnScript] = useState(false);
-  const [format, setFormat] = useState<'ugc-affiliate' | 'drama-iklan' | 'drama-cerita'>('ugc-affiliate');
+  const [format, setFormat] = useState<'ugc-affiliate' | 'drama-iklan'>('ugc-affiliate');
+  const [kind, setKind] = useState<VideoKind>('affiliate');
   const picked = () => setPicking(false);
 
   return (
@@ -280,9 +283,9 @@ export function MulaiPage() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-[25px] font-bold text-[var(--text-primary)]">Mulai bikin konten affiliate</h1>
+            <h1 className="font-display text-[25px] font-bold text-[var(--text-primary)]">Mau bikin video apa?</h1>
             <p className="mt-1 text-[14px] font-medium text-[var(--text-secondary)]">
-              Pilih avatar dulu, lalu buat foto produk atau langsung video jualannya.
+              Pilih tipenya dulu: untuk jualan, atau bebas sesuai idemu.
             </p>
           </div>
           <Button variant="secondary" size="sm" icon={<HelpCircle size={15} />} onClick={() => setGuideOpen(true)}>
@@ -290,6 +293,10 @@ export function MulaiPage() {
           </Button>
         </div>
 
+        <VideoKindPicker value={kind} onChange={setKind} />
+
+        {kind === 'affiliate' && (
+        <>
         {/* 1. Avatar */}
         <section className="fx-card flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
@@ -355,7 +362,6 @@ export function MulaiPage() {
                   [
                     ['ugc-affiliate', 'Review UGC'],
                     ['drama-iklan', 'Drama iklan'],
-                    ['drama-cerita', 'Drama cerita'],
                   ] as const
                 ).map(([id, label]) => (
                   <Chip key={id} label={label} selected={format === id} onClick={() => setFormat(id)} />
@@ -374,16 +380,31 @@ export function MulaiPage() {
           </div>
         </section>
 
-        {/* Tanpa avatar: langsung dari teks */}
+        </>
+        )}
+
+        {kind === 'bebas' && (
+        <>
+        <section className="fx-card flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
+          <div>
+            <h2 className="text-[17px] font-bold text-[var(--text-primary)]">Pilih jenis ceritanya</h2>
+            <p className="mt-1 text-[13px] leading-snug text-[var(--text-secondary)]">
+              Setelah itu tulis idemu. Tokoh, adegan, dan dialognya disusun otomatis, 3 sampai 8 adegan.
+            </p>
+          </div>
+          <GenreGrid onChange={(g) => navigate(`/bebas?genre=${g}`)} />
+        </section>
+
+        {/* Satu adegan saja: langsung dari teks */}
         <section className="fx-card flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--state-active)] text-[var(--text-primary)]">
               <Type size={19} />
             </span>
             <div>
-              <div className="text-[15px] font-bold text-[var(--text-primary)]">Atau langsung dari teks: Text to Video</div>
+              <div className="text-[15px] font-bold text-[var(--text-primary)]">Cuma butuh satu adegan? Text to Video</div>
               <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
-                Ketik ide video (B-roll, pemandangan, adegan drama), langsung jadi tanpa avatar. 1 kredit per video.
+                Ketik videonya mau seperti apa, langsung jadi satu klip 5 sampai 15 detik. 1 kredit per video.
               </p>
             </div>
           </div>
@@ -391,6 +412,8 @@ export function MulaiPage() {
             Coba Text to Video
           </Button>
         </section>
+        </>
+        )}
       </div>
       <MulaiGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </AppShell>

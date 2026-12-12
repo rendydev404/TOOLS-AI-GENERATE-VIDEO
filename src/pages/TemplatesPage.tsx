@@ -27,7 +27,7 @@ export function TemplatesPage() {
             {templates.length} Format Alur Video Siap Pakai
           </h1>
           <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
-            Pilih format <strong>Konten Biasa (Kreator)</strong>, <strong>Soft Selling (Halus)</strong>, <strong>Hard Selling (Langsung)</strong>, atau <strong>Sinematik Produk</strong>.
+            Pilih format <strong>Video Bebas</strong>, <strong>Soft Selling (Halus)</strong>, <strong>Hard Selling (Langsung)</strong>, atau <strong>Sinematik Produk</strong>.
           </p>
         </div>
 
@@ -38,7 +38,7 @@ export function TemplatesPage() {
             { value: 'semua', label: 'Semua', count: templates.length },
             {
               value: 'creator',
-              label: 'Konten Biasa',
+              label: 'Video Bebas',
               count: templates.filter((t) => t.mode === 'creator').length,
             },
             {
@@ -95,7 +95,7 @@ export function TemplatesPage() {
                 <Button
                   size="sm"
                   iconRight={<ArrowRight size={14} />}
-                  onClick={() => navigate(`/buat?template=${tpl.id}`)}
+                  onClick={() => navigate(`${tpl.mode === 'creator' ? '/bebas' : '/buat'}?template=${tpl.id}`)}
                 >
                   Pakai Format Ini
                 </Button>

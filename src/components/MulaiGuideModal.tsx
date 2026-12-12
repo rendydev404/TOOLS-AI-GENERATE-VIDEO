@@ -1,7 +1,7 @@
-// Pop-up panduan alur affiliate di halaman Mulai. Muncul otomatis sekali; "Jangan tampilkan lagi" menyembunyikannya
+// Pop-up panduan alur di halaman Mulai. Muncul otomatis sekali; "Jangan tampilkan lagi" menyembunyikannya
 // untuk seterusnya, dan tombol "Panduan" di halaman Mulai bisa membukanya lagi kapan saja.
 import { useState } from 'react';
-import { Clapperboard, ImagePlus, PenLine, UserRound } from 'lucide-react';
+import { Clapperboard, ImagePlus, PenLine, Shapes, UserRound } from 'lucide-react';
 import { CustomModal } from '@/components/ui/CustomControls';
 import { Button } from '@/components/ui/Primitives';
 
@@ -26,26 +26,32 @@ function setMulaiGuideHidden(hidden: boolean) {
 
 const SLIDES = [
   {
+    icon: Shapes,
+    title: '1. Pilih tipe videonya',
+    body: 'Video Affiliate untuk jualan produk, jasa, atau aplikasi. Video Bebas untuk drama, horor, komedi, dongeng, edukasi, atau ide apa saja, cukup tulis ceritanya.',
+    note: 'Langkah berikutnya menjelaskan alur Video Affiliate.',
+  },
+  {
     icon: UserRound,
-    title: '1. Pilih atau buat avatar',
+    title: '2. Pilih atau buat avatar',
     body: 'Avatar adalah orang yang tampil di video. Pilih dari 10 avatar siap pakai (cewek atau cowok), buat avatar baru dengan AI, atau unggah fotomu sendiri.',
     note: 'Wajah avatar dipakai sama persis di semua adegan.',
   },
   {
     icon: ImagePlus,
-    title: '2. Mau foto atau video?',
+    title: '3. Mau foto atau video?',
     body: 'Pilih Generate Foto kalau mau foto produk yang lebih bagus ala studio. Pilih Generate Video kalau mau langsung bikin video jualan dengan avatar tadi.',
     note: 'Foto produk bisa dipakai lagi sebagai bahan video.',
   },
   {
     icon: PenLine,
-    title: '3. Naskah: otomatis atau tulis sendiri',
+    title: '4. Naskah: otomatis atau tulis sendiri',
     body: 'Biarkan sistem menuliskan naskah yang diucapkan avatar, atau tulis kalimatmu sendiri untuk tiap adegan.',
     note: 'Naskah sendiri dipakai apa adanya.',
   },
   {
     icon: Clapperboard,
-    title: '4. Generate, lalu unduh',
+    title: '5. Generate, lalu unduh',
     body: 'Sistem membuat gambar bahan dan video per adegan. Tinggal unduh hasilnya, lalu gabungkan di CapCut atau editor favoritmu.',
     note: 'Kalau generate gagal, kreditnya dikembalikan otomatis.',
   },

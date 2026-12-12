@@ -18,6 +18,7 @@ import {
   MODELS,
   VIDEO_STYLES,
 } from '@shared/director';
+import { FREE_TEMPLATE_ID } from '@shared/genres';
 import { getTemplateById, getTemplatesByMode } from '@shared/templates';
 import type {
   AspectRatio,
@@ -120,7 +121,8 @@ export function BatchPage() {
   const [contentMode, setContentMode] = useState<ContentMode>(brand.defaultContentMode ?? 'marketing');
   const [sellingStyle, setSellingStyle] = useState<SellingStyle>('soft');
   const templates = useMemo(
-    () => getTemplatesByMode(contentMode, contentMode === 'marketing' ? sellingStyle : undefined),
+    // "Ikuti Ideku" butuh ide cerita per video, jadi hanya ada di halaman Video Bebas.
+    () => getTemplatesByMode(contentMode, contentMode === 'marketing' ? sellingStyle : undefined).filter((t) => t.id !== FREE_TEMPLATE_ID),
     [contentMode, sellingStyle]
   );
   const [templateId, setTemplateId] = useState(
@@ -395,8 +397,8 @@ export function BatchPage() {
                 if (nextTpls[0]) setTemplateId(nextTpls[0].id);
               }}
               items={[
-                { value: 'marketing', label: 'Iklan Produk (UGC)' },
-                { value: 'creator', label: 'Konten Biasa (Kreator)' },
+                { value: 'marketing', label: 'Video Affiliate' },
+                { value: 'creator', label: 'Konten non-jualan' },
               ]}
             />
             {contentMode === 'marketing' && (

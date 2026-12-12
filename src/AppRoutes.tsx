@@ -69,7 +69,8 @@ export default function AppRoutes() {
         <Routes>
           <Route path="/mulai" element={<MulaiPage />} />
           <Route path="/teks-video" element={<TextToVideoPage />} />
-          <Route path="/buat" element={<WizardPage />} />
+          <Route path="/buat" element={<WizardPage key="affiliate" kind="affiliate" />} />
+          <Route path="/bebas" element={<WizardPage key="bebas" kind="bebas" />} />
           <Route path="/foto" element={<PhotoStudioPage />} />
           <Route path="/proyek" element={<ProjectsPage />} />
           <Route path="/proyek/:id" element={<ProjectDetailPage />} />

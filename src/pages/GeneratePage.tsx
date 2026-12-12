@@ -441,7 +441,7 @@ export function GeneratePage() {
         {plan.missingPhotos.length > 0 && (
           <Notice kind="warning" title="Foto belum ada di browser ini">
             {plan.notes.find((n) => n.startsWith('Unggah')) ?? 'Unggah foto yang dibutuhkan dulu.'} Buka{' '}
-            <Link to="/buat" className="text-[var(--accent-fg)] hover:underline">Buat Video</Link> dan unggah ulang fotonya.
+            <Link to={project?.pack?.bible.contentMode === 'creator' ? '/bebas' : '/buat'} className="text-[var(--accent-fg)] hover:underline">Buat Video</Link> dan unggah ulang fotonya.
           </Notice>
         )}
         {plan.notes.filter((n) => !n.startsWith('Unggah')).map((n) => (

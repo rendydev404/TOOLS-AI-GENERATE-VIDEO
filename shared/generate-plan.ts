@@ -7,7 +7,8 @@
 //  3. Adegan sambungan ("frames") -> Omni Flash sfv dengan start frame = frame terakhir video adegan sebelumnya,
 //     jadi wajib menunggu adegan sebelumnya selesai.
 import type { Answers, AssetId, Pack, Scene } from './types';
-import { bibleForScene } from './director';
+import { bibleForScene, isFilmStory, PHOTOREAL_STYLES, VIDEO_STYLES } from './director';
+import { GENRES } from './genres';
 import type { PhotoAnswers, PhotoAspect, PhotoPack } from './photo-director';
 import {
   NEXABOT_COST,
@@ -241,8 +242,10 @@ export interface GenPromptInput {
 }
 
 /** Rakit prompt generate ≤ GEN_PROMPT_MAX karakter. Dialog selalu utuh. */
-export function buildGenerationPrompt({ pack, scene, mode, voice, imageOrder, durationS }: GenPromptInput): string {
+export function buildGenerationPrompt(input: GenPromptInput): string {
+  const { pack, scene, mode, voice, imageOrder, durationS } = input;
   const b = bibleForScene(pack.bible, scene);
+  if (b.contentMode === 'creator') return buildStoryGenerationPrompt(input, b);
   const vertical = pack.settings.aspect === '9:16';
   const ref = (id: string) => {
     const i = imageOrder.indexOf(id);
@@ -303,6 +306,78 @@ export function buildGenerationPrompt({ pack, scene, mode, voice, imageOrder, du
   if (prompt.length <= GEN_PROMPT_MAX) return prompt;
   const minimal = [header, subject, speech, negatives].join(' ');
   return minimal.length <= GEN_PROMPT_MAX ? minimal : [subject, speech].join(' ').slice(0, GEN_PROMPT_MAX);
+}
+
+/**
+ * Video Bebas & konten biasa: tidak ada produk yang dipegang atau label yang dijaga. Gambar 'product' di sini adalah
+ * gambar tempat/suasana. Tokoh cerita berakting di dalam adegan; hanya jenis presenter yang bicara ke kamera.
+ */
+function buildStoryGenerationPrompt({ pack, scene, mode, voice, imageOrder, durationS }: GenPromptInput, b: Pack['bible']): string {
+  const ref = (id: string) => {
+    const i = mode === 'i2v' ? imageOrder.indexOf(id) : -1;
+    return i >= 0 ? `image ${i + 1}` : '';
+  };
+  const film = isFilmStory(b);
+  const photoreal = PHOTOREAL_STYLES.some((id) => VIDEO_STYLES[id].name === b.videoStyleName);
+  const ugc = b.videoStyleName === VIDEO_STYLES['real-ugc'].name;
+  const hasPerson = Boolean(b.characterName || b.characterLock || b.avatarFromPhoto);
+  const charRef = ref('character');
+  const placeRef = ref('product');
+  const others = clip(scene.others ?? '', 190);
+
+  const header = `${clip(firstClause(b.videoStyleLock) || 'Realistic video', 110)}${b.genre ? `, ${GENRES[b.genre].toneEn}` : ''}, ${
+    pack.settings.aspect === '9:16' ? 'vertical 9:16' : 'horizontal 16:9'
+  }, one continuous ${durationS}-second shot.`;
+
+  const subject: string[] = [];
+  if (mode === 'sfv') {
+    subject.push('Continue seamlessly from the start frame: same characters, outfits and place.');
+  } else {
+    if (hasPerson) {
+      subject.push(
+        charRef
+          ? `Main character from ${charRef} (same look, hairstyle and outfit).`
+          : `Main character: ${clip(b.characterLock || b.characterName || 'an everyday Indonesian person', 170)}.`
+      );
+    }
+    if (placeRef) subject.push(`Place and mood match ${placeRef}.`);
+  }
+  if (others) subject.push(`Also in the scene: ${others}.`);
+
+  const dialogue = clean(scene.dialogue);
+  const who = scene.speaker ? clip(scene.speaker, 60) : hasPerson ? 'the main character' : 'a person in the scene';
+  const Who = who.charAt(0).toUpperCase() + who.slice(1);
+  const timing = 'starting right away and finishing before the end';
+  const timbre = scene.speaker ? '' : clip(b.characterVoiceLock?.replace(/^consistent\s+/i, '') ?? '', 70, true);
+  const voiceNote = timbre ? ` (${timbre})` : '';
+  let speech: string;
+  if (!dialogue || voice === 'none') {
+    speech = 'No speech; natural ambient sound only.';
+  } else if (voice === 'narasi' || !hasPerson) {
+    speech = `Nobody on screen speaks. Off-screen Indonesian storyteller voice-over, warm and expressive, ${timing}: "${dialogue}"`;
+  } else if (film) {
+    speech = `${Who} says in natural Indonesian${voiceNote}, acting in the moment and never looking at the camera, accurate lip sync, ${timing}: "${dialogue}"`;
+  } else {
+    speech = `${Who} looks into the lens and speaks casual Indonesian${voiceNote} with accurate lip sync, ${timing}: "${dialogue}"`;
+  }
+
+  const sound = ugc ? 'Phone-mic sound with soft room tone, no loud music.' : scene.sfx ? `Sound: ${clip(scene.sfx, 80)}.` : '';
+  const negatives = `No subtitles, captions or on-screen text. ${photoreal ? 'Avoid CGI look, warped hands.' : 'Keep the same art style throughout.'}`;
+
+  // Cerita bertumpu pada aksi: aksi dapat ruang lebih dulu, lalu latar & kamera.
+  let room = GEN_PROMPT_MAX - [header, ...subject, speech, sound, negatives].filter(Boolean).join(' ').length - 2;
+  const actionText = clip(plainAction(scene.actionEn, charRef ? b.characterName : undefined), Math.min(360, Math.max(0, room - 4)));
+  const action = actionText
+    ? `${actionText.replace(/(^|[.!?]\s+)?\bthe person\b/gi, (_, start?: string) => (start !== undefined ? `${start}The main character` : 'the main character'))}.`
+    : '';
+  room -= action ? action.length + 1 : 0;
+  const settingText = room >= 42 ? clip([b.setting, b.lighting].filter(Boolean).join(', '), Math.min(170, room - 12), true) : '';
+  const setting = settingText ? `Setting: ${settingText}.` : '';
+
+  const prompt = [header, ...subject, action, speech, setting, sound, negatives].filter(Boolean).join(' ');
+  if (prompt.length <= GEN_PROMPT_MAX) return prompt;
+  const minimal = [header, ...subject, speech, negatives].join(' ');
+  return minimal.length <= GEN_PROMPT_MAX ? minimal : [subject[0] ?? '', speech].join(' ').trim().slice(0, GEN_PROMPT_MAX);
 }
 
 /** Ubah Pack (prompt video yang sudah jadi) menjadi rencana generate yang urut dan siap dijalankan. */
@@ -366,7 +441,7 @@ export function buildVideoGenerationPlan(pack: Pack, answers: Answers, opts: Vid
   }
   if (missing.size) {
     notes.push(
-      `Unggah dulu ${[...missing].map((m) => (m === 'avatar' ? 'foto avatar' : m === 'product' ? 'foto produk' : `foto produk ${itemNumber(m)}`)).join(' dan ')} sebelum mulai.`
+      `Unggah dulu ${[...missing].map((m) => (m === 'avatar' ? 'foto avatar' : m === 'product' ? (pack.bible.contentMode === 'creator' ? 'gambar acuan' : 'foto produk') : `foto produk ${itemNumber(m)}`)).join(' dan ')} sebelum mulai.`
     );
   }
 

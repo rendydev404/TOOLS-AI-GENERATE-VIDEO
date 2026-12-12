@@ -3365,5 +3365,173 @@
         ]
       }
     }
+  },
+  {
+    "id": "cerita-bebas",
+    "mode": "creator",
+    "name": "Ikuti Ideku",
+    "description": "Adegan disusun langsung dari ide yang kamu tulis: drama, horor, komedi, dongeng, atau apa saja.",
+    "category": "Bebas",
+    "badge": "Baru · Bebas",
+    "available": true,
+    "art": "tpl-story",
+    "cast": "product",
+    "ownHook": true,
+    "roles": [
+      {
+        "role": "cb_buka",
+        "label": "Pembuka",
+        "art": "hook",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, entering right in the middle of the moment: {beat}",
+        "shot": "cinematic medium shot, 35mm lens",
+        "camera": "slow push-in",
+        "cameraId": "Push-in",
+        "sfx": "natural ambience of the place"
+      },
+      {
+        "role": "cb_awal",
+        "label": "Awal Cerita",
+        "art": "tpl-story",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}: {beat}",
+        "shot": "wide establishing shot, 28mm lens",
+        "camera": "gentle tracking shot",
+        "cameraId": "Tracking",
+        "sfx": "natural ambience of the place"
+      },
+      {
+        "role": "cb_kembang",
+        "label": "Cerita Berkembang",
+        "art": "tpl-story",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, the story moving forward: {beat}",
+        "shot": "medium shot, 40mm lens",
+        "camera": "gentle handheld follow",
+        "cameraId": "Handheld",
+        "sfx": "natural ambience with small movement sounds"
+      },
+      {
+        "role": "cb_masalah",
+        "label": "Ada yang Terjadi",
+        "art": "hook",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, something changes: {beat}",
+        "shot": "medium close-up, 50mm lens",
+        "camera": "slow push-in",
+        "cameraId": "Push-in",
+        "sfx": "ambience drops quieter"
+      },
+      {
+        "role": "cb_naik",
+        "label": "Makin Seru",
+        "art": "hook",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, the stakes rising: {beat}",
+        "shot": "handheld medium close-up, 50mm lens",
+        "camera": "restless handheld movement",
+        "cameraId": "Handheld",
+        "sfx": "rising ambience"
+      },
+      {
+        "role": "cb_puncak",
+        "label": "Puncak",
+        "art": "hook",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, the strongest moment of the story: {beat}",
+        "shot": "close-up, 85mm lens, shallow depth of field",
+        "camera": "slow orbit",
+        "cameraId": "Orbit",
+        "sfx": "a single accent sound, then quiet"
+      },
+      {
+        "role": "cb_reda",
+        "label": "Setelahnya",
+        "art": "manfaat",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, the moment right after: {beat}",
+        "shot": "medium shot, 40mm lens",
+        "camera": "static locked-off shot",
+        "cameraId": "Statis",
+        "sfx": "calm ambience"
+      },
+      {
+        "role": "cb_tutup",
+        "label": "Penutup",
+        "art": "ajakan",
+        "descId": "{beat_id}",
+        "action": "{beat_subject} in {setting}, the closing image: {beat}",
+        "shot": "medium wide shot, 35mm lens",
+        "camera": "slow pull-back",
+        "cameraId": "Pull-back",
+        "sfx": "ambience settling"
+      }
+    ],
+    "plans": {
+      "15": {
+        "roles": [
+          "cb_buka",
+          "cb_puncak",
+          "cb_tutup"
+        ],
+        "durations": [
+          5,
+          5,
+          5
+        ]
+      },
+      "20": {
+        "roles": [
+          "cb_buka",
+          "cb_masalah",
+          "cb_puncak",
+          "cb_tutup"
+        ],
+        "durations": [
+          5,
+          5,
+          5,
+          5
+        ]
+      },
+      "30": {
+        "roles": [
+          "cb_buka",
+          "cb_kembang",
+          "cb_masalah",
+          "cb_puncak",
+          "cb_tutup"
+        ],
+        "durations": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ]
+      },
+      "60": {
+        "roles": [
+          "cb_buka",
+          "cb_awal",
+          "cb_kembang",
+          "cb_masalah",
+          "cb_naik",
+          "cb_puncak",
+          "cb_reda",
+          "cb_tutup"
+        ],
+        "durations": [
+          7,
+          8,
+          7,
+          8,
+          7,
+          8,
+          7,
+          8
+        ]
+      }
+    }
   }
 ]

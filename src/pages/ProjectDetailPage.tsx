@@ -174,16 +174,19 @@ export function ProjectDetailPage() {
 
   const handleAddScene = () => {
     const last = pack.scenes[pack.scenes.length - 1];
+    const story = pack.bible.contentMode === 'creator';
     const newScene: Scene = {
       id: `sc-${Date.now().toString(36)}`,
       idx: pack.scenes.length,
       role: 'detail',
       label: `Adegan ${pack.scenes.length + 1}`,
       art: 'produk',
-      description: `Close-up tambahan produk ${project.answers.product}.`,
-      actionEn: `clean close-up showcase of ${project.answers.product} highlighting fine details and craftsmanship`,
+      description: story ? 'Lanjutan cerita dari adegan sebelumnya.' : `Close-up tambahan produk ${project.answers.product}.`,
+      actionEn: story
+        ? 'the story continues directly from the previous scene with one small new action'
+        : `clean close-up showcase of ${project.answers.product} highlighting fine details and craftsmanship`,
       prompt: '',
-      shot: 'macro close-up, 85mm lens, shallow depth of field',
+      shot: story ? 'medium shot, 40mm lens' : 'macro close-up, 85mm lens, shallow depth of field',
       camera: 'slow push-in',
       cameraId: 'Push-in',
       durationS: 5,
@@ -371,7 +374,11 @@ export function ProjectDetailPage() {
                 {episode && <Tag tone="accent">Seri · Part {episode.number}</Tag>}
                 <Tag tone="brand">{pack.bible.videoStyleName || 'Realistis'}</Tag>
                 {pack.bible.characterLock ? (
-                  <Tag tone="success">Karakter: {pack.bible.characterName || 'Terkunci'}</Tag>
+                  <Tag tone="success">
+                    {pack.bible.genre && pack.bible.characterName === 'Karakter Utama'
+                      ? 'Tokoh dari ceritamu'
+                      : `Karakter: ${pack.bible.characterName || 'Terkunci'}`}
+                  </Tag>
                 ) : (
                   <Tag>Tanpa Karakter</Tag>
                 )}

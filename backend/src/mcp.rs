@@ -26,8 +26,13 @@ const MAX_WAIT_SECS: u64 = 45;
 const MAX_REFS: usize = 5;
 const REF_MAX_BYTES: usize = 4 * 1024 * 1024;
 
-const INSTRUCTIONS: &str = "Video Jualan makes short AI promo videos for products (UGC / affiliate style, Indonesian market) \
-and charges the user's Video Jualan credits: 1 credit per video, refunded automatically if generation fails.
+const INSTRUCTIONS: &str = "Video Jualan makes short AI videos for the Indonesian market and charges the user's Video Jualan credits: 1 credit per video, refunded automatically if generation fails.
+
+Two kinds of video:
+- Affiliate: UGC-style promo videos that sell a product, service or app.
+- Free (\"Video Bebas\"): anything that is not an ad, such as drama, horror, comedy, children's stories, education, motivation or \
+cinematic scenes. Never add a product, promo or call to buy to these.
+If the request doesn't make the kind clear, ask.
 
 Workflow:
 1. If unsure the user has credits, call cek_saldo.
@@ -37,7 +42,8 @@ a short plan (what happens in the shot, the spoken line, aspect ratio, duration)
 4. Call cek_video with wait_seconds=45, repeating until state is done or failed. Each call already waits on the server, so \
 don't call it in a tight loop.
 5. Give the user the watch/download link (valid 72 hours, ask them to download it).
-For a multi-scene ad, make one video per scene (each costs 1 credit). Reply in the user's language (usually Indonesian).
+For a multi-scene ad or story, make one video per scene (each costs 1 credit), repeat the exact same description of every \
+character and place in each prompt so they stay consistent, then join the scenes with edit_video. Reply in the user's language (usually Indonesian).
 
 Editing (like a video editor, done on the server; there is no editing screen for the user, you are the editor):
 - edit_video renders a timeline: join and trim clips, transitions, speed, colour filters, zoom, image and solid-colour clips, \
@@ -52,18 +58,21 @@ something is off, fix the timeline and render again.
 music at volume 0.2-0.4 with duck=true so it dips under speech. Use layers for picture-in-picture, reaction videos, \
 split-screen comparisons (before/after) and green-screen cut-outs.";
 
-const BUAT_VIDEO_DESC: &str = "Start generating ONE short AI video (one continuous shot, 3-15 s) from a text prompt, optionally \
-with reference photos of the product and/or a person. Costs 1 Video Jualan credit (refunded automatically if it fails). Returns \
+const BUAT_VIDEO_DESC: &str = "Start generating ONE short AI video (one continuous shot, 3-15 s) from a text prompt, for \
+selling a product or for any free story, optionally with reference photos of the product, a person and/or a place. Costs 1 Video Jualan credit (refunded automatically if it fails). Returns \
 video_id immediately; then call cek_video.
 
 How to write the prompt (English, max 1000 characters; the model weighs the beginning most, so essentials first):
 1. Format & style, e.g. 'Casual unedited vertical 9:16 smartphone UGC video, one continuous 8-second shot.'
-2. Subject: who + product, e.g. 'A friendly Indonesian woman in her 20s holds a jar of spicy cassava chips, label facing the camera.' \
+2. Subject. Affiliate: who + product, e.g. 'A friendly Indonesian woman in her 20s holds a jar of spicy cassava chips, label facing the camera.' \
 With reference photos, refer to them by order: 'The person from image 1 (same face and outfit) holds the product from image 2 exactly as shown.'
+Free video: the characters (age, hair, clothes with colors) and the place; no product.
 3. Action: one simple continuous action (taste, show, apply, unbox...).
 4. Speech: 'She looks into the lens and speaks casual Indonesian with accurate lip sync, starting right away and finishing before the end: \"<line in Indonesian>\"'. \
-Keep the line to about 2.5 words per second of video (8 s = about 18 words). Or: 'No speech; natural ambient sound only.'
-5. Setting and light in a few words, then: 'No subtitles, captions or on-screen text; the product label stays exactly as printed. Avoid CGI look, warped hands.'";
+Keep the line to about 2.5 words per second of video (8 s = about 18 words). In drama, horror or comedy the characters act and talk to each other instead: 'The mother says in natural \
+Indonesian, never looking at the camera, accurate lip sync: \"...\"'. Or: 'No speech; natural ambient sound only.'
+5. Setting and light in a few words, then: 'No subtitles, captions or on-screen text. Avoid warped hands.' For products add: 'the product \
+label stays exactly as printed.' For realistic videos add: 'Avoid CGI look.'";
 
 fn tools() -> Value {
     json!([
@@ -464,7 +473,7 @@ async fn handle_message(state: &AppState, user: &User, msg: &Value) -> Option<Va
                     "name": "video-jualan",
                     "title": "Video Jualan",
                     "version": env!("CARGO_PKG_VERSION"),
-                    "description": "Bikin & edit video jualan AI (UGC/affiliate) langsung dari chat.",
+                    "description": "Bikin & edit video AI langsung dari chat: video affiliate/jualan atau video bebas (drama, horor, komedi, dongeng, dll).",
                     "websiteUrl": state.cfg.app_url,
                     "icons": server_icons(state),
                 },

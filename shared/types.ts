@@ -1,4 +1,9 @@
 export type ContentMode = 'creator' | 'marketing';
+/**
+ * Jenis cerita untuk tipe Video Bebas (contentMode 'creator' yang dibuat dari halaman /bebas).
+ * Kosong = Video Affiliate, atau konten biasa dari proyek lama.
+ */
+export type GenreId = 'drama' | 'horor' | 'komedi' | 'dongeng' | 'edukasi' | 'motivasi' | 'sinematik' | 'bebas';
 /** 'sinematik' = iklan produk ala iklan TV dari foto produk asli, tanpa presenter. */
 export type SellingStyle = 'soft' | 'hard' | 'sinematik';
 export type QualityTier = 'hemat' | 'seimbang' | 'terbaik';
@@ -94,6 +99,10 @@ export interface SceneScript {
 export interface Answers {
   contentMode?: ContentMode;
   sellingStyle?: SellingStyle;
+  /** Video Bebas: jenis cerita. Idenya ada di `story`, judulnya di `product` (boleh kosong, diambil dari ide). */
+  genre?: GenreId;
+  /** Video Bebas: tokoh selain tokoh utama, ditulis bebas oleh pengguna. */
+  otherCharacters?: string;
   product: string;
   category?: string;
   hasPhoto: boolean;
@@ -158,6 +167,8 @@ export interface EpisodeInfo {
 export interface Bible {
   contentMode: ContentMode;
   sellingStyle?: SellingStyle;
+  /** Video Bebas: jenis cerita, menentukan cara tokoh bicara & nada adegan. */
+  genre?: GenreId;
   product: string;
   productLock: string;
   characterName?: string;
@@ -222,6 +233,10 @@ export interface Scene {
   credits: number;
   tips: string[];
   sfx: string;
+  /** Video Bebas: penampilan tokoh lain yang terlihat di adegan ini (English). Kosong = hanya tokoh utama. */
+  others?: string;
+  /** Video Bebas: yang mengucapkan dialog bila bukan tokoh utama, mis. "the mother". */
+  speaker?: string;
   /** Try-on: produk yang dipakai di adegan ini (n = urutan produk, mulai 1). Tanpa ini = produk utama. */
   wearItem?: { product: string; slot: WearSlot; n: number };
 }

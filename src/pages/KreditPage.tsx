@@ -296,7 +296,7 @@ function BalanceCard({ user, sceneCredits, photoCredits }: { user: SessionUser; 
         <div className="mt-6 flex flex-wrap gap-2 md:mt-auto md:pt-6">
           {user.hasAccess && c.balance > 0 && (
             <Link
-              to="/buat"
+              to="/mulai"
               className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 text-[14px] font-medium text-[var(--text-on-brand)] transition-colors hover:bg-[var(--brand-hover)]"
             >
               <Wand2 size={16} /> Bikin video
@@ -536,7 +536,7 @@ export function KreditPage() {
           </Link>
           <div className="flex items-center gap-2">
             {user.hasAccess && (
-              <Link to="/buat" className="hidden h-9 items-center gap-1.5 rounded-full px-4 text-[14px] text-[var(--text-secondary)] hover:bg-[var(--state-hover)] sm:inline-flex">
+              <Link to="/mulai" className="hidden h-9 items-center gap-1.5 rounded-full px-4 text-[14px] text-[var(--text-secondary)] hover:bg-[var(--state-hover)] sm:inline-flex">
                 Buka alat <ArrowRight size={15} />
               </Link>
             )}

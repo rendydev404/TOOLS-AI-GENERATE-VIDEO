@@ -35,11 +35,11 @@ const BASE_ANSWERS: Answers = {
 };
 
 describe('Rangkai Director Engine', () => {
-  it('generates complete offline prompt packs for all 20 templates (6 Creator + 4 Soft + 4 Hard + 2 Sinematik + 2 Try-On + 2 Drama) across 15s, 20s, 30s, and 60s', () => {
+  it('generates complete offline prompt packs for all 21 templates (6 Creator + 1 Bebas + 4 Soft + 4 Hard + 2 Sinematik + 2 Try-On + 2 Drama) across 15s, 20s, 30s, and 60s', () => {
     const templates = getAllTemplates();
-    expect(templates.length).toBe(20);
+    expect(templates.length).toBe(21);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'sinematik').length).toBe(2);
-    expect(templates.filter((t) => t.mode === 'creator' && t.category !== 'Drama').length).toBe(6);
+    expect(templates.filter((t) => t.mode === 'creator' && t.category !== 'Drama' && t.category !== 'Bebas').length).toBe(6);
     expect(templates.filter((t) => t.category === 'Drama').map((t) => t.id).sort()).toEqual(['drama-cerita', 'drama-iklan']);
     expect(templates.filter((t) => t.mode === 'marketing' && t.sellingStyle === 'soft' && !t.tryOn && t.category !== 'Drama').length).toBe(4);
     expect(templates.filter((t) => t.tryOn).map((t) => t.tryOn).sort()).toEqual(['haul', 'outfit-check']);
@@ -244,7 +244,8 @@ describe('Rangkai Director Engine', () => {
   it('enforces rich 8-second spoken scripts and position-aware opening/closing tone cues across every scene', () => {
     // Sinematik templates use product-commercial pacing; they are covered in their own describe block.
     // Try-On Haul disusun per produk (bukan per durasi); diuji di tests/tryon.test.ts.
-    const templates = getAllTemplates().filter((t) => t.sellingStyle !== 'sinematik' && t.tryOn !== 'haul');
+    // Ikuti Ideku (Video Bebas) disusun dari ide pengguna; diuji di tests/free-video.test.ts.
+    const templates = getAllTemplates().filter((t) => t.sellingStyle !== 'sinematik' && t.tryOn !== 'haul' && t.category !== 'Bebas');
     const emojiRegex = /[\p{Extended_Pictographic}\uFE0F]/u;
 
     for (const tpl of templates) {

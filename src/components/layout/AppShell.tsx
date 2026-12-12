@@ -9,6 +9,7 @@ import {
   Folder,
   LogOut,
   PlugZap,
+  ShoppingBag,
   SlidersHorizontal,
   Sparkles,
   Type,
@@ -21,10 +22,11 @@ import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 
 const FLOW_URL = 'https://flow.google.com/?hl=en';
 
-// Mulai = alur terpandu affiliate (avatar -> foto/video). Di HP menggantikan "Buat" supaya tetap 6 ikon.
+// Dua tipe video: Affiliate (jualan) & Bebas (drama, horor, dll). Di HP keduanya dipilih dari Mulai supaya tetap 6 ikon.
 const NAV_ITEMS = [
   { to: '/mulai', label: 'Mulai', mobileLabel: 'Mulai', icon: Sparkles, exact: false },
-  { to: '/buat', label: 'Buat Video', mobileLabel: 'Buat', icon: Clapperboard, exact: true, mobileHidden: true },
+  { to: '/buat', label: 'Video Affiliate', mobileLabel: 'Affiliate', icon: ShoppingBag, exact: true, mobileHidden: true },
+  { to: '/bebas', label: 'Video Bebas', mobileLabel: 'Bebas', icon: Clapperboard, exact: false, mobileHidden: true },
   { to: '/teks-video', label: 'Text to Video', mobileLabel: 'Teks', icon: Type, exact: false, mobileHidden: true },
   { to: '/foto', label: 'Foto Produk', mobileLabel: 'Foto', icon: Camera, exact: false },
   { to: '/proyek', label: 'Proyek Saya', mobileLabel: 'Proyek', icon: Folder, exact: false },
@@ -42,7 +44,7 @@ const NAV_ITEMS = [
 
 // Item navigasi bergaya sidebar Google Flow: tinggi 48px, sudut 16px, sorotan abu saat aktif.
 const navItemClass = (active: boolean) =>
-  `flex h-12 items-center gap-3.5 rounded-2xl px-4 text-[15px] transition-colors ${
+  `flex h-12 shrink-0 items-center gap-3.5 rounded-2xl px-4 text-[15px] transition-colors ${
     active
       ? 'bg-[var(--state-active)] text-[var(--text-primary)]'
       : 'text-[var(--text-primary)] hover:bg-[var(--state-hover)]'
@@ -87,11 +89,11 @@ export function AppShell({
               <div className="font-display text-[16px] font-medium leading-none text-[var(--text-primary)]">
                 Video Jualan
               </div>
-              <div className="mt-1 text-[11.5px] leading-none text-[var(--text-tertiary)]">Video iklan AI</div>
+              <div className="mt-1 text-[11.5px] leading-none text-[var(--text-tertiary)]">Affiliate & video bebas</div>
             </div>
           </Link>
 
-          <nav className="mt-5 flex flex-col gap-1" aria-label="Menu Utama">
+          <nav className="mt-5 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label="Menu Utama">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isNavActive(item.to, item.exact);

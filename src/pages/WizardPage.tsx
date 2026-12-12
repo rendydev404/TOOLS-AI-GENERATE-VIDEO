@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,8 +31,6 @@ import { TutorialVideoCard } from '@/components/ui/TutorialVideoCard';
 import {
   buildCustomCharacterLock,
   CHARACTERS,
-  CREATOR_ANGLE_SUGGESTIONS,
-  CREATOR_CTA_SUGGESTIONS,
   CINEMATIC_CTA_SUGGESTIONS,
   generateOfflinePack,
   HARD_SELLING_CTA_SUGGESTIONS,
@@ -53,6 +51,7 @@ import {
   getTemplateById,
   getTemplatesByMode,
 } from '@shared/templates';
+import { FREE_TEMPLATE_ID, GENRES, isGenreId, titleFromIdea } from '@shared/genres';
 import type {
   Answers,
   AvatarGender,
@@ -62,6 +61,7 @@ import type {
   CastChoice,
   ContentMode,
   DurationChoice,
+  GenreId,
   HookStrategyId,
   MusicChoice,
   Project,
@@ -87,6 +87,7 @@ import {
   Tag,
 } from '@/components/ui/Primitives';
 import { CustomModal, CustomSelect } from '@/components/ui/CustomControls';
+import { FreeIdeaStep, VIDEO_KIND_PATH, VideoKindPicker, type VideoKind } from '@/components/VideoType';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { TryOnItemsEditor } from '@/components/TryOnItemsEditor';
 import { getCurrentAvatar } from '@/lib/avatar';
@@ -119,6 +120,18 @@ const VIDEO_STYLE_ORDER: VideoStyleId[] = [
   'animasi-2d',
   'clay-stopmotion',
   'miniatur-diorama',
+  'iklan-studio',
+];
+
+/** Video Bebas: gaya film & animasi dulu, gaya jualan (rekaman HP, iklan TV) di akhir. */
+const FREE_STYLE_ORDER: VideoStyleId[] = [
+  'real-live',
+  'kartun-3d',
+  'animasi-2d',
+  'clay-stopmotion',
+  'minecraft-voxel',
+  'miniatur-diorama',
+  'real-ugc',
   'iklan-studio',
 ];
 
@@ -166,7 +179,28 @@ const UGC_DEFAULTS: Partial<Answers> = {
   music: 'santai',
 };
 
-export function WizardPage() {
+/** Template lama (konten non-jualan) -> jenis cerita yang paling dekat. */
+const TEMPLATE_GENRE: Record<string, GenreId> = {
+  'drama-cerita': 'drama',
+  'pov-relatable': 'komedi',
+  'edukasi-tips': 'edukasi',
+  'listicle-langkah': 'edukasi',
+  'opini-insight': 'edukasi',
+  'showcase-sinematik': 'sinematik',
+};
+
+/** /buat = Video Affiliate, /bebas = Video Bebas. Tautan lama (draf/template) diarahkan ke tipe yang sesuai. */
+export function WizardPage({ kind }: { kind: VideoKind }) {
+  const [searchParams] = useSearchParams();
+  const { projects } = useApp();
+  const draft = projects.find((p) => p.id === searchParams.get('draft'));
+  const mode = draft?.answers.contentMode ?? getTemplateById(draft?.templateId ?? searchParams.get('template') ?? '')?.mode;
+  const actual: VideoKind = mode ? (mode === 'marketing' ? 'affiliate' : 'bebas') : kind;
+  if (actual !== kind) return <Navigate to={`${VIDEO_KIND_PATH[actual]}?${searchParams.toString()}`} replace />;
+  return <Wizard kind={kind} />;
+}
+
+function Wizard({ kind }: { kind: VideoKind }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const {
@@ -204,15 +238,19 @@ export function WizardPage() {
   const [templateId, setTemplateId] = useState<string>(() => {
     if (existingDraft) return existingDraft.templateId;
     if (initialTemplateObj) return initialTemplateObj.id;
-    // Default: iklan produk gaya UGC (review jujur affiliate).
-    return brand.defaultContentMode === 'creator' ? 'storytelling-konten' : 'ugc-affiliate';
+    return kind === 'bebas' ? FREE_TEMPLATE_ID : 'ugc-affiliate';
   });
 
   const [answers, setAnswers] = useState<Answers>(() => {
-    if (existingDraft) return existingDraft.answers;
-    const startMode: ContentMode =
-      initialTemplateObj?.mode ?? brand.defaultContentMode ?? 'marketing';
-    const isMkt = startMode === 'marketing';
+    if (existingDraft) {
+      const d = existingDraft.answers;
+      if (kind === 'affiliate' || d.genre) return d;
+      return { ...d, genre: TEMPLATE_GENRE[existingDraft.templateId] ?? 'bebas', story: d.story || d.product };
+    }
+    const isMkt = kind === 'affiliate';
+    const startMode: ContentMode = isMkt ? 'marketing' : 'creator';
+    const genreParam = searchParams.get('genre');
+    const startGenre: GenreId = isGenreId(genreParam) ? genreParam : TEMPLATE_GENRE[initialTemplateObj?.id ?? ''] ?? 'drama';
     const startSelling: SellingStyle = initialTemplateObj?.sellingStyle ?? 'soft';
     const startCinematic = isMkt && startSelling === 'sinematik';
     return {
@@ -226,14 +264,10 @@ export function WizardPage() {
         ? { productUse: 'wear' as const, wearSlot: prefillWear }
         : {}),
       productLockCustom: '',
-      advantages: isMkt
-        ? ['Praktis & cepat', 'Mudah dipakai']
-        : ['Fakta jarang diketahui', 'Penjelasan simpel'],
-      cta: isMkt
-        ? defaultCtaFor(startSelling)
-        : brand.defaultCta || 'Menurut kamu gimana? Tulis di kolom komentar',
+      advantages: isMkt ? ['Praktis & cepat', 'Mudah dipakai'] : [],
+      cta: isMkt ? defaultCtaFor(startSelling) : '',
       story: '',
-      videoStyle: brand.defaultVideoStyle || (isMkt ? 'real-ugc' : 'kartun-3d'),
+      videoStyle: brand.defaultVideoStyle || 'real-ugc',
       hookStyle: brand.defaultHookStyle || 'rahasia-pov',
       customHookLine: '',
       vibe: brand.defaultVibe || 'minimalis',
@@ -250,6 +284,8 @@ export function WizardPage() {
       seriesTitle: '',
       episodeGoal: '',
       ...(startCinematic ? CINEMATIC_DEFAULTS : {}),
+      // Video Bebas: gaya mengikuti jenis ceritanya, tokoh utama dirancang AI dari ide (bisa diganti di langkah 2).
+      ...(isMkt ? {} : { avatarSource: 'custom' as const, characterId: 'custom', genre: startGenre, ...GENRES[startGenre].defaults }),
       ...(prefillAvatar && !startCinematic
         ? {
             cast: 'person' as const,
@@ -267,32 +303,22 @@ export function WizardPage() {
   const isSeries = seriesMode === 'series';
   const sellingStyle: SellingStyle = answers.sellingStyle ?? 'soft';
   const modeTemplates = useMemo(
-    () => getTemplatesByMode(contentMode, isMarketing ? sellingStyle : undefined),
+    () =>
+      isMarketing
+        ? getTemplatesByMode('marketing', sellingStyle)
+        : getTemplatesByMode('creator').sort((x, y) => Number(y.id === FREE_TEMPLATE_ID) - Number(x.id === FREE_TEMPLATE_ID)),
     [contentMode, isMarketing, sellingStyle]
   );
 
-  const handleSwitchMode = (nextMode: ContentMode) => {
-    if (nextMode === contentMode) return;
-    const nextIsMkt = nextMode === 'marketing';
-    const nextSelling: SellingStyle = answers.sellingStyle ?? 'soft';
-    const nextList = getTemplatesByMode(nextMode, nextIsMkt ? nextSelling : undefined);
-    if (nextList[0]) {
-      setTemplateId(nextList[0].id);
-    }
-    setAnswers((prev) => ({
-      ...prev,
-      contentMode: nextMode,
-      sellingStyle: nextIsMkt ? nextSelling : undefined,
-      advantages: nextIsMkt
-        ? ['Praktis & cepat', 'Mudah dipakai']
-        : ['Fakta jarang diketahui', 'Penjelasan simpel'],
-      cta: nextIsMkt ? defaultCtaFor(nextSelling) : 'Menurut kamu gimana? Tulis di kolom komentar',
-      hasPhoto: nextIsMkt,
-      ...(nextIsMkt ? { seriesMode: 'single' as const } : {}),
-      ...(nextIsMkt && nextSelling === 'sinematik' ? CINEMATIC_DEFAULTS : {}),
-      ...(!nextIsMkt && prev.sellingStyle === 'sinematik' ? { voice: 'dialog' as const, cast: 'person' as const } : {}),
-    }));
+  /** Ganti jenis cerita: gaya, suasana, musik & cara bicara ikut jenisnya. Ide dan tokoh pilihan pengguna tetap. */
+  const handleSwitchGenre = (next: GenreId) => {
+    setTemplateId(FREE_TEMPLATE_ID);
+    setAnswers((prev) => ({ ...prev, genre: next, ...GENRES[next].defaults, sceneScripts: undefined }));
   };
+  const genre = isMarketing ? undefined : GENRES[answers.genre ?? 'bebas'];
+  /** Nama produk (Affiliate) atau ide cerita (Bebas) sudah diisi. */
+  const subjectFilled = isMarketing ? Boolean(answers.product.trim()) : (answers.story ?? '').trim().length >= 10;
+  const videoTitle = answers.product.trim() || (isMarketing ? '' : titleFromIdea(answers.story ?? ''));
 
   const handleSwitchSellingStyle = (nextSelling: SellingStyle) => {
     if (nextSelling === sellingStyle) return;
@@ -406,11 +432,6 @@ export function WizardPage() {
   /** Haul: jumlah adegan = pembuka + satu per produk tambahan + penutup. */
   const haulScenes = Math.max(haulItems.filter((x) => x.product.trim()).length, 1) + 2;
 
-  const savedProducts = useMemo(
-    () => library.filter((x) => x.kind === 'product'),
-    [library]
-  );
-
   const savedCharacters = useMemo(
     () => library.filter((x) => x.kind === 'character'),
     [library]
@@ -466,9 +487,9 @@ export function WizardPage() {
   };
 
   const handleGeneratePack = async () => {
-    if (!answers.product.trim()) {
+    if (!subjectFilled) {
       setStep(1);
-      pushToast('Isi nama produk atau topiknya dulu di Langkah 1', 'danger');
+      pushToast(isMarketing ? 'Isi nama produknya dulu di Langkah 1' : 'Tulis dulu ide ceritanya di Langkah 1', 'danger');
       return;
     }
     if (avatarPhotoMissing) {
@@ -479,10 +500,11 @@ export function WizardPage() {
     setGenerating(true);
     try {
       // A new series always starts at Part 1; later parts are made from the project page.
+      const base: Answers = { ...answers, product: videoTitle };
       const finalAnswers: Answers = isSeries
-        ? { ...answers, seriesMode: 'series', episodeNumber: answers.episodeNumber ?? 1 }
-        : { ...answers, seriesMode: 'single' };
-      const { pack } = await generatePackSmart(
+        ? { ...base, seriesMode: 'series', episodeNumber: answers.episodeNumber ?? 1 }
+        : { ...base, seriesMode: 'single' };
+      const { pack, usedLlm } = await generatePackSmart(
         activeTemplate.id,
         finalAnswers,
         Boolean(health.llmAvailable)
@@ -491,7 +513,7 @@ export function WizardPage() {
       const id = existingDraft?.id ?? `proj-${Date.now().toString(36)}`;
       const project: Project = {
         id,
-        name: isSeries ? pack.title : answers.product.trim(),
+        name: isSeries ? pack.title : videoTitle,
         templateId: activeTemplate.id,
         templateName: activeTemplate.name,
         art: activeTemplate.art,
@@ -507,7 +529,11 @@ export function WizardPage() {
         episodeNumber: isSeries ? pack.episode?.number ?? 1 : undefined,
       };
       upsertProject(project);
-      pushToast('Naskah & prompt siap. Tekan Generate Video untuk membuatnya.', 'success');
+      if (!isMarketing && health.llmAvailable && !usedLlm) {
+        pushToast('Penulis naskah AI sedang sibuk, jadi dipakai naskah sederhana dari idemu. Cek dulu sebelum generate.', 'info');
+      } else {
+        pushToast('Naskah & prompt siap. Tekan Generate Video untuk membuatnya.', 'success');
+      }
       navigate(`/proyek/${project.id}`);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Gagal membuat panduan', 'danger');
@@ -520,8 +546,8 @@ export function WizardPage() {
     answers.cast === 'person' && sellingStyle !== 'sinematik' && avatarSource === 'photo' && !answers.avatarPhotoId;
 
   const goNext = () => {
-    if (step === 1 && !answers.product.trim()) {
-      pushToast(isMarketing ? 'Ketik nama produkmu dulu' : 'Ketik topik videomu dulu', 'danger');
+    if (step === 1 && !subjectFilled) {
+      pushToast(isMarketing ? 'Ketik nama produkmu dulu' : 'Tulis idemu dulu, satu atau dua kalimat cukup', 'danger');
       return;
     }
     if (step === 1 && isHaul && !haulItems.some((x) => x.product.trim())) {
@@ -553,9 +579,6 @@ export function WizardPage() {
     navigate(`/proyek/${sample.id}`);
   };
 
-  const activeSuggestionPool = isMarketing
-    ? MARKETING_ADVANTAGE_SUGGESTIONS
-    : CREATOR_ANGLE_SUGGESTIONS;
   const isCinematic = isMarketing && sellingStyle === 'sinematik';
   const activeCtaSuggestions = isMarketing
     ? isCinematic
@@ -563,12 +586,12 @@ export function WizardPage() {
       : sellingStyle === 'hard'
         ? HARD_SELLING_CTA_SUGGESTIONS
         : SOFT_SELLING_CTA_SUGGESTIONS
-    : CREATOR_CTA_SUGGESTIONS;
+    : [];
 
   const allAdvantageChips = useMemo(() => {
-    const merged = new Set([...activeSuggestionPool, ...answers.advantages]);
+    const merged = new Set([...MARKETING_ADVANTAGE_SUGGESTIONS, ...answers.advantages]);
     return Array.from(merged);
-  }, [activeSuggestionPool, answers.advantages]);
+  }, [answers.advantages]);
 
   const currentVideoStyle = VIDEO_STYLES[answers.videoStyle || 'real-live'];
 
@@ -586,7 +609,9 @@ export function WizardPage() {
   const hasCustomScripts = Boolean(answers.sceneScripts?.some((x) => x.mode !== 'auto'));
   const speakerLabel =
     answers.voice === 'dialog'
-      ? `Diucapkan ${previewPack?.bible.characterName || 'karakter'}`
+      ? isMarketing
+        ? `Diucapkan ${previewPack?.bible.characterName || 'karakter'}`
+        : 'Diucapkan tokohnya'
       : answers.voice === 'narasi'
         ? 'Suara narator'
         : 'Suara bicara mati';
@@ -611,7 +636,7 @@ export function WizardPage() {
     <AppShell>
       <div className="mx-auto flex max-w-[680px] flex-col gap-5">
         {/* Video tutorial paling atas (hanya di langkah 1) */}
-        {step === 1 && !existingDraft && <TutorialVideoCard />}
+        {step === 1 && !existingDraft && isMarketing && <TutorialVideoCard />}
 
         {/* Top Context Banner (Only on Step 1) */}
         {step === 1 && latestProject && !existingDraft && (
@@ -653,7 +678,8 @@ export function WizardPage() {
         )}
 
         {/* Pertama kali: jelaskan cara kerjanya dalam bahasa sehari-hari */}
-        {step === 1 && !latestProject && (
+        {/* Datang dari Mulai dengan jenis cerita terpilih: langsung ke isian. */}
+        {step === 1 && !latestProject && !searchParams.get('genre') && (
           <div className="fx-card rounded-2xl p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -662,13 +688,17 @@ export function WizardPage() {
                   Tidak perlu jago AI. Videonya dibuat langsung di sini.
                 </p>
               </div>
-              <Button variant="secondary" size="sm" icon={<Eye size={14} />} onClick={handleOpenSample}>
-                Lihat contoh jadi
-              </Button>
+              {isMarketing && (
+                <Button variant="secondary" size="sm" icon={<Eye size={14} />} onClick={handleOpenSample}>
+                  Lihat contoh jadi
+                </Button>
+              )}
             </div>
             <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
               {[
-                ['Ceritakan produkmu', 'Isi nama dan kelebihannya, pilih gaya video. Sekitar 2 menit.'],
+                isMarketing
+                  ? ['Ceritakan produkmu', 'Isi nama dan kelebihannya, pilih gaya video. Sekitar 2 menit.']
+                  : ['Tulis idemu', 'Pilih jenis cerita, tulis idenya dengan bahasa sehari-hari.'],
                 ['Naskah disiapkan otomatis', 'Kami susun naskah dan kalimat perintah (prompt) untuk tiap adegan.'],
                 ['Generate & unduh', 'Tekan Generate, videonya jadi per adegan. Tinggal unduh dan posting.'],
               ].map(([t, d], i) => (
@@ -697,7 +727,7 @@ export function WizardPage() {
             {GUIDED_STEPS.map((gs) => {
               const isCurrent = step === gs.num;
               const isDone = step > gs.num;
-              const canJump = gs.num <= step || answers.product.trim().length > 0;
+              const canJump = gs.num <= step || subjectFilled;
               return (
                 <button
                   key={gs.num}
@@ -729,70 +759,34 @@ export function WizardPage() {
           {/* LANGKAH 1: APA YANG MAU DIBUAT */}
           {step === 1 && (
             <div className="flex flex-col gap-6">
+              {!existingDraft && (
+                <VideoKindPicker value={kind} onChange={(k) => navigate(VIDEO_KIND_PATH[k], { replace: true })} />
+              )}
               <div>
                 <h1 className="font-display text-[22px] sm:text-[26px] font-normal leading-tight text-[var(--text-primary)]">
-                  {isMarketing ? 'Apa yang mau kamu iklankan?' : 'Videonya tentang apa?'}
+                  {isMarketing ? 'Apa yang mau kamu iklankan?' : 'Mau bikin cerita apa?'}
                 </h1>
                 <p className="mt-1.5 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-                  Cukup isi namanya. Bagian lain boleh dilewati, nanti diisi otomatis.
+                  {isMarketing
+                    ? 'Cukup isi namanya. Bagian lain boleh dilewati, nanti diisi otomatis.'
+                    : 'Pilih jenisnya, lalu tulis idemu. Adegan, tokoh, dan dialognya disusun otomatis.'}
                 </p>
               </div>
 
-              <SegmentedControl<ContentMode>
-                fullWidth
-                tall
-                value={contentMode}
-                onChange={handleSwitchMode}
-                items={[
-                  {
-                    value: 'marketing',
-                    label: 'Iklan produk',
-                    sub: 'Untuk menjual barang, jasa, atau aplikasi',
-                  },
-                  {
-                    value: 'creator',
-                    label: 'Konten biasa',
-                    sub: 'Edukasi, cerita, atau hiburan, bukan jualan',
-                  },
-                ]}
-              />
-
-              {!isMarketing && savedProducts.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-bold text-[var(--text-secondary)]">
-                    Ambil cepat dari Pustaka (opsional)
-                  </label>
-                  <CustomSelect
-                    value=""
-                    placeholder={isMarketing ? 'Pilih produk tersimpan...' : 'Pilih topik tersimpan...'}
-                    options={savedProducts.map((item) => ({
-                      value: item.id,
-                      label: item.name,
-                    }))}
-                    onChange={(id) => {
-                      const found = savedProducts.find((x) => x.id === id);
-                      if (!found) return;
-                      setAnswers((prev) => ({
-                        ...prev,
-                        product: found.name,
-                        productLockCustom: found.lockText,
-                        advantages:
-                          found.advantages && found.advantages.length > 0
-                            ? found.advantages
-                            : prev.advantages,
-                        hasPhoto: Boolean(found.hasPhoto),
-                      }));
-                    }}
-                  />
-                </div>
+              {!isMarketing && (
+                <FreeIdeaStep
+                  answers={answers}
+                  onGenre={handleSwitchGenre}
+                  onChange={(patch) => setAnswers((prev) => ({ ...prev, ...patch }))}
+                />
               )}
 
+              {isMarketing && (
+              <>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                    {isMarketing
-                      ? 'Nama produk, jasa, atau aplikasimu'
-                      : 'Topik videonya'}
+                    Nama produk, jasa, atau aplikasimu
                   </label>
                   <button
                     type="button"
@@ -800,7 +794,7 @@ export function WizardPage() {
                     className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent-fg)] hover:underline"
                   >
                     <BookmarkPlus size={14} strokeWidth={2} />
-                    <span>{isMarketing ? 'Simpan Produk' : 'Simpan Topik'}</span>
+                    <span>Simpan Produk</span>
                   </button>
                 </div>
                 <input
@@ -808,11 +802,7 @@ export function WizardPage() {
                   autoFocus
                   value={answers.product}
                   onChange={(e) => updateAnswer('product', e.target.value)}
-                  placeholder={
-                    isMarketing
-                      ? 'Contoh: Aplikasi Keuangan FokusKu, Earbuds Wireless AeroPro, atau Jasa Desain Website'
-                      : 'Contoh: Kenapa Otak Susah Fokus, Fakta Lubang Hitam, Cerita Anak Kos, atau Cara Kerja AI'
-                  }
+                  placeholder="Contoh: Aplikasi Keuangan FokusKu, Earbuds Wireless AeroPro, atau Jasa Desain Website"
                   className="h-12 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[15px] font-semibold text-[var(--text-primary)] placeholder:font-normal placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
               </div>
@@ -906,9 +896,7 @@ export function WizardPage() {
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
                   {isCinematic
                     ? 'Bahan, komponen, atau elemen khas produk · sangat disarankan'
-                    : isMarketing
-                      ? 'Masalah apa yang diselesaikan produkmu? (boleh dikosongkan)'
-                      : 'Ceritakan singkat isinya (boleh dikosongkan)'}
+                    : 'Masalah apa yang diselesaikan produkmu? (boleh dikosongkan)'}
                 </label>
                 <input
                   type="text"
@@ -917,9 +905,7 @@ export function WizardPage() {
                   placeholder={
                     isCinematic
                       ? 'Contoh: salmon segar dan labu madu · biji kopi arabika sangrai · daun teh hijau dan madu'
-                      : isMarketing
-                        ? 'Contoh: Membantu pekerja sibuk merapikan catatan keuangan otomatis tanpa ribet...'
-                        : 'Contoh: Bahas alasan kenapa notifikasi HP bikin cepat lelah dan tips mengatasinya...'
+                      : 'Contoh: Membantu pekerja sibuk merapikan catatan keuangan otomatis tanpa ribet...'
                   }
                   className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)]"
                 />
@@ -927,9 +913,7 @@ export function WizardPage() {
 
               <div className="flex flex-col gap-2">
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                  {isMarketing
-                    ? 'Apa kelebihan produkmu? Pilih 2–3'
-                    : 'Mau dibawakan seperti apa? Pilih 2–3'}
+                  Apa kelebihan produkmu? Pilih 2–3
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {allAdvantageChips.map((adv) => (
@@ -952,12 +936,8 @@ export function WizardPage() {
                         addCustomAdvantage();
                       }
                     }}
-                    placeholder={
-                      isMarketing
-                        ? 'Tambah keunggulan produk lain...'
-                        : 'Tambah poin bahasan atau angle lain...'
-                    }
-                    className="h-10.5 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
+                    placeholder="Tambah keunggulan produk lain..."
+                    className="h-10.5 min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
                   />
                   <Button
                     variant="secondary"
@@ -969,6 +949,8 @@ export function WizardPage() {
                   </Button>
                 </div>
               </div>
+              </>
+              )}
             </div>
           )}
 
@@ -1010,7 +992,7 @@ export function WizardPage() {
               )}
 
               <div className="grid gap-3.5 sm:grid-cols-2">
-                {VIDEO_STYLE_ORDER.map((styleId) => {
+                {(isMarketing ? VIDEO_STYLE_ORDER : FREE_STYLE_ORDER).map((styleId) => {
                   const st = VIDEO_STYLES[styleId];
                   const selected = (answers.videoStyle || 'real-live') === styleId;
                   return (
@@ -1116,7 +1098,14 @@ export function WizardPage() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                  {isMarketing ? 'Foto produk' : 'Gambar contoh untuk Google Flow'}
+                  {isMarketing ? (
+                    'Foto produk'
+                  ) : (
+                    <>
+                      Gambar tempat atau benda penting{' '}
+                      <span className="font-normal text-[var(--text-tertiary)]">· boleh kosong</span>
+                    </>
+                  )}
                 </label>
                 {isMarketing ? (
                   <>
@@ -1138,52 +1127,14 @@ export function WizardPage() {
                   )}
                   </>
                 ) : (
-                <SegmentedControl<'buatkan' | 'punya'>
-                  fullWidth
-                  tall
-                  value={answers.hasPhoto ? 'punya' : 'buatkan'}
-                  onChange={(v) => updateAnswer('hasPhoto', v === 'punya')}
-                  items={
-                    isCinematic
-                      ? [
-                          {
-                            value: 'punya',
-                            label: 'Pakai Foto Produk Asli',
-                            sub: 'Disarankan · label & logo sama persis',
-                          },
-                          {
-                            value: 'buatkan',
-                            label: 'Buatkan Packshot AI',
-                            sub: 'Kalau belum punya foto · gratis',
-                          },
-                        ]
-                      : isMarketing
-                        ? [
-                            {
-                              value: 'punya',
-                              label: 'Pakai Foto Produk Asli',
-                              sub: 'Dipegang kreator · sama persis',
-                            },
-                            {
-                              value: 'buatkan',
-                              label: 'Tanpa Foto Produk',
-                              sub: 'AI buatkan gambarnya · hanya mirip',
-                            },
-                          ]
-                        : [
-                          {
-                            value: 'buatkan',
-                            label: 'Buatkan Gambar Referensi',
-                            sub: `Gaya ${currentVideoStyle.name} · Gratis`,
-                          },
-                          {
-                            value: 'punya',
-                            label: 'Pakai Gambar Sendiri',
-                            sub: 'Unggah aset / foto ke Flow',
-                          },
-                        ]
-                  }
-                />
+                  <PhotoPicker
+                    photoId={answers.productPhotoId}
+                    onChange={(id) => setAnswers((prev) => ({ ...prev, productPhotoId: id, hasPhoto: Boolean(id) }))}
+                    emptyTitle="Unggah gambar acuan"
+                    emptyHint="Misalnya rumah, jalan, atau benda di ceritamu. Kalau kosong, AI yang buatkan."
+                    savedHint="Dipakai sebagai acuan tempat dan suasana di semua adegan."
+                    onError={(m) => pushToast(m, 'danger')}
+                  />
                 )}
                 {isCinematic && answers.hasPhoto && (
                   <div className="mt-1 rounded-xl border border-[var(--border-strong)] bg-[var(--brand-soft)] p-3.5">
@@ -1228,7 +1179,7 @@ export function WizardPage() {
               <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-[14px] font-bold text-[var(--text-primary)]">
-                    Siapa yang tampil di video?
+                    {isMarketing ? 'Siapa yang tampil di video?' : 'Tokoh utamanya siapa?'}
                   </label>
                 </div>
 
@@ -1254,13 +1205,13 @@ export function WizardPage() {
                   items={[
                     {
                       value: 'person',
-                      label: 'Ada orangnya',
-                      sub: 'Wajahnya sama di semua adegan',
+                      label: isMarketing ? 'Ada orangnya' : 'Ada tokohnya',
+                      sub: isMarketing ? 'Wajahnya sama di semua adegan' : 'Penampilannya sama di semua adegan',
                     },
                     {
                       value: 'product',
-                      label: 'Tanpa orang',
-                      sub: 'Hanya produk atau pemandangan',
+                      label: isMarketing ? 'Tanpa orang' : 'Tanpa tokoh',
+                      sub: isMarketing ? 'Hanya produk atau pemandangan' : 'Hanya tempat, benda, atau alam',
                     },
                   ]}
                 />
@@ -1272,11 +1223,19 @@ export function WizardPage() {
                       tall
                       value={avatarSource}
                       onChange={handleSwitchAvatarSource}
-                      items={[
-                        { value: 'photo', label: 'Foto avatar', sub: 'Unggah sendiri' },
-                        { value: 'preset', label: 'Karakter jadi', sub: 'Pilih dari daftar' },
-                        { value: 'custom', label: 'Tulis ciri', sub: 'Ketik sendiri' },
-                      ]}
+                      items={
+                        isMarketing
+                          ? [
+                              { value: 'photo', label: 'Foto avatar', sub: 'Unggah sendiri' },
+                              { value: 'preset', label: 'Karakter jadi', sub: 'Pilih dari daftar' },
+                              { value: 'custom', label: 'Tulis ciri', sub: 'Ketik sendiri' },
+                            ]
+                          : [
+                              { value: 'custom', label: 'Ikut cerita', sub: 'AI yang rancang' },
+                              { value: 'preset', label: 'Karakter jadi', sub: 'Pilih dari daftar' },
+                              { value: 'photo', label: 'Foto avatar', sub: 'Unggah sendiri' },
+                            ]
+                      }
                     />
 
                     {avatarSource === 'photo' && (
@@ -1341,7 +1300,9 @@ export function WizardPage() {
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
-                            Tulis detail wajah, rambut, kacamata/hijab & warna baju:
+                            {isMarketing
+                              ? 'Tulis detail wajah, rambut, kacamata/hijab & warna baju:'
+                              : 'Ciri tokoh utama (kosongkan kalau mau AI yang rancang)'}
                           </span>
                           <button
                             type="button"
@@ -1374,7 +1335,11 @@ export function WizardPage() {
                           type="text"
                           value={answers.characterCustom || ''}
                           onChange={(e) => updateAnswer('characterCustom', e.target.value)}
-                          placeholder="Contoh: Cowok 24 thn rambut ikal pendek, kacamata bulat tipis, pakai hoodie hitam"
+                          placeholder={
+                            isMarketing
+                              ? 'Contoh: Cowok 24 thn rambut ikal pendek, kacamata bulat tipis, pakai hoodie hitam'
+                              : 'Contoh: Dina, 27 tahun, rambut dikuncir, jaket denim, syal hijau'
+                          }
                           className="h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium focus:outline-none focus:shadow-[var(--focus-ring)]"
                         />
                       </div>
@@ -1449,116 +1414,12 @@ export function WizardPage() {
                 )}
               </div>
 
-              {/* Ringkasan dengan bahasa sehari-hari */}
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4">
-                <div className="text-[14px] font-medium text-[var(--text-primary)]">Ringkasan videomu</div>
-                <dl className="mt-2.5 grid gap-x-4 gap-y-2 text-[13.5px] sm:grid-cols-2">
-                  {[
-                    [isMarketing ? 'Produk' : 'Topik', answers.product.trim() || '(belum diisi)'],
-                    ['Gaya gambar', currentVideoStyle.name],
-                    [
-                      'Panjang',
-                      isHaul
-                        ? `${sceneCount} adegan · ${haulScenes - 1} produk`
-                        : `${answers.durationS === 60 ? '1 menit' : `${answers.durationS} detik`} · ${plan.roles.length} adegan`,
-                    ],
-                    ['Ukuran', answers.aspect === '9:16' ? 'Tegak, untuk HP' : 'Mendatar, untuk YouTube'],
-                  ].map(([k, v]) => (
-                    <div key={k} className="flex flex-col">
-                      <dt className="text-[12px] text-[var(--text-tertiary)]">{k}</dt>
-                      <dd className="text-[var(--text-primary)]">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-3 border-t border-[var(--border-soft)] pt-3 text-[13px] leading-snug text-[var(--text-secondary)]">
-                  Biaya generate: <strong>{sceneCount} kredit</strong> (1 kredit per adegan). Gambar bahan (karakter &
-                  produk) gratis.
-                </p>
-              </div>
-
-              {wantOwnScript && (
-                <p className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-3 text-[13px] leading-snug text-[var(--text-secondary)]">
-                  Kamu memilih <strong className="text-[var(--text-primary)]">tulis naskah sendiri</strong>. Isi kalimat tiap adegan di
-                  bagian "Kalimat yang diucapkan di tiap adegan" di bawah.
-                </p>
-              )}
-              <details className="group rounded-2xl border border-[var(--border-default)]" open={wantOwnScript || undefined}>
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-                  <span>
-                    <span className="block text-[14.5px] font-medium text-[var(--text-primary)]">
-                      Atur lebih detail (opsional)
-                    </span>
-                    <span className="mt-0.5 block text-[12.5px] leading-snug text-[var(--text-tertiary)]">
-                      Alur cerita, kalimat pembuka, ajakan, warna, suara, dan naskah. Semuanya sudah diisi otomatis.
-                    </span>
-                  </span>
-                  <ChevronDown size={18} strokeWidth={2} className="shrink-0 text-[var(--text-secondary)] transition-transform group-open:rotate-180" />
-                </summary>
-                <div className="flex flex-col gap-6 border-t border-[var(--border-soft)] p-4">
-                  <section className="flex flex-col gap-3">
-                    <div>
-                      <div className="text-[14px] font-medium text-[var(--text-primary)]">Alur cerita</div>
-                      <p className="mt-0.5 text-[12.5px] text-[var(--text-tertiary)]">Urutan isi video dari awal sampai akhir.</p>
-                    </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {modeTemplates.map((tpl) => {
-                  const selected = templateId === tpl.id;
-                  const roleLabels = (tpl.plans['20']?.roles ?? [])
-                    .map((rKey) => tpl.roles.find((r) => r.role === rKey)?.label)
-                    .filter(Boolean);
-
-                  return (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => setTemplateId(tpl.id)}
-                      className={`flex min-h-[100px] w-full min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-xl border border-[var(--border-strong)] p-4 text-left transition-all ${
-                        selected
-                          ? 'fx-selected'
-                          : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="font-display text-[15.5px] font-bold">
-                            {tpl.name}
-                          </div>
-                          <p
-                            className={`mt-1 text-[12.5px] leading-snug ${
-                              selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-secondary)]'
-                            }`}
-                          >
-                            {tpl.description}
-                          </p>
-                        </div>
-                        <span
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] ${
-                            selected ? 'bg-white text-[#111111]' : 'bg-[var(--bg-surface)]'
-                          }`}
-                        >
-                          {selected && <Check size={14} strokeWidth={3} />}
-                        </span>
-                      </div>
-
-                      <div
-                        className={`truncate text-[11px] font-bold ${
-                          selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
-                        }`}
-                      >
-                        {roleLabels.join(' -> ')}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-                  </section>
-
-              {/* Video berseri hanya untuk Konten Biasa; iklan produk selalu sekali jadi. */}
+              {/* Video berseri hanya untuk Video Bebas; Video Affiliate selalu sekali jadi. */}
               {!isMarketing && (
               <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-[var(--text-primary)]">
-                    Jenis video:
+                    Sekali jadi atau bersambung?
                   </span>
                   <Tag tone={isSeries ? 'brand' : 'neutral'}>
                     {isSeries ? 'Bisa dilanjut Part 2, 3, dst.' : 'Sekali jadi'}
@@ -1625,11 +1486,118 @@ export function WizardPage() {
               </div>
               )}
 
+              {/* Ringkasan dengan bahasa sehari-hari */}
+              <div className="rounded-2xl bg-[var(--bg-subtle)] p-4">
+                <div className="text-[14px] font-medium text-[var(--text-primary)]">Ringkasan videomu</div>
+                <dl className="mt-2.5 grid gap-x-4 gap-y-2 text-[13.5px] sm:grid-cols-2">
+                  {[
+                    [isMarketing ? 'Produk' : `Judul · ${genre?.name}`, videoTitle || '(belum diisi)'],
+                    ['Gaya gambar', currentVideoStyle.name],
+                    [
+                      'Panjang',
+                      isHaul
+                        ? `${sceneCount} adegan · ${haulScenes - 1} produk`
+                        : `${answers.durationS === 60 ? '1 menit' : `${answers.durationS} detik`} · ${plan.roles.length} adegan`,
+                    ],
+                    ['Ukuran', answers.aspect === '9:16' ? 'Tegak, untuk HP' : 'Mendatar, untuk YouTube'],
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex flex-col">
+                      <dt className="text-[12px] text-[var(--text-tertiary)]">{k}</dt>
+                      <dd className="text-[var(--text-primary)]">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3 border-t border-[var(--border-soft)] pt-3 text-[13px] leading-snug text-[var(--text-secondary)]">
+                  Biaya generate: <strong>{sceneCount} kredit</strong> (1 kredit per adegan). Gambar bahan (karakter &{' '}
+                  {isMarketing ? 'produk' : 'tempat'}) gratis.
+                </p>
+              </div>
+
+              {wantOwnScript && (
+                <p className="rounded-xl bg-[var(--bg-subtle)] px-3.5 py-3 text-[13px] leading-snug text-[var(--text-secondary)]">
+                  Kamu memilih <strong className="text-[var(--text-primary)]">tulis naskah sendiri</strong>. Isi kalimat tiap adegan di
+                  bagian "Kalimat yang diucapkan di tiap adegan" di bawah.
+                </p>
+              )}
+              <details className="group rounded-2xl border border-[var(--border-default)]" open={wantOwnScript || undefined}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                  <span>
+                    <span className="block text-[14.5px] font-medium text-[var(--text-primary)]">
+                      Atur lebih detail (opsional)
+                    </span>
+                    <span className="mt-0.5 block text-[12.5px] leading-snug text-[var(--text-tertiary)]">
+                      Alur cerita, kalimat pembuka, {isMarketing ? 'ajakan' : 'penutup'}, warna, suara, dan naskah. Semuanya sudah
+                      diisi otomatis.
+                    </span>
+                  </span>
+                  <ChevronDown size={18} strokeWidth={2} className="shrink-0 text-[var(--text-secondary)] transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="flex flex-col gap-6 border-t border-[var(--border-soft)] p-4">
+                  <section className="flex flex-col gap-3">
+                    <div>
+                      <div className="text-[14px] font-medium text-[var(--text-primary)]">Alur cerita</div>
+                      <p className="mt-0.5 text-[12.5px] text-[var(--text-tertiary)]">Urutan isi video dari awal sampai akhir.</p>
+                    </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {modeTemplates.map((tpl) => {
+                  const selected = templateId === tpl.id;
+                  const roleLabels = (tpl.plans['20']?.roles ?? [])
+                    .map((rKey) => tpl.roles.find((r) => r.role === rKey)?.label)
+                    .filter(Boolean);
+
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => setTemplateId(tpl.id)}
+                      className={`flex min-h-[100px] w-full min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-xl border border-[var(--border-strong)] p-4 text-left transition-all ${
+                        selected
+                          ? 'fx-selected'
+                          : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-display text-[15.5px] font-bold">
+                            {tpl.name}
+                          </div>
+                          <p
+                            className={`mt-1 text-[12.5px] leading-snug ${
+                              selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {tpl.description}
+                          </p>
+                        </div>
+                        <span
+                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--border-default)] ${
+                            selected ? 'bg-white text-[#111111]' : 'bg-[var(--bg-surface)]'
+                          }`}
+                        >
+                          {selected && <Check size={14} strokeWidth={3} />}
+                        </span>
+                      </div>
+
+                      <div
+                        className={`truncate text-[11px] font-bold ${
+                          selected ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
+                        }`}
+                      >
+                        {roleLabels.join(' -> ')}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+                  </section>
+
                   <section className="flex flex-col gap-3">
                     <div>
                       <div className="text-[14px] font-medium text-[var(--text-primary)]">Cara membuka video (3 detik pertama)</div>
                       <p className="mt-0.5 text-[12.5px] text-[var(--text-tertiary)]">Bagian paling penting supaya penonton tidak langsung menggeser videomu.</p>
                     </div>
+              {/* Cerita punya pembukanya sendiri; jurus hook hanya untuk alur yang memakainya. */}
+              {!activeTemplate.ownHook && (
               <div className="flex flex-col gap-3">
                 {HOOK_ORDER.map((hookId) => {
                   const hk = HOOK_STRATEGIES[hookId];
@@ -1682,9 +1650,10 @@ export function WizardPage() {
                   );
                 })}
               </div>
+              )}
               <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4">
                 <label className="text-[13px] font-bold text-[var(--text-primary)]">
-                  Atau tulis kalimat pembukamu sendiri (boleh dikosongkan)
+                  {activeTemplate.ownHook ? 'Tulis' : 'Atau tulis'} kalimat pembukamu sendiri (boleh dikosongkan)
                 </label>
                 <input
                   type="text"
@@ -1700,7 +1669,7 @@ export function WizardPage() {
                 <label className="text-[14px] font-bold text-[var(--text-primary)]">
                   {isMarketing
                     ? 'Kalimat ajakan di akhir video'
-                    : 'Kalimat penutup di akhir video'}
+                    : 'Kalimat penutup (boleh kosong)'}
                 </label>
                 <input
                   type="text"
@@ -1771,7 +1740,7 @@ export function WizardPage() {
                     options={[
                       ...(isCinematic
                         ? []
-                        : [{ value: 'dialog' as VoiceChoice, label: 'Orangnya berbicara' }]),
+                        : [{ value: 'dialog' as VoiceChoice, label: isMarketing ? 'Orangnya berbicara' : 'Tokohnya berbicara' }]),
                       { value: 'narasi', label: 'Suara narator' },
                       { value: 'none', label: 'Tanpa suara bicara' },
                     ]}
@@ -1872,7 +1841,11 @@ export function WizardPage() {
                         </div>
                         {mode === 'auto' && (
                           <p className="mt-2 text-[12.5px] font-medium italic leading-relaxed text-[var(--text-secondary)]">
-                            {sc.dialogue ? `"${sc.dialogue}"` : 'Tanpa suara bicara di adegan ini.'}
+                            {!isMarketing && health.llmAvailable && answers.voice !== 'none'
+                              ? 'Ditulis AI dari idemu saat kamu menekan Buat Video.'
+                              : sc.dialogue
+                                ? `"${sc.dialogue}"`
+                                : 'Tanpa suara bicara di adegan ini.'}
                           </p>
                         )}
                         {mode === 'custom' && (

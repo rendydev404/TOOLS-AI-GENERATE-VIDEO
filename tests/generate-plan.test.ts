@@ -36,7 +36,7 @@ const BASE: Answers = {
   seamlessChain: false,
 };
 
-const personTemplate = (): Template => getAllTemplates().find((t) => t.cast === 'person' && t.available)!;
+const personTemplate = (): Template => getAllTemplates().find((t) => t.mode === 'marketing' && t.cast === 'person' && t.available)!;
 const IMG = 'data:image/jpeg;base64,/9j/4AAQ';
 
 describe('Rencana generate video', () => {

@@ -1,4 +1,5 @@
 import flowGuideData from './flow-guide.json';
+import { FREE_TEMPLATE_ID, GENRES, isAutoCharacter, isGenreId, splitIdea, titleFromIdea } from './genres';
 import { getPlanForDuration, getTemplateRole } from './templates';
 import type {
   Answers,
@@ -725,7 +726,7 @@ const UGC_NEGATIVES_FULL =
 const UGC_NEGATIVES_HUMAN =
   'AVOID: waxy plastic or airbrushed skin, beauty-filter smoothing, perfectly symmetrical doll face, model-like posing, warped hands or extra fingers, morphing product logo.';
 
-const PHOTOREAL_STYLES: VideoStyleId[] = ['real-live', 'real-ugc', 'iklan-studio'];
+export const PHOTOREAL_STYLES: VideoStyleId[] = ['real-live', 'real-ugc', 'iklan-studio'];
 
 /**
  * Realism for UGC: the phone-camera style gets the full lock; the UGC template filmed in another
@@ -1058,6 +1059,10 @@ const NEGATIVES_START = 'NO SUBTITLES, NO CAPTIONS, NO TEXT OF ANY KIND ON SCREE
 const NEGATIVES_END =
   'NO TEXT ON SCREEN: never add subtitles, captions, titles, watermarks, words or letters anywhere in the frame; keep product geometry, style consistency, and proportions locked.';
 
+/** Larangan penutup untuk cerita: sama, tanpa menyebut produk. */
+const STORY_NEG_END =
+  'NO TEXT ON SCREEN: never add subtitles, captions, titles, watermarks, words or letters anywhere in the frame; keep the characters, place and art style consistent.';
+
 function joinEn(items: string[]): string {
   if (items.length === 0) return '';
   if (items.length === 1) return items[0];
@@ -1097,6 +1102,15 @@ export function normalizeAnswers(input: Answers): Answers {
     a.sellingStyle = undefined;
   }
   a.product = (a.product || '').trim();
+  // Video Bebas: ide pengguna adalah ceritanya; judul boleh kosong.
+  a.genre = a.contentMode === 'creator' && isGenreId(a.genre) ? a.genre : undefined;
+  if (a.genre) {
+    a.story = (a.story || '').trim().slice(0, MAX_IDEA_CHARS);
+    if (!a.product) a.product = titleFromIdea(a.story);
+    a.otherCharacters = (a.otherCharacters || '').replace(/\s+/g, ' ').trim().slice(0, MAX_OTHERS_CHARS) || undefined;
+  } else {
+    a.otherCharacters = undefined;
+  }
   if (!a.videoStyle || !VIDEO_STYLES[a.videoStyle]) {
     a.videoStyle = 'real-live';
   }
@@ -1167,7 +1181,10 @@ export function normalizeAnswers(input: Answers): Answers {
   if (a.avatarSource === 'photo') {
     a.avatarGender = a.avatarGender === 'male' ? 'male' : 'female';
   }
-  if (!a.cta || !a.cta.trim()) {
+  if (a.genre) {
+    // Cerita tidak dipaksa punya ajakan; kalimat penutup hanya dipakai bila pengguna menulisnya.
+    a.cta = (a.cta || '').trim();
+  } else if (!a.cta || !a.cta.trim()) {
     if (a.contentMode === 'marketing') {
       a.cta =
         a.sellingStyle === 'sinematik'
@@ -1201,6 +1218,9 @@ export function normalizeAnswers(input: Answers): Answers {
 }
 
 const MAX_RECAPS = 3;
+/** Video Bebas: batas panjang ide & tokoh lain. */
+export const MAX_IDEA_CHARS = 1200;
+export const MAX_OTHERS_CHARS = 300;
 /** Try-On Haul: maksimal 4 produk (1 utama + 3 tambahan). */
 export const MAX_TRYON_EXTRAS = 3;
 const MAX_SCENE_SCRIPTS = 12;
@@ -1393,9 +1413,27 @@ export function bibleForScene(bible: Bible, scene: Pick<Scene, 'wearItem'>): Bib
   };
 }
 
+/** Irama adegan untuk cerita (Video Bebas) yang tokohnya tidak bicara ke kamera: gaya film, bukan konten kreator. */
+function buildFilmPacing(ctx?: ScenePacingContext): { visualPacing: string; vocalTone: string } {
+  const idx = ctx?.sceneIdx ?? 0;
+  const total = Math.max(ctx?.totalScenes ?? 1, 1);
+  const last = total > 1 && idx >= total - 1;
+  const from = ctx?.prevLabel ? ` from "${ctx.prevLabel}"` : '';
+  const beat =
+    idx === 0
+      ? 'opens in the middle of a visually striking moment, no greeting or introduction'
+      : last
+        ? `continues directly${from}, then holds on the closing image long enough to feel complete`
+        : `continues directly${from} and moves the story one clear step forward`;
+  return {
+    visualPacing: `Story Pacing (Scene ${idx + 1} of ${total}): ${beat}; natural film acting with real pauses and reactions, nobody looks into the camera.`,
+    vocalTone: 'natural film performance with honest emotion, starts cleanly and finishes before the clip ends',
+  };
+}
+
 export function buildSceneVideoPrompt(
   sharedBible: Bible,
-  scene: Pick<Scene, 'shot' | 'camera' | 'dialogue' | 'sfx' | 'chainFromPrev'> & { idx?: number; wearItem?: Scene['wearItem'] },
+  scene: Pick<Scene, 'shot' | 'camera' | 'dialogue' | 'sfx' | 'chainFromPrev' | 'others' | 'speaker'> & { idx?: number; wearItem?: Scene['wearItem'] },
   actionEn: string,
   voice: Answers['voice'],
   pacingCtx?: ScenePacingContext
@@ -1411,6 +1449,8 @@ export function buildSceneVideoPrompt(
       : undefined);
   const { visualPacing, vocalTone } = cinematic
     ? buildCinematicPacing(resolvedPacingCtx)
+    : isFilmStory(bible)
+    ? buildFilmPacing(resolvedPacingCtx)
     : buildPacingAndToneDirectives(resolvedPacingCtx);
 
   // 1. Medium / Video Style Lock comes FIRST so Veo 3.1 immediately locks 2D/3D/Minecraft/Live-Action medium
@@ -1430,6 +1470,9 @@ export function buildSceneVideoPrompt(
     parts.push(
       `CONSISTENT CHARACTER (an original fictional character; same look as the attached character reference image in every scene: hairstyle, age, eyewear, skin tone and outfit): ${bible.characterLock}.`
     );
+  }
+  if (scene.others) {
+    parts.push(`OTHER CHARACTERS IN THIS SCENE (original fictional characters, same look in every scene): ${scene.others}.`);
   }
   if (bible.seriesLock) {
     parts.push(`${bible.seriesLock}.`);
@@ -1482,6 +1525,11 @@ export function buildSceneVideoPrompt(
       audio.push(
         `a consistent clear engaging Indonesian narrator voice-over (${vocalTone}${speechStyle}) says in natural Bahasa Indonesia: "${scene.dialogue}"`
       );
+    } else if (isFilmStory(bible)) {
+      const main = !scene.speaker;
+      audio.push(
+        `${scene.speaker || `the character ${bible.characterName || ''}`.trim()} speaks in-scene, never to the camera, in fluent Bahasa Indonesia (${main && bible.characterVoiceLock ? `${bible.characterVoiceLock}; ` : ''}${vocalTone}) with accurate lip sync while the others stay silent: "${scene.dialogue}"`
+      );
     } else {
       const voiceAnchor =
         bible.characterVoiceLock || 'consistent natural Indonesian voice timbre across all clips';
@@ -1496,10 +1544,10 @@ export function buildSceneVideoPrompt(
 
   if (bible.characterLock) {
     parts.push(
-      `${bible.productPhotoLock || bible.wearLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END} CHARACTER CONSISTENCY: keep the character's hairstyle, glasses or hijab, skin tone and outfit colors the same in every shot.`
+      `${bible.productPhotoLock || bible.wearLock ? PRODUCT_LABEL_NEG_END : bible.genre ? STORY_NEG_END : NEGATIVES_END} CHARACTER CONSISTENCY: keep the character's hairstyle, glasses or hijab, skin tone and outfit colors the same in every shot.`
     );
   } else {
-    parts.push(cinematic ? CINEMATIC_NEG_END : bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : NEGATIVES_END);
+    parts.push(cinematic ? CINEMATIC_NEG_END : bible.productPhotoLock ? PRODUCT_LABEL_NEG_END : bible.genre ? STORY_NEG_END : NEGATIVES_END);
   }
   if (bible.negativeExtra) {
     parts.push(bible.negativeExtra);
@@ -1575,6 +1623,11 @@ function defaultNarration(role: string, a: Answers, advId: string, mode: Content
   }
 }
 
+/** Cerita dengan tokoh yang berakting atau diceritakan narator (bukan presenter yang bicara ke kamera). */
+export function isFilmStory(b: Pick<Bible, 'genre'>): boolean {
+  return Boolean(b.genre && GENRES[b.genre].delivery !== 'kamera');
+}
+
 function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoStylePreset): Asset[] {
   const out: Asset[] = [];
   const isMarketing = bible.contentMode === 'marketing';
@@ -1613,11 +1666,15 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
     } else {
       out.push({
         id: 'character',
-        name: wear ? `Gambar ${who} Memakai Produk` : `Gambar Karakter ${bible.characterName || 'Kreator'}`,
+        name: wear
+          ? `Gambar ${who} Memakai Produk`
+          : bible.genre && who === 'Karakter'
+            ? 'Gambar Tokoh Utama'
+            : `Gambar Karakter ${bible.characterName || 'Kreator'}`,
         upload: false,
         purpose: wear
           ? `Satu gambar ${who === 'Avatar' || who === 'Karakter' ? who.toLowerCase() : who} yang sudah memakai ${bible.product}. Dipakai di semua adegan supaya warna, potongan, dan motifnya sama.`
-          : `Gambar ini jadi acuan ${bible.characterName || 'karakter'} supaya penampilan dan bajunya sama di semua adegan.`,
+          : `Gambar ini jadi acuan ${bible.genre && who === 'Karakter' ? 'tokoh utama' : bible.characterName || 'karakter'} supaya penampilan dan bajunya sama di semua adegan.`,
         prompt: buildCharacterAssetPrompt(bible.characterLock, vStyle, vibe.palette, {
           wear,
           fromAvatarPhoto: bible.avatarFromPhoto,
@@ -1634,7 +1691,11 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
           ? 'Foto Produk Asli (Dipakai)'
           : 'Foto Produk Asli (Dipegang Kreator)'
         : 'Gambar Produk'
-      : 'Gambar Referensi',
+      : bible.genre
+        ? a.hasPhoto
+          ? 'Gambar Acuanmu'
+          : 'Gambar Tempat'
+        : 'Gambar Referensi',
     upload: a.hasPhoto,
     purpose: a.hasPhoto
       ? isMarketing
@@ -1642,12 +1703,18 @@ function buildAssets(bible: Bible, a: Answers, vibe: VibePreset, vStyle: VideoSt
         : 'Gambar referensimu, dipakai supaya suasana video sama di semua adegan.'
       : isMarketing
         ? `Gambar produk "${bible.product}" buatan AI supaya bentuk produknya sama di semua adegan.`
-        : `Gambar referensi untuk "${bible.product}" supaya suasana video sama di semua adegan.`,
+        : bible.genre
+          ? 'Gambar tempat ceritanya, supaya lokasi dan suasananya sama di semua adegan.'
+          : `Gambar referensi untuk "${bible.product}" supaya suasana video sama di semua adegan.`,
     prompt: isMarketing
       ? cleanSingleLinePrompt(
           `Hero commercial reference sheet of "${bible.product}", rendered in ${vStyle.assetStyleEn}, centered composition on ${vibe.surface}, ${vibe.lighting}, color palette of ${vibe.palette}, exact consistent shape, colors, and clean details, no text overlays, no watermark.`
         )
-      : cleanSingleLinePrompt(
+      : bible.genre
+        ? cleanSingleLinePrompt(
+            `Establishing location reference for a story titled "${bible.product}": ${bible.setting}, rendered in ${vStyle.assetStyleEn}, ${bible.lighting}, color palette of ${vibe.palette}, empty place with no people, coherent props, no text overlays, no watermark.`
+          )
+        : cleanSingleLinePrompt(
           `Key visual concept & scene reference illustrating the topic "${bible.product}", rendered in ${vStyle.assetStyleEn}, set in ${vibe.setting}, ${vibe.lighting}, color palette of ${vibe.palette}, coherent props and visual details, no text overlays, no watermark.`
         ),
   });
@@ -1744,6 +1811,13 @@ function buildCaption(
   if (mode === 'marketing') {
     const caption = `Kenalin ${a.product} — solusi dengan ${advId}.${extraContext} ${cleanCta}!`;
     hashtags.push('#rekomendasi', '#reviewjujur', '#worthit', '#infopromo');
+    return { caption, hashtags };
+  }
+
+  if (a.genre) {
+    const opening = firstSentence(a.story || '').replace(/[.!]+$/, '');
+    const caption = [a.product, opening && opening !== a.product ? opening : '', cleanCta].filter(Boolean).join('. ') + '.';
+    hashtags.push(...GENRES[a.genre].hashtags, '#fypindonesia');
     return { caption, hashtags };
   }
 
@@ -2070,7 +2144,9 @@ export function buildFlowSteps(
     ? `Tambahkan tulisan "Part ${ep.number}" di awal dan "Bersambung ke Part ${ep.number + 1}" di akhir.`
     : cinematic
       ? `Tambahkan tulisan manfaat (${a.advantages.slice(0, 3).join(', ') || 'keunggulan produk'}), logo, dan "${pack.cta}" di adegan terakhir.`
-      : `Tambahkan tulisan "${pack.cta}" di adegan terakhir.`;
+      : pack.cta
+        ? `Tambahkan tulisan "${pack.cta}" di adegan terakhir.`
+        : 'Tambahkan judul di adegan pertama kalau perlu.';
   steps.push({
     id: 'step-assemble-download',
     phase: 'rakit',
@@ -2111,7 +2187,11 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   });
   if (!a.product) {
     throw new Error(
-      resolvedMode === 'marketing' ? 'Nama produk/layanan wajib diisi.' : 'Topik konten wajib diisi.'
+      resolvedMode === 'marketing'
+        ? 'Nama produk/layanan wajib diisi.'
+        : a.genre
+          ? 'Tulis dulu ide ceritanya.'
+          : 'Topik konten wajib diisi.'
     );
   }
   if (template.cast === 'person') {
@@ -2161,6 +2241,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
   const bible: Bible = {
     contentMode: resolvedMode,
     sellingStyle: resolvedSelling,
+    ...(a.genre ? { genre: a.genre } : {}),
     product: a.product,
     productLock,
     videoStyleName: vStyle.name,
@@ -2170,8 +2251,8 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     style: vibe.style,
     lighting: vibe.lighting,
     palette: vibe.palette,
-    setting: tryOn ? TRYON_SETTING : vibe.setting,
-    music: MUSIC_EN[a.music] ?? '',
+    setting: tryOn ? TRYON_SETTING : (a.genre && GENRES[a.genre].settingEn) || vibe.setting,
+    music: (a.genre && a.music === 'sinematik' ? 'cinematic film score that follows the emotion of the scene' : MUSIC_EN[a.music]) ?? '',
     source: 'offline',
     ...(cinematic ? { commercialLock: buildCommercialLock(a.hasPhoto) } : resolveRealism(vStyle.id, template.id)),
     ...(!cinematic && resolvedMode === 'marketing' && a.hasPhoto
@@ -2187,6 +2268,10 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     bible.characterVoiceLock = male
       ? 'consistent clear natural male Indonesian voice timbre'
       : 'consistent clear natural female Indonesian voice timbre';
+  } else if (isAutoCharacter(a)) {
+    bible.characterName = 'Karakter Utama';
+    bible.characterLock = `Main Character (an original fictional protagonist whose species, age and gender follow this story: "${limitWords(a.story || a.product, 30).replace(/"/g, "'")}"), simple distinctive outfit, ${vStyle.characterAdapterEn}`;
+    bible.characterVoiceLock = 'consistent natural Indonesian voice timbre that fits the character';
   } else if (a.cast === 'person') {
     if (a.characterCustom?.trim()) {
       const built = buildCustomCharacterLock(a.characterCustom, vStyle);
@@ -2283,14 +2368,29 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     ? ['haul_hook', ...(tryOnItems.length > 1 ? tryOnItems.slice(1) : tryOnItems).map(() => 'haul_try'), 'haul_cta']
     : rotateMiddleRoles(template, plan.roles, episodeNumber);
   const planDurations = isHaul ? planRoles.map((_, i) => (i === planRoles.length - 1 ? 5 : 6)) : plan.durations;
+  // Video Bebas: ide pengguna dibagi urut ke tiap adegan.
+  const beats =
+    template.id === FREE_TEMPLATE_ID
+      ? splitIdea(isContinuation ? episodeGoal : a.story?.trim() || a.product, planRoles.length)
+      : [];
   planRoles.forEach((roleName, i) => {
     const r = getTemplateRole(template, roleName);
     if (!r) return;
+    const beat = beats[i] || '';
     const durationS = planDurations[i] ?? 5;
     const isOpeningHook = i === 0;
     const itemNo = !isHaul ? 1 : i === planRoles.length - 1 ? tryOnItems.length : Math.min(i + 1, tryOnItems.length);
     const item = tryOnItems[itemNo - 1];
-    const rep = isHaul ? { ...replacements, ...haulReplacements(item, itemNo, tryOnItems.length) } : replacements;
+    const rep = isHaul
+      ? { ...replacements, ...haulReplacements(item, itemNo, tryOnItems.length) }
+      : beats.length
+        ? {
+            '{beat_id}': beat || 'Kelanjutan momen sebelumnya, diceritakan lewat gambar dan ekspresi.',
+            '{beat}': stripTrailingPunct(beat) || 'the previous moment continues, told through looks and small actions',
+            '{beat_subject}': bible.characterLock ? charRef : 'the story moment',
+            ...replacements,
+          }
+        : replacements;
 
     // Scene 1 uses our High-Converting Scroll-Stopper Hook Architecture!
     // Iklan sinematik memakai framing produk dari template; jurusnya diterjemahkan ke gerak & cahaya.
@@ -2318,7 +2418,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
 
     const isClosing = i === planRoles.length - 1 && planRoles.length > 1;
 
-    if (!cinematic && !isOpeningHook && i < planRoles.length - 1 && a.story?.trim()) {
+    if (!cinematic && !beats.length && !isOpeningHook && i < planRoles.length - 1 && a.story?.trim()) {
       actionEn += ` (narrative context: "${a.story.trim()}")`;
     }
     if (!isOpeningHook && !isClosing && episodeGoal) {
@@ -2341,7 +2441,11 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
     }
 
     let dialogue: string | undefined;
-    if (a.voice !== 'none') {
+    if (beats.length && a.voice !== 'none' && !(isOpeningHook && isContinuation)) {
+      // Tanpa AI penulis naskah: kalimat dari ide pengguna dipakai apa adanya, adegan tanpa kalimat dibiarkan hening.
+      const line = isOpeningHook && a.customHookLine?.trim() ? a.customHookLine.trim() : clipWords(beat, 24);
+      dialogue = (isClosing && a.cta ? `${line} ${a.cta}`.trim() : line) || undefined;
+    } else if (a.voice !== 'none') {
       if (isOpeningHook && ownOpening && !isContinuation) {
         dialogue = a.customHookLine?.trim() || applyPlaceholders(r.dialogue || '', rep);
       } else if (isOpeningHook) {
@@ -2381,6 +2485,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       }
     }
 
+    // Cerita tanpa ajakan: buang sisa tanda baca dari kalimat template yang biasanya ditutup ajakan.
+    if (a.genre && !a.cta && dialogue) dialogue = dialogue.replace(/([.!?])\s*!/g, '$1').trim() || undefined;
+
     // Naskah per adegan dari pengguna menang atas naskah otomatis (termasuk hook & cliffhanger).
     const userScript = a.sceneScripts?.[i];
     if (userScript?.mode === 'mute') {
@@ -2414,6 +2521,7 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
       credits: model.credits,
       tips: [],
       sfx,
+      ...(a.genre && a.otherCharacters ? { others: a.otherCharacters } : {}),
       ...(isHaul ? { wearItem: { product: item.product, slot: item.wearSlot, n: itemNo } } : {}),
     };
 
@@ -2458,7 +2566,9 @@ export function generateOfflinePack(template: Template, rawAnswers: Answers): Pa
         : resolvedSelling === 'hard'
           ? 'Hard Selling'
           : 'Soft Selling'
-      : 'Konten Kreator';
+      : a.genre
+        ? GENRES[a.genre].name
+        : 'Konten Kreator';
   const durationLabel = a.durationS === 60 ? '1 menit' : `±${a.durationS} dtk`;
   const seriesLabel = isSeries ? `Seri Part ${episodeNumber} · ` : '';
   const summary = `${seriesLabel}${modeLabel} · ${scenes.length} klip · ${durationLabel} · ${a.aspect} · ${vStyle.name}.`;
@@ -2974,7 +3084,7 @@ export function exportPackAsText(pack: Pack): string {
   lines.push(pack.caption);
   lines.push(pack.hashtags.join(' '));
   lines.push('');
-  lines.push(`Teks Penutup di Video: ${pack.cta}`);
+  if (pack.cta) lines.push(`Teks Penutup di Video: ${pack.cta}`);
 
   return lines.join('\n');
 }
@@ -3024,7 +3134,7 @@ export function exportPackAsMarkdown(pack: Pack): string {
   }
 
   lines.push('## Caption & Teks Penutup');
-  lines.push(`- **Teks Penutup di Video**: ${pack.cta}`);
+  if (pack.cta) lines.push(`- **Teks Penutup di Video**: ${pack.cta}`);
   lines.push('');
   lines.push('```text');
   lines.push(pack.caption);
