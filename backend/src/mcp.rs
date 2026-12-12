@@ -42,6 +42,12 @@ a short plan (what happens in the shot, the spoken line, aspect ratio, duration)
 4. Call cek_video with wait_seconds=45, repeating until state is done or failed. Each call already waits on the server, so \
 don't call it in a tight loop.
 5. Give the user the watch/download link (valid 72 hours, ask them to download it).
+Duration rules (tell the user when they matter):
+- One video is ONE clip of 3-15 seconds. The length comes only from duration_seconds, never from the prompt text, so always set \
+it to what the user asked for (asked for 15 seconds = duration_seconds 15). It costs 1 credit whatever the length.
+- Longer than 15 seconds is not possible in one clip: split it into scenes, one video each, then join them with edit_video.
+- A clip is one continuous shot. Several places or cuts, or more spoken words than fit (about 2.5 words per second: 8 s = 18 \
+words, 15 s = 35 words), also need to be split into scenes.
 For a multi-scene ad or story, make one video per scene (each costs 1 credit), repeat the exact same description of every \
 character and place in each prompt so they stay consistent, then join the scenes with edit_video. Reply in the user's language (usually Indonesian).
 
@@ -97,13 +103,13 @@ how many videos are still processing, and where to buy more credits.",
                         "description": "Short title in the user's language, shown in their video history, e.g. 'Keripik singkong - adegan 1'." },
                     "aspect_ratio": { "type": "string", "enum": ["9:16", "16:9"], "default": "9:16",
                         "description": "9:16 vertical (TikTok, Reels, Shorts) or 16:9 horizontal." },
-                    "duration_seconds": { "type": "integer", "minimum": 3, "maximum": 15, "default": 8,
-                        "description": "Length in seconds, 3-15." },
+                    "duration_seconds": { "type": "integer", "minimum": 3, "maximum": 15,
+                        "description": "Length of the clip in seconds, 3-15. This alone decides the length; a duration written in the prompt does not. Use exactly what the user asked for, or 8 if they didn't say. For more than 15 seconds make several videos and join them with edit_video." },
                     "reference_images": { "type": "array", "maxItems": MAX_REFS, "items": { "type": "string" },
                         "description": "Optional photos the video must match (product, person). Each item is a direct public image link (https, JPG/PNG/WEBP) or a data:image/...;base64 URI. Refer to them in the prompt as image 1, image 2, ... in this order. omni: up to 5, veo: up to 3." },
                     "resolution": { "type": "integer", "enum": [720, 1080], "default": 720 }
                 },
-                "required": ["prompt"],
+                "required": ["prompt", "duration_seconds"],
                 "additionalProperties": false
             },
             "annotations": { "title": "Buat video", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true }
@@ -598,8 +604,116 @@ fn video_id(engine: &str, upstream: &str) -> String {
     format!("{engine}-{upstream}")
 }
 
+const DEFAULT_DURATION: i64 = 8;
+const MAX_DURATION: i64 = 15;
+
+/// Panjang video yang ditulis di dalam prompt ("video 15 detik", "8-second shot", linimasa "11-15 dtk"), bila ada.
+/// Kalimat dalam tanda kutip (dialog, mis. "cuma 10 detik langsung bersih") dan waktu sebagian ("2 detik pertama") diabaikan.
+fn duration_in_prompt(prompt: &str) -> Option<i64> {
+    let mut quoted = false;
+    let text: Vec<char> = prompt
+        .chars()
+        .map(|c| match c {
+            '"' => {
+                quoted = !quoted;
+                ' '
+            }
+            '“' => {
+                quoted = true;
+                ' '
+            }
+            '”' => {
+                quoted = false;
+                ' '
+            }
+            _ if quoted => ' ',
+            _ => c.to_ascii_lowercase(),
+        })
+        .collect();
+    let number = |mut i: usize| {
+        let start = i;
+        while i < text.len() && text[i].is_ascii_digit() {
+            i += 1;
+        }
+        (text[start..i].iter().collect::<String>().parse::<i64>().unwrap_or(0), i)
+    };
+    let skip = |mut i: usize, set: &[char]| {
+        while i < text.len() && set.contains(&text[i]) {
+            i += 1;
+        }
+        i
+    };
+    let mut found: Option<i64> = None;
+    let mut i = 0;
+    while i < text.len() {
+        if !text[i].is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        let (mut value, mut end) = number(i);
+        // Linimasa "11-15 dtk": yang dipakai angka terakhirnya.
+        let second = skip(end, &[' ', '-', '–', '—']);
+        let range = second > end && text[end..second].iter().any(|c| *c != ' ') && text.get(second).is_some_and(|c| c.is_ascii_digit());
+        if range {
+            (value, end) = number(second);
+        }
+        i = end;
+        // Bagian desimal ("2.5 detik") atau rasio ("9:16") bukan panjang video.
+        if start > 1 && matches!(text[start - 1], '.' | ',' | ':') && text[start - 2].is_ascii_digit() {
+            continue;
+        }
+        let unit_at = skip(end, &[' ', '-']);
+        let unit: String = text[unit_at..].iter().take_while(|c| c.is_alphabetic()).collect();
+        let is_unit = matches!(unit.as_str(), "detik" | "dtk" | "second" | "seconds" | "sec" | "secs") || (unit == "s" && unit_at == end && value <= MAX_DURATION);
+        if !is_unit {
+            continue;
+        }
+        let from = start.saturating_sub(40);
+        let to = (unit_at + unit.chars().count() + 40).min(text.len());
+        let around: String = text[from..to].iter().collect();
+        let about_video = ["video", "klip", "clip", "shot", "durasi", "duration"].iter().any(|k| around.contains(k));
+        if range || about_video {
+            found = found.max(Some(value));
+        }
+    }
+    found
+}
+
+/// Panjang video yang dipakai. Prompt yang menyebut durasi lain ditolak sebelum kredit dipotong, supaya pengguna tidak
+/// membayar video yang panjangnya salah (12 Des 2026: prompt "15 detik" tanpa duration_seconds jadi video 8 detik).
+fn resolve_duration(arg: &Value, prompt: &str) -> Result<i64, String> {
+    let given = match arg {
+        Value::Null => None,
+        // Sebagian agent mengirim angka sebagai teks ("15").
+        v => Some(v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok())).filter(|n| n.fract() == 0.0).ok_or("duration_seconds harus angka bulat 3-15.")? as i64),
+    };
+    let stated = duration_in_prompt(prompt);
+    let split = "Satu video maksimal 15 detik. Untuk yang lebih panjang, buat beberapa video (satu per adegan, masing-masing 1 kredit) lalu gabungkan dengan edit_video.";
+    let seconds = match (given, stated) {
+        (Some(g), Some(s)) if s > g && s <= MAX_DURATION => {
+            return Err(format!(
+                "Durasi tidak cocok: duration_seconds={g}, tapi prompt menyebut {s} detik. Panjang video hanya mengikuti duration_seconds. \
+                 Kirim ulang dengan duration_seconds={s}, atau ubah prompt supaya sesuai {g} detik. Belum ada kredit yang terpakai."
+            ))
+        }
+        (Some(g), _) => g,
+        (None, Some(s)) => s,
+        (None, None) => DEFAULT_DURATION,
+    };
+    if seconds > MAX_DURATION {
+        return Err(format!("{split} Belum ada kredit yang terpakai."));
+    }
+    if seconds < 3 {
+        return Err("Durasi video minimal 3 detik. Belum ada kredit yang terpakai.".into());
+    }
+    Ok(seconds)
+}
+
 async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
     let prompt = args["prompt"].as_str().unwrap_or_default();
+    // Dicek sebelum foto diunduh & kredit dipotong.
+    let duration = resolve_duration(&args["duration_seconds"], prompt).map_err(ToolError::Message)?;
     let refs: Vec<&str> = match &args["reference_images"] {
         Value::Null => vec![],
         Value::Array(a) => a.iter().filter_map(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).collect(),
@@ -620,7 +734,7 @@ async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
         "mode": if media.is_empty() { "t2v" } else { "i2v" },
         "prompt": prompt,
         "aspect": args["aspect_ratio"].as_str().unwrap_or("9:16"),
-        "durationS": args["duration_seconds"].as_f64().unwrap_or(8.0),
+        "durationS": duration,
         "resolution": args["resolution"].as_i64().unwrap_or(720),
         "media": media,
     });
@@ -632,10 +746,10 @@ async fn buat_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
     let left = res["balance"].as_i64().unwrap_or_default();
     Ok(tool_ok(
         format!(
-            "Video sedang dibuat. video_id: {id}\nPerkiraan selesai ±{est} detik. 1 kredit terpakai, sisa {left} kredit.\n\
+            "Video sedang dibuat ({duration} detik). video_id: {id}\nPerkiraan selesai ±{est} detik. 1 kredit terpakai, sisa {left} kredit.\n\
              Panggil cek_video dengan video_id ini dan wait_seconds=45 sampai selesai."
         ),
-        json!({ "videoId": id, "state": "processing", "estimatedSeconds": est, "creditCost": SCENE_CREDITS, "creditsLeft": left }),
+        json!({ "videoId": id, "state": "processing", "durationSeconds": duration, "estimatedSeconds": est, "creditCost": SCENE_CREDITS, "creditsLeft": left }),
     ))
 }
 
@@ -1000,6 +1114,36 @@ pub async fn shared_video(State(state): State<AppState>, Path(token): Path<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durasi_dari_prompt() {
+        // Kasus nyata video #189: prompt 15 detik dengan linimasa, tanpa duration_seconds.
+        let real = "Video vertikal 9:16 15 detik bergaya komersial modern. 0-3 dtk: sketsa; narasi \"Bingung?\" 3-7 dtk: palet. 11-15 dtk: kemasan.";
+        assert_eq!(duration_in_prompt(real), Some(15));
+        assert_eq!(resolve_duration(&Value::Null, real), Ok(15));
+        assert!(resolve_duration(&json!(8), real).unwrap_err().contains("duration_seconds=15"));
+        assert_eq!(resolve_duration(&json!(15), real), Ok(15));
+        assert_eq!(duration_in_prompt("vertical 9:16, one continuous 8-second shot."), Some(8));
+        assert_eq!(duration_in_prompt("A 10s clip of rain"), Some(10));
+        assert_eq!(duration_in_prompt("0–4 dtk: buka, 4 – 12 detik: tutup"), Some(12));
+        // Bukan panjang video.
+        assert_eq!(duration_in_prompt("She says \"cuma 10 detik langsung bersih\" while holding the soap"), None);
+        assert_eq!(duration_in_prompt("80s retro style, warm light"), None);
+        assert_eq!(duration_in_prompt("a 1980s video store"), None);
+        assert_eq!(duration_in_prompt("pauses for 2 seconds, then smiles"), None);
+        assert_eq!(duration_in_prompt("Photorealistic 9:16, 25-year-old woman"), None);
+    }
+
+    #[test]
+    fn aturan_durasi() {
+        assert_eq!(resolve_duration(&Value::Null, "kopi"), Ok(8));
+        assert_eq!(resolve_duration(&json!("15"), "kopi"), Ok(15));
+        assert_eq!(resolve_duration(&json!(12.0), "video: buka di 2 detik pertama"), Ok(12));
+        assert!(resolve_duration(&json!(30), "kopi").unwrap_err().contains("maksimal 15 detik"));
+        assert!(resolve_duration(&Value::Null, "video 30 detik tentang kopi").unwrap_err().contains("edit_video"));
+        assert!(resolve_duration(&json!(2), "kopi").is_err());
+        assert!(resolve_duration(&json!(7.5), "kopi").is_err());
+    }
 
     #[test]
     fn ip_filter() {
