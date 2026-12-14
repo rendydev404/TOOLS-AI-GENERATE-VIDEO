@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VideoJualan | Video affiliasi dari satu link produk</title>
+<meta name="description" content="Tempel link produk affiliasi, cek naskahnya, lalu terima video jualan 15 detik lengkap dengan suara, teks di layar, dan caption.">
+<!-- Belum dibuka untuk umum: hapus baris noindex ini saat rilis -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#D60000">
+<link rel="preload" href="aset/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:'Plus Jakarta Sans';src:url(aset/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-style:normal;font-display:swap}</style>
+<style>
+:root{--ink:#0F0F0F;--mut:#5C5C5C;--garis:#E5E5E5;--abu:#F5F5F5;--merah:#D60000;--terang:#FF0000;--muda:#FFE9E9;--malam:#0F0F0F;--f:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.6 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,figure,fieldset{margin:0;padding:0;border:0}
+img,video,svg{max-width:100%;display:block}
+img{height:auto}
+a{color:inherit}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--merah);outline-offset:3px}
+.hero :focus-visible,.atas :focus-visible,.tutup :focus-visible,.kaki :focus-visible,.langkah :focus-visible,.kartu.utama :focus-visible{outline-color:#fff}
+.wrap{width:min(1280px,100% - 48px);margin-inline:auto;position:relative}
+.sec{position:relative;padding-block:clamp(76px,9vw,136px)}
+h2{font-weight:800;font-size:clamp(34px,5vw,62px);line-height:1.06;letter-spacing:-.04em;word-spacing:.05em;text-wrap:balance}
+.kepala{max-width:800px;margin-bottom:clamp(34px,4.4vw,60px)}
+.kepala p{margin-top:18px;max-width:56ch;color:var(--mut);font-size:19px;text-wrap:pretty}
+.logo{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:24px;line-height:1;letter-spacing:-.035em;text-decoration:none;white-space:nowrap}
+.logo svg{width:38px;height:24px;color:currentColor;flex:none}
+
+/* scroll bar halaman memakai gaya gelap bawaan browser, isi halaman tetap terang */
+html{color-scheme:dark}
+body{color-scheme:light}
+textarea{scrollbar-width:thin;scrollbar-color:#C9C9C9 transparent}
+
+/* tombol */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 24px;border-radius:999px;border:1px solid transparent;font-weight:700;font-size:16px;line-height:1.2;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:active{transform:translateY(1px)}
+.btn.hitam{background:var(--ink);color:#fff}.btn.hitam:hover{background:var(--merah)}
+.btn.garis{background:transparent;border-color:#C4C4C4}.btn.garis:hover{background:var(--abu);border-color:var(--ink)}
+.btn.pokok{background:var(--merah);color:#fff}.btn.pokok:hover{background:#B00000}
+/* di atas bidang merah, tombol utamanya putih */
+:is(.atas,.tutup,.kartu.utama) .btn.pokok{background:#fff;color:#C20000}:is(.atas,.tutup,.kartu.utama) .btn.pokok:hover{background:var(--ink);color:#fff}
+.ikon{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* bagian atas */
+.atas{position:sticky;top:0;z-index:20;background:var(--merah);color:#fff}
+.atas .wrap{display:flex;align-items:center;gap:30px;min-height:76px}
+.atas nav{display:flex;gap:32px;margin-left:auto;font-weight:600;font-size:15.5px}
+.atas nav a{text-decoration:none;padding:8px 0;color:#FFE6E6}
+.atas nav a:hover{color:#fff;text-decoration:underline;text-underline-offset:7px;text-decoration-color:#fff;text-decoration-thickness:2px}
+.atas .aksi{display:flex;gap:10px}
+.atas .btn{min-height:46px;font-size:15px}
+.atas .btn.garis{border-color:rgba(255,255,255,.34)}.atas .btn.garis:hover{background:rgba(255,255,255,.1);border-color:#fff}
+
+/* hero: cincin link dari logo jadi panggung, video bergantian maju ke depan */
+.hero{position:relative;isolation:isolate;overflow:clip;padding-block:clamp(40px,5vw,66px) 90px;text-align:center;color:#fff;background:radial-gradient(62% 80% at 74% 46%,#F81414 0,#E60606 46%,var(--merah) 82%)}
+h1{font-weight:800;font-size:clamp(44px,7.2vw,78px);line-height:1.04;letter-spacing:-.05em;word-spacing:.06em;text-wrap:balance}
+/* kotak putih di baris kedua, kebalikan dari kotak merah di videojualan.com */
+h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;padding:.02em .17em .13em;border-radius:.2em;background:#fff;color:var(--merah)}
+.hero .sub{margin:24px auto 0;max-width:620px;font-size:clamp(17px,1.4vw,19.5px);line-height:1.55;color:#FFE6E6;text-wrap:balance}
+.tab{display:inline-flex;margin-top:34px;padding:5px;border-radius:999px;background:rgba(110,0,0,.45)}
+.tab button{min-height:44px;padding:0 22px;border:0;border-radius:999px;background:transparent;font-weight:700;font-size:15px;color:#FFE6E6;transition:background .2s,color .2s}
+.tab button[aria-selected=true]{background:#fff;color:var(--ink)}
+.kotak{max-width:820px;margin:14px auto 0;color:var(--ink);position:relative;z-index:2}
+.batang{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 28px;border-radius:999px;background:#fff;box-shadow:0 0 0 8px rgba(255,255,255,.13),0 34px 60px -26px rgba(45,0,0,.75)}
+.batang:focus-within{box-shadow:0 0 0 4px var(--ink),0 34px 60px -26px rgba(45,0,0,.75)}
+.batang>svg{width:26px;height:26px;flex:none;color:var(--merah)}
+.batang input{flex:1;height:64px;border:0;background:transparent;font-size:19px;font-weight:500;outline:0}
+.batang input::placeholder{color:#6B6B6B;text-overflow:ellipsis}
+.batang .btn{min-height:64px;padding:0 30px;font-size:18px;font-weight:800}
+.pesan{position:relative;z-index:3;width:fit-content;margin:18px auto 0;max-width:min(640px,100%);padding:10px 20px;border-radius:16px;background:#fff;font-size:15.5px;font-weight:700;color:#B00000}
+.pesan button{background:none;border:0;padding:4px;text-decoration:underline;font-weight:800;color:var(--ink);text-underline-offset:3px}
+.manual{text-align:left;background:#fff;border-radius:32px;padding:24px;box-shadow:0 0 0 8px rgba(255,255,255,.13),0 34px 60px -26px rgba(45,0,0,.75);display:grid;grid-template-columns:1fr 1.2fr;gap:20px}
+.manual :focus-visible{outline-color:var(--merah)}
+.unggah{position:relative;display:grid;place-content:center;justify-items:center;gap:6px;min-height:210px;border:1.5px dashed #ABABAB;border-radius:20px;background:var(--abu);text-align:center;padding:16px;color:var(--mut);font-size:15px;cursor:pointer;transition:border-color .2s}
+.unggah:hover{border-color:var(--merah)}
+.unggah b{color:var(--ink);font-size:16.5px}
+.unggah svg{width:30px;height:30px;color:var(--merah)}
+.unggah input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.unggah:focus-within{outline:3px solid var(--merah);outline-offset:3px}
+.intip{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}
+.intip img{width:52px;height:52px;object-fit:cover;border-radius:12px}
+.kolom{display:grid;gap:12px;align-content:start}
+.kolom label,.naskah label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.kolom input,.kolom textarea,.naskah textarea{width:100%;border:1px solid #C9C9C9;border-radius:16px;background:#fff;padding:12px 16px;font-size:16.5px;line-height:1.5;resize:vertical}
+.kolom .btn{justify-self:end}
+
+/* panggung: --t = tinggi video depan, --p = urutan dari tengah (-2 sampai 2), --a = jarak dari tengah */
+.panggung{--t:min(112vw,580px);position:relative;height:var(--t);margin:84px auto 0}
+.cincin{position:absolute;left:50%;top:50%;width:calc(var(--t)*1.78);height:calc(var(--t)*1.06);max-width:none;margin:calc(var(--t)*-.53) 0 0 calc(var(--t)*-.89);overflow:visible;color:#fff;transform:rotate(-27deg);pointer-events:none}
+.cincin.atasnya{z-index:3;clip-path:inset(50% -10% -10% -10%)}
+.lapis{position:absolute;left:50%;top:0;height:var(--t);aspect-ratio:9/16;z-index:1;transform:translate(-50%) translate(calc(var(--p)*var(--t)*(.36 - .05*var(--a))),calc(var(--a)*var(--t)*.035)) rotate(calc(var(--p)*6.5deg)) scale(calc(1 - .15*var(--a)));transition:transform .8s cubic-bezier(.2,.85,.2,1),z-index .4s}
+.lapis[data-a="1"]{z-index:2}.lapis[data-a="0"]{z-index:4}
+.lapis .vid{height:100%;border:5px solid #fff;border-radius:34px;box-shadow:0 34px 60px -24px rgba(45,0,0,.75)}
+.lapis .vid::after{content:'';position:absolute;inset:0;background:var(--malam);opacity:calc(var(--a)*.16);transition:opacity .6s;pointer-events:none}
+.lapis .suara{left:14px;right:auto}
+.lapis:not([data-a="0"]) .suara,.lapis[data-a="0"] .maju{display:none}
+.maju{position:absolute;inset:0;z-index:2;border:0;border-radius:34px;background:transparent}
+.maju:hover{background:rgba(255,255,255,.14)}
+.produk{position:absolute;z-index:5;left:50%;top:-30px;transform:translate(-50%);display:flex;align-items:center;gap:12px;padding:8px 24px 8px 8px;border-radius:999px;background:var(--malam);color:#D2D2D2;text-align:left;font-size:15px;line-height:1.3;white-space:nowrap;box-shadow:0 18px 34px -16px rgba(45,0,0,.8)}
+.produk i{width:44px;height:44px;flex:none;border-radius:50%;background:var(--terang);color:#fff;display:grid;place-items:center}
+.produk svg{width:23px;height:23px}
+.produk b{display:block;font-size:16.5px;letter-spacing:-.01em;color:#fff}
+.produk.masuk{animation:masuk .55s cubic-bezier(.2,1.3,.35,1)}
+@keyframes masuk{from{transform:translate(-50%,-12px) scale(.86)}to{transform:translate(-50%)}}
+.ket{margin-top:22px;font-size:15px;color:#FFE6E6;text-wrap:balance}
+.vid{position:relative;border-radius:30px;overflow:hidden;background:var(--malam);aspect-ratio:9/16}
+.vid video{width:100%;height:100%;object-fit:cover}
+.suara{position:absolute;right:14px;bottom:14px;z-index:1;width:48px;height:48px;border-radius:50%;border:0;background:rgba(15,15,15,.82);color:#fff;display:grid;place-items:center;transition:background .2s}
+.suara:hover{background:var(--malam)}
+.suara svg{width:21px;height:21px}
+.suara .nyala,.suara[aria-pressed=true] .mati{display:none}.suara[aria-pressed=true] .nyala{display:block}
+.suara[aria-pressed=true]{background:var(--terang);color:#fff}
+
+/* galeri hasil */
+.deret{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+.deret .vid{border-radius:24px;box-shadow:0 34px 54px -36px rgba(45,0,0,.6)}
+.deret .suara{right:10px;bottom:10px;width:44px;height:44px}
+.deret figcaption{margin-top:16px;font-size:16px;line-height:1.45;color:var(--mut);text-wrap:pretty}
+.deret b{display:block;margin-bottom:3px;font-weight:800;font-size:18px;letter-spacing:-.02em;color:var(--ink)}
+.potret{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));gap:18px;align-items:center;margin-top:clamp(52px,6vw,84px)}
+.potret h3{font-weight:800;font-size:clamp(26px,2.7vw,36px);line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
+.potret p{margin:12px 0 24px;color:var(--mut);text-wrap:pretty}
+.potret>div{padding-right:22px}
+.potret img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:24px}
+
+.hasil .bawah{margin-top:26px;font-size:15px;color:var(--mut)}
+
+/* isi satu video */
+.isi{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:clamp(36px,6vw,96px);align-items:start}
+.isi h2{position:sticky;top:120px}
+.mampu{display:grid;grid-template-columns:1fr 1fr;column-gap:48px;margin:0;border-top:2px solid var(--ink)}
+.mampu div{position:relative;padding:22px 0 25px}
+.mampu div::after{content:'';position:absolute;inset:auto 0 0;height:1px;background:var(--garis);transform-origin:0 50%}
+.mampu dt{font-weight:800;font-size:22px;line-height:1.25;letter-spacing:-.03em}
+.mampu dd{margin:5px 0 0;color:var(--mut);font-size:16px;line-height:1.5}
+
+/* demo alur */
+#cara{background:var(--abu)}
+.demo{background:#fff;border-radius:36px;overflow:hidden;box-shadow:0 50px 90px -60px rgba(45,0,0,.55)}
+.langkah{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;background:var(--merah)}
+.langkah button{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 20px;border:0;border-radius:26px;background:transparent;color:#FFE6E6;text-align:left;font-weight:700;font-size:17.5px;letter-spacing:-.02em;line-height:1.25;transition:background .2s,color .2s}
+.langkah button:hover{background:rgba(255,255,255,.1)}
+.langkah i{width:30px;height:30px;flex:none;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);display:grid;place-items:center;font:800 14px/1 var(--f)}
+.langkah svg{width:16px;height:16px;display:none;stroke-width:3}
+.langkah .beres i{background:#fff;border-color:#fff;color:var(--merah)}
+.langkah .beres i span{display:none}.langkah .beres svg{display:block}
+.langkah [aria-selected=true],.langkah [aria-selected=true]:hover{background:#fff;color:var(--ink)}
+.langkah [aria-selected=true] i{background:var(--merah);border-color:var(--merah);color:#fff}
+.langkah [aria-selected=true] i span{display:block}.langkah [aria-selected=true] svg{display:none}
+.panel{padding:clamp(24px,4vw,56px);min-height:540px}
+.panel h3{font-weight:800;font-size:clamp(26px,3vw,38px);line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
+.panel>p,.panel .ket{margin-top:10px;color:var(--mut);max-width:60ch}
+.p1{display:grid;align-content:center;justify-items:center;text-align:center}
+.p1 .palsu{display:flex;align-items:center;gap:12px;max-width:100%;margin:30px 0 24px;padding:18px 28px;border-radius:999px;background:var(--abu);font-size:17px;font-weight:500}
+.p1 .palsu svg{width:22px;height:22px;flex:none;color:var(--merah)}
+.p1 .palsu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:52px;align-items:center}
+.p2 .foto{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.p2 .foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:22px}
+.p2 dl{margin:26px 0 30px;display:grid}
+.p2 dl div{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:13px 0;border-top:1px solid var(--garis);font-size:16.5px;line-height:1.45}
+.p2 dt{color:var(--mut)}.p2 dd{margin:0;font-weight:700}
+.p3{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:48px}
+.naskah{display:grid;gap:16px;margin-top:24px}
+.naskah textarea{display:block;field-sizing:content;min-height:80px}
+.naskah textarea:hover{border-color:var(--merah)}
+.ukur{background:var(--abu);border-radius:28px;padding:28px;display:flex;flex-direction:column;gap:18px}
+.detik{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;font-weight:800;font-size:84px;line-height:1;letter-spacing:-.06em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.detik small{white-space:nowrap;font-weight:600;font-size:17px;letter-spacing:0;color:var(--mut)}
+.meter{position:relative;height:14px;border-radius:7px;background:#DEDEDE;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;width:0;border-radius:7px;background:var(--ink);transition:width .25s}
+.meter.lewat i{background:var(--terang)}
+.ukur .status{font-weight:700;font-size:16px;line-height:1.45}
+.ukur .btn{width:100%;white-space:normal;text-align:center;min-height:58px}
+.ukur .tombol{display:grid;gap:10px;margin-top:auto}
+.ukur .btn:disabled{background:#DEDEDE;color:#636363;box-shadow:none;cursor:not-allowed}
+.ukur .kecil{font-size:14.5px;line-height:1.5;color:var(--mut)}
+.p4{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,310px);gap:56px;align-items:center}
+.p4 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,168px));gap:12px;margin-top:24px}
+.p4 .duo img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:22px}
+.p4 .capt{margin-top:24px;border-radius:22px;padding:20px 22px;background:var(--abu);font-size:16px;line-height:1.55}
+.p4 .capt .btn{margin-top:14px;min-height:46px;font-size:15px;padding:0 20px}
+.p4 .sunting{margin-top:16px;font-size:15px;font-weight:700;color:var(--merah)}
+
+/* harga */
+.paket{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:20px;align-items:center}
+.kartu{display:flex;flex-direction:column;background:#fff;border:1px solid var(--garis);border-radius:32px;padding:34px}
+.kartu.utama{background:radial-gradient(120% 90% at 80% 0,#F81414 0,var(--merah) 62%);border:0;color:#fff;padding:48px 40px;box-shadow:0 50px 80px -50px rgba(45,0,0,.85)}
+.kartu h3{font-weight:800;font-size:26px;line-height:1.2;letter-spacing:-.03em}
+.kartu>p{margin-top:4px;color:var(--mut);font-size:16px}
+.kartu.utama>p{color:#FFE0E0}
+.kartu .rp{display:flex;align-items:flex-start;gap:9px;margin-top:30px;font-weight:800;font-size:clamp(46px,4.6vw,62px);line-height:1;letter-spacing:-.055em}
+.kartu.utama .rp{font-size:clamp(54px,5.8vw,80px)}
+.kartu .rp small{font-size:.36em;line-height:1.3;letter-spacing:-.02em}
+.kartu .dapat{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:20px;padding:13px 18px;border-radius:16px;background:var(--muda);color:var(--ink)}
+.kartu.utama .dapat{background:#fff}
+.kartu .dapat b{font-weight:800;font-size:22px;letter-spacing:-.03em}
+.kartu .dapat span{font-weight:600;font-size:15.5px}
+.kartu .per{margin-top:12px;font-size:15.5px}
+.kartu ul{margin:26px 0 30px;padding:0;list-style:none;display:grid;gap:11px;font-size:16px;line-height:1.45;font-weight:500}
+.kartu li{display:flex;gap:11px}
+.kartu li svg{width:19px;height:19px;flex:none;margin-top:3px;color:var(--merah);stroke-width:3}
+.kartu.utama li svg{color:#fff}
+.kartu .btn{margin-top:auto;min-height:56px}
+.catatan{margin-top:30px;color:var(--mut);font-size:15.5px}
+
+/* tanya jawab */
+.tanya{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:clamp(30px,6vw,96px);align-items:start}
+.tanya h2{position:sticky;top:120px}
+.tj{border-top:2px solid var(--ink)}
+.tj details{border-bottom:1px solid var(--garis)}
+.tj summary{display:flex;align-items:center;gap:20px;min-height:82px;padding:16px 0;cursor:pointer;list-style:none;font-weight:700;font-size:20px;line-height:1.35;letter-spacing:-.02em}
+.tj summary:hover{color:var(--merah)}
+.tj summary::-webkit-details-marker{display:none}
+.tj summary svg{width:22px;height:22px;margin-left:auto;flex:none;color:var(--merah);transition:transform .25s}
+.tj details[open] summary svg{transform:rotate(180deg)}
+.tj details p{padding:0 48px 28px 0;color:var(--mut);max-width:66ch}
+
+/* penutup menyatu dengan kaki halaman */
+.tutup{background:radial-gradient(70% 120% at 76% 100%,#F81414 0,#E60606 40%,var(--merah) 80%);color:#fff;overflow:hidden}
+.tutup .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:40px;padding-top:clamp(60px,8vw,110px)}
+.tutup .wrap>div:first-child{padding-bottom:clamp(60px,8vw,110px)}
+.tutup h2{font-size:clamp(42px,6.2vw,84px);line-height:1;letter-spacing:-.052em}
+.tutup p{margin:20px 0 32px;color:#FFE6E6;font-size:19px}
+.tutup .baris{display:flex;flex-wrap:wrap;gap:12px}
+.tutup .btn{min-height:60px;padding:0 30px;font-size:17px}
+.tutup .btn.garis{border-color:rgba(255,255,255,.4)}.tutup .btn.garis:hover{background:rgba(255,255,255,.1);border-color:#fff}
+.tutup .tumpuk{display:flex;align-items:flex-end;gap:14px}
+.tutup .tumpuk img{width:clamp(100px,12vw,164px);border-radius:24px 24px 0 0}
+.tutup .tumpuk img:nth-child(2){width:clamp(124px,15.5vw,214px)}
+.kaki{background:var(--malam);color:#BDBDBD;font-size:15.5px}
+.kaki .wrap{display:grid;grid-template-columns:1.7fr .8fr 1fr 1.2fr;gap:36px;padding-block:64px 100px}
+.kaki address{font-style:normal}.kaki address span{display:block;padding:5px 0}
+.kaki .logo{color:#fff}.kaki .logo svg{color:var(--terang)}
+.kaki p{margin-top:16px;max-width:38ch}
+.kaki b{display:block;margin-bottom:8px;color:#fff;font-weight:800;font-size:16px}
+.kaki a:not(.logo){display:block;padding:5px 0;text-decoration:none}.kaki a:not(.logo):hover{color:#fff;text-decoration:underline}
+.kaki .hak{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.16);padding-top:24px;font-size:14px;max-width:none;color:#9C9C9C}
+
+/* hiasan hero */
+.hero{--r:27deg}
+.hiasan{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.hiasan svg{position:absolute;left:var(--x);top:var(--y);width:var(--u);height:var(--u);overflow:visible;color:#fff;opacity:.13;fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;rotate:calc(var(--l)*1deg)}
+.hiasan svg.terang{opacity:.95}
+/* gerbong: ikon yang dibawa berkeliling oleh cincin */
+.rel{--s:calc(var(--t)*.01);position:absolute;left:50%;top:50%;width:calc(var(--s)*178);height:calc(var(--s)*106);margin:calc(var(--s)*-53) 0 0 calc(var(--s)*-89);transform:rotate(calc(var(--r)*-1));pointer-events:none}
+.rel.atasnya{z-index:3;clip-path:inset(50% -10% -10% -10%)}
+.gerbong{position:absolute;left:calc(var(--s)*-4.5);top:calc(var(--s)*-4.5);width:calc(var(--s)*9);height:calc(var(--s)*9);border-radius:50%;background:var(--merah);display:grid;place-items:center}
+.gerbong svg{width:60%;height:60%;fill:none;stroke:#fff;color:#fff;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.jalur{fill:none;stroke:#FF9B9B;stroke-width:.7;stroke-linecap:round;stroke-dasharray:.1 2.4}
+.tahap{position:absolute;z-index:5;left:calc(50% + var(--t)*.24);top:17%;display:flex;align-items:center;gap:9px;padding:6px 17px 6px 6px;border-radius:999px;background:#fff;color:var(--ink);font-weight:700;font-size:14.5px;line-height:1;white-space:nowrap;box-shadow:0 18px 34px -16px rgba(45,0,0,.8)}
+.tahap i{position:relative;width:32px;height:32px;flex:none;border-radius:50%;background:var(--abu);color:var(--merah);transition:background .3s,color .3s}
+.tahap[data-ke="2"] i{background:var(--merah);color:#fff}
+.tahap svg{position:absolute;inset:7px;width:18px;height:18px}
+.tahap>span{display:grid}
+.tahap>span>span{grid-area:1/1}
+.tahap :is(svg,span>span){opacity:0;translate:0 9px;transition:opacity .25s,translate .35s}
+.tahap[data-ke="0"] :is(svg,span>span):nth-child(1),.tahap[data-ke="1"] :is(svg,span>span):nth-child(2),.tahap[data-ke="2"] :is(svg,span>span):nth-child(3){opacity:1;translate:none}
+/* batang suara di tombol video hero */
+.lapis .suara{width:auto;border-radius:999px;display:flex;align-items:center;gap:8px;padding-inline:13px 15px}
+.gelombang{display:flex;align-items:center;gap:3px;height:18px}
+.gelombang i{width:3px;height:100%;border-radius:3px;background:currentColor;transform:scaleY(var(--h))}
+.serpih{position:absolute;z-index:6;left:50%;top:0;width:13px;height:7px;border-radius:9px;background:var(--ink);pointer-events:none;opacity:0}
+.serpih:nth-child(even){background:#fff;width:7px}
+
+/* tombol WhatsApp melayang, sama dengan LP utama */
+.wa{position:fixed;right:20px;bottom:20px;z-index:15;display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 24px 0 18px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:#25D366;color:#fff;font-weight:700;font-size:16px;line-height:1;text-decoration:none;box-shadow:0 12px 26px -10px rgba(18,140,70,.75),0 3px 10px rgba(0,0,0,.12);transition:transform .2s,background .2s}
+.wa:hover{background:#1FBE5C;transform:translateY(-2px)}
+.wa:focus-visible{outline-color:var(--ink)}
+.wa svg{width:26px;height:26px;flex:none}
+
+/* kotak pemberitahuan */
+dialog{width:min(520px,100% - 32px);border:0;border-radius:32px;padding:38px;background:#fff;color:var(--ink)}
+dialog::backdrop{background:rgba(15,15,15,.7)}
+dialog h2{font-size:32px;line-height:1.12;letter-spacing:-.035em;padding-right:40px}
+dialog p{margin:14px 0 24px;color:var(--mut)}
+dialog .tombol{display:grid;gap:10px}
+dialog .btn{white-space:normal;text-align:center;min-height:58px}
+dialog .x{position:absolute;right:18px;top:18px;width:46px;height:46px;border:0;border-radius:50%;background:var(--abu);display:grid;place-items:center}
+dialog .x svg{width:18px;height:18px}
+
+/* laptop: hero dua kolom, tingginya pas satu layar */
+@media(min-width:1081px){
+  body{font-size:16px;line-height:1.6}
+  .wrap{width:min(1160px,100% - 80px)}
+  .sec{padding-block:clamp(72px,7vw,104px)}
+  h2{font-size:clamp(34px,3.4vw,48px)}
+  .kepala{max-width:660px;margin-bottom:44px}.kepala p{font-size:17px;margin-top:14px}
+  .logo{font-size:21px}.logo svg{width:33px;height:21px}
+  .btn{min-height:46px;font-size:15px}
+  .atas .wrap{min-height:66px}.atas nav{font-size:14.5px;gap:28px}.atas .btn{min-height:40px;padding:0 20px;font-size:14px}
+  .potret h3{font-size:clamp(24px,2.2vw,30px)}.deret b{font-size:16.5px}.deret figcaption{font-size:15px}
+  .mampu dt{font-size:19px}.mampu dd{font-size:15px}.mampu div{padding:18px 0 20px}
+  .langkah button{min-height:54px;font-size:15.5px}.panel{padding:clamp(24px,3.2vw,44px);min-height:470px}.panel h3{font-size:clamp(24px,2.3vw,31px)}
+  .detik{font-size:66px}.detik small{font-size:15.5px}.ukur .btn,.kartu .btn{min-height:50px}
+  .kartu{padding:28px}.kartu.utama{padding:38px 32px}.kartu h3{font-size:22px}.kartu ul{font-size:15px}
+  .kartu .rp{font-size:clamp(40px,3.5vw,48px);margin-top:24px}.kartu.utama .rp{font-size:clamp(46px,4.4vw,62px)}
+  .tj summary{font-size:17.5px;min-height:70px}
+  .tutup h2{font-size:clamp(40px,4.7vw,64px)}.tutup p{font-size:17px}.tutup .btn{min-height:52px;padding:0 26px;font-size:15.5px}
+  .tutup .tumpuk img{width:clamp(96px,9.6vw,134px)}.tutup .tumpuk img:nth-child(2){width:clamp(116px,12.4vw,174px)}
+  .kaki{font-size:14.5px}
+  .wa{min-height:50px;padding:0 20px 0 15px;font-size:15px}.wa svg{width:23px;height:23px}
+  .hero{min-height:min(100svh - 66px,1120px);display:grid;align-items:center;padding-block:24px;text-align:left}
+  .hero>.wrap{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:24px;align-items:center}
+  .panggung{--t:min(100svh - 262px,30.5vw,500px);width:100%;margin:0;left:clamp(30px,5vw - 20px,80px)}
+  h1{font-size:min(4.5vw,9.6svh,68px);line-height:1.02}
+  h1 .jadi{margin-inline:-.04em 0}
+  .hero .sub{margin:18px 0 0;max-width:450px;font-size:16.5px}
+  .kotak{max-width:530px}
+  .tab{margin-top:clamp(16px,3.2svh,26px)}.tab button{min-height:38px;padding:0 18px;font-size:14px}
+  .kotak,.pesan{margin-inline:0}
+  .batang{padding:8px 8px 8px 22px}.batang>svg{width:23px;height:23px}.batang input,.batang .btn{height:50px;min-height:50px}.batang input{font-size:15.5px}.batang .btn{padding:0 22px;font-size:15.5px}
+  .manual{padding:15px;gap:16px;border-radius:26px}.unggah{min-height:0}.kolom{gap:8px}.kolom label{margin-bottom:3px;font-size:14.5px}
+  .kolom input,.kolom textarea{padding:8px 14px;font-size:16px}.kolom textarea{height:52px;resize:none}.kolom .btn{min-height:46px}
+  .hero:has(#isi-foto:not([hidden])) :is(.sub,.ket){display:none}
+  .ket{margin-top:18px}
+  .produk{top:-26px;gap:10px;padding:6px 20px 6px 6px;font-size:13.5px}.produk b{font-size:15px}.produk i{width:38px;height:38px}.produk svg{width:20px;height:20px}
+  .tahap{font-size:13.5px;padding:5px 15px 5px 5px}.tahap i{width:28px;height:28px}.tahap svg{inset:6px;width:16px;height:16px}
+  .lapis .vid,.maju{border-radius:28px}.lapis .vid{border-width:4px}.lapis .suara{height:42px}
+}
+@media(min-width:1700px) and (min-height:840px){
+  .wrap{width:min(1320px,100% - 80px)}
+  .panggung{--t:min(100svh - 290px,590px)}
+  h1{font-size:80px}.hero .sub{font-size:18px;max-width:490px}.kotak{max-width:570px}
+}
+@media(min-width:1081px) and (max-width:1439px){.hiasan svg:nth-child(-n+3){display:none}}
+@media(max-width:1080px){
+  .atas nav{display:none}.atas .aksi{margin-left:auto}
+  .hero{--r:18deg}.hiasan svg:nth-child(n+5){display:none}.hiasan svg:nth-child(4){--x:84%;--y:3%}.hiasan svg:nth-child(3){--x:92%;--y:30%}
+  .cincin{height:calc(var(--t)*.98);margin-top:calc(var(--t)*-.49);transform:rotate(-18deg)}.rel{--s:calc(var(--t)*.98/106)}
+  .deret{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(196px,27.5vw,290px);gap:16px;margin-inline:-24px;padding:0 24px 44px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:24px;scrollbar-width:none}
+  .deret::-webkit-scrollbar{display:none}
+  .deret li{scroll-snap-align:start}
+  .potret{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:22px}.potret>div{grid-column:1/-1;padding:0}
+  .isi,.tanya{grid-template-columns:1fr}.isi h2,.tanya h2{position:static}
+  .p2,.p3,.p4{gap:30px}
+  .paket{grid-template-columns:1fr;max-width:540px}
+  .langkah button{padding-inline:14px;font-size:16px}
+  .detik{font-size:64px}.detik small{font-size:15.5px}
+}
+@media(max-width:700px){
+  body{font-size:16.5px}
+  .wrap{width:calc(100% - 36px)}
+  .kepala p{font-size:17.5px}
+  .atas .wrap{min-height:66px;gap:12px}
+  .atas .btn{min-height:44px;padding:0 18px}
+  .logo{font-size:22px}
+  .wa{right:14px;bottom:14px;min-height:50px;padding:0 18px 0 14px;font-size:15px;gap:8px}.wa svg{width:23px;height:23px}
+  h1{font-size:clamp(39px,11.7vw,74px)}
+  .tab{display:flex;margin-top:28px}.tab button{flex:1;padding:6px 8px;font-size:14px;line-height:1.25}
+  .batang{flex-wrap:wrap;border-radius:30px;padding:8px 8px 8px 20px;gap:8px}
+  .batang input{height:54px;font-size:16.5px}
+  .batang .btn{width:calc(100% + 12px);flex:none;margin-left:-12px;min-height:58px;border-radius:24px}
+  .manual{grid-template-columns:1fr;padding:16px;border-radius:28px}.kolom .btn{justify-self:stretch;min-height:56px}
+  .unggah{min-height:150px}
+  .hero{padding-bottom:64px}
+  .panggung{margin-top:72px}
+  .tahap{left:auto;right:4px;top:14%;font-size:13.5px;padding-right:14px}.tahap i{width:28px;height:28px}.tahap svg{inset:6px;width:16px;height:16px}
+  .lapis .vid,.maju{border-radius:28px}.lapis .vid{border-width:4px}
+  .vid{border-radius:24px}
+  .deret{grid-auto-columns:min(64vw,270px);gap:12px;margin-inline:-18px;padding-inline:18px;scroll-padding-inline:18px}
+  .potret{grid-template-columns:1fr 1fr;gap:12px}.potret .btn{width:100%}
+  .mampu{column-gap:22px}.mampu dt{font-size:18px}.mampu dd{font-size:15px}.mampu div{padding:16px 0 18px}
+  .demo{border-radius:28px}
+  .langkah{gap:2px;padding:8px}
+  .langkah button{flex-direction:column;justify-content:center;gap:6px;padding:10px 2px;text-align:center;font-size:14px;border-radius:22px}
+  .panel{min-height:0}
+  .p2,.p3,.p4{grid-template-columns:1fr}
+  .p4>.vid{width:min(100%,300px);margin-inline:auto;order:-1}
+  .p2 .foto{grid-template-columns:repeat(4,1fr);gap:8px}.p2 .foto img{border-radius:14px}
+  .detik{font-size:68px}.detik small{font-size:17px}.ukur{padding:22px;border-radius:24px}
+  .kartu{padding:28px;border-radius:28px}.kartu.utama{padding:36px 28px}.kartu.utama .rp{font-size:66px}
+  .tutup .wrap{grid-template-columns:1fr;gap:34px}.tutup .wrap>div:first-child{padding-bottom:0}.tutup .tumpuk{justify-content:center}
+  .tutup .btn{flex:1 1 100%}
+  .kaki .wrap{grid-template-columns:1fr 1fr;padding-top:50px}.kaki .wrap>div:first-child{grid-column:1/-1}
+  .tj summary{font-size:17.5px;gap:12px;min-height:72px}.tj details p{padding-right:8px}
+  dialog{padding:28px 22px 22px;border-radius:28px}dialog h2{font-size:27px}
+}
+@media(max-width:350px){.atas .logo svg{display:none}}
+@media(max-width:480px){.atas .wrap{gap:8px}.atas .aksi{gap:2px;flex:none}.atas .logo{font-size:19px;gap:7px}.atas .logo svg{width:30px;height:19px}.atas .btn{font-size:14.5px;padding:0 15px;white-space:nowrap}.atas .btn.garis{border-color:transparent;background:none;padding:0 10px}}
+/* ---------- gerak: hanya untuk yang tidak meminta gerakan dikurangi ----------
+   Isi di bawah hero ditandai skrip dengan data-g, lalu diberi kelas .tampil saat masuk layar.
+   Tanpa skrip, atau dengan mode hemat gerak, semuanya langsung terlihat. */
+.denyut{opacity:0;stroke-linecap:round}
+.kata{display:inline-block;overflow:clip;padding:.08em .06em .2em;margin:-.08em -.06em -.2em}
+.kata>span{display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+  :root{--luncur:cubic-bezier(.16,1,.3,1);--pegas:cubic-bezier(.3,1.5,.5,1)}
+  @keyframes naik{from{opacity:0;translate:0 34px}}
+  @keyframes melayang{from{transform:translate(-8px,14px) rotate(-9deg)}to{transform:translate(12px,-20px) rotate(11deg)}}
+  @keyframes cahaya{from{transform:translate(-9%,6%) scale(.9)}to{transform:translate(11%,-8%) scale(1.15)}}
+  @keyframes gelombang{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+  @keyframes mekar{from{opacity:0;transform:translate(-50%) translateY(22%) scale(.74)}}
+  @keyframes apung{from{translate:0 6px}to{translate:0 -8px}}
+  @keyframes wa{from{opacity:0;translate:0 30px;scale:.8}}
+  @keyframes kata{from{translate:0 112%;rotate:5deg}}
+  @keyframes sapu{from{clip-path:inset(-10% 100% -10% -3%)}to{clip-path:inset(-10% -6% -10% -3%)}}
+  @keyframes gambar{from{stroke-dasharray:0 1}to{stroke-dasharray:1 0}}
+  @keyframes muncul{from{opacity:0;scale:.7;rotate:-5deg}}
+  @keyframes kipas{from{opacity:0;translate:calc((2 - var(--n))*62%) 70px;rotate:calc((var(--n) - 2)*7deg)}}
+  @keyframes geser{from{opacity:0;translate:70px 0}}
+  @keyframes tirai{from{clip-path:inset(100% 0 0 0 round 24px);translate:0 26px}to{clip-path:inset(0 0 0 0 round 24px)}}
+  @keyframes samping{from{opacity:0;translate:var(--x,0) 30px;rotate:var(--r,0deg)}}
+  @keyframes utama{from{opacity:0;translate:0 50px;scale:.86}}
+  @keyframes tumbuh{from{translate:0 100%}}
+  @keyframes garis{from{scale:0 1}}
+  @keyframes centang{from{stroke-dashoffset:26}}
+  @keyframes ketik{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+  @keyframes denyut{from{box-shadow:0 0 0 0 rgba(255,0,0,.65)}to{box-shadow:0 0 0 16px rgba(255,0,0,0)}}
+  @keyframes geleng{20%{translate:-7px}40%{translate:6px}60%{translate:-4px}80%{translate:2px}}
+  @keyframes pudar{from{opacity:0}}
+
+  /* hero: berjalan sekali saat halaman dibuka */
+  h1 .kata>span{animation:kata .8s calc(var(--i)*70ms) var(--luncur) backwards}
+  h1 .jadi{animation:sapu .8s .38s var(--luncur) both}
+  .hero :is(.sub,.tab,.kotak,.ket){animation:naik .5s var(--luncur) backwards}
+  .hero.buka .sub{animation:naik .8s .45s var(--luncur) backwards}
+  .hero.buka .tab{animation:naik .8s .55s var(--luncur) backwards}
+  .hero.buka .kotak{animation:naik .8s .65s var(--luncur) backwards}
+  .hero.buka .ket{animation:naik .8s .8s var(--luncur) backwards}
+  .hero.buka .lapis{animation:mekar 1.2s calc(.2s + var(--a)*.09s) var(--luncur) backwards}
+  .hero.buka .produk{animation:muncul .6s .95s var(--pegas) backwards}
+  .hero::before{content:'';position:absolute;z-index:-2;left:46%;top:2%;width:52%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,96,80,.5),transparent);pointer-events:none;animation:cahaya 9s ease-in-out infinite alternate}
+  .hiasan svg{animation:melayang var(--w) ease-in-out infinite alternate;will-change:transform}
+  .hiasan svg:nth-child(even){animation-direction:alternate-reverse}
+  .hero.buka .hiasan{animation:pudar 1.4s .5s both}
+  .gerbong{animation:keliling 34s calc(var(--k)*-4.25s) linear infinite;will-change:transform} /* @keyframes keliling ditulis skrip dari bentuk cincinnya */
+  .hero.buka :is(.rel,.jalur){animation:pudar .7s 1.2s both}
+  .hero.buka .tahap{animation:muncul .6s 1.25s var(--pegas) backwards}
+  .gelombang i{animation:gelombang .55s calc(var(--j)*-.17s) ease-in-out infinite alternate}
+  .hero.senyap *,.hero.senyap::before{animation-play-state:paused}
+  .lapis .vid{animation:apung 3.6s cubic-bezier(.37,0,.63,1) infinite alternate;will-change:translate}
+  .lapis:nth-of-type(2) .vid{animation-delay:-1.1s}.lapis:nth-of-type(3) .vid{animation-delay:-2.3s}.lapis:nth-of-type(4) .vid{animation-delay:-3.6s}.lapis:nth-of-type(5) .vid{animation-delay:-4.7s}
+  .cincin rect:not(.denyut){animation:gambar 1.5s .15s cubic-bezier(.6,0,.2,1) backwards}
+  .pesan{animation:geleng .45s}
+  .wa{animation:wa .7s 1.4s var(--pegas) backwards}
+
+  /* isi yang muncul saat digulir */
+  .gerak [data-g]:not(.tampil){opacity:0}
+  .tampil{animation:.85s calc(var(--i,0)*85ms) var(--luncur) backwards}
+  .tampil[data-g=kata] .kata>span{animation:kata .85s calc(var(--k)*55ms) var(--luncur) backwards}
+  .tampil[data-g=naik],.tampil[data-g=baris]{animation-name:naik}
+  .tampil[data-g=baris]::after{animation:garis .9s calc(var(--i,0)*85ms + .1s) var(--luncur) backwards}
+  .tampil[data-g=muncul]{animation:muncul .6s .35s var(--pegas) backwards}
+  .tampil[data-g=kipas]{animation-name:kipas;animation-duration:1s}
+  .tampil[data-g=tirai]{animation-name:tirai;animation-duration:1.05s}
+  .tampil[data-g=samping]{animation-name:samping}
+  .tampil[data-g=utama]{animation-name:utama;animation-duration:1s}
+  .tampil[data-g=tumbuh]{animation-name:tumbuh;animation-duration:1.1s;animation-delay:calc(var(--i,0)*120ms + .15s)}
+  .kartu.tampil li{animation:naik .6s calc(var(--k)*90ms + .4s) var(--luncur) backwards}
+  .kartu li svg{stroke-dasharray:26}
+  .kartu.tampil li svg{animation:centang .5s calc(var(--k)*90ms + .65s) ease-out backwards}
+
+  /* demo: penanda langkah meluncur, isi panel masuk berurutan tiap ganti langkah */
+  .langkah{position:relative}
+  .penanda{position:absolute;left:0;top:0;border-radius:26px;background:#fff;transition:transform .5s var(--luncur),width .5s var(--luncur),height .3s}
+  .langkah button{position:relative;z-index:1}
+  .langkah:has(.penanda) [aria-selected=true],.langkah:has(.penanda) [aria-selected=true]:hover{background:transparent}
+  .langkah .beres svg{animation:muncul .4s var(--pegas)}
+  .langkah [aria-selected=true] i{animation:muncul .45s var(--pegas)}
+  .p1>*,.p2>div:last-child>*,.p3>div:first-child>*,.p4>div:first-child>*{animation:naik .55s var(--luncur) backwards}
+  .panel :nth-child(2){--j:1}.panel :nth-child(3){--j:2}.panel :nth-child(4){--j:3}.panel :nth-child(1){--j:0}
+  .p1>*,.p2>div:last-child>*,.p4>div:first-child>*{animation-delay:calc(var(--j)*80ms)}
+  .p1 .palsu span{animation:ketik 1s .3s steps(34) backwards}
+  .p2 .foto img,.p4 .duo img{animation:muncul .6s calc(var(--j)*90ms) var(--pegas) backwards}
+  .p2 dl div{animation:geser .6s calc(var(--j)*80ms + .15s) var(--luncur) backwards}
+  .ukur{animation:geser .7s .1s var(--luncur) backwards}
+  .p4>.vid{animation:utama .9s .1s var(--luncur) backwards}
+
+  /* tanya jawab: jawaban membuka pelan */
+  @supports(interpolate-size:allow-keywords){
+    .tj{interpolate-size:allow-keywords}
+    .tj details::details-content{height:0;overflow:clip;transition:height .4s var(--luncur),content-visibility .4s allow-discrete}
+    .tj details[open]::details-content{height:auto}
+  }
+  .tj details[open] p{animation:naik .45s var(--luncur)}
+
+  dialog[open]{animation:utama .5s var(--luncur)}
+  dialog[open]::backdrop{animation:pudar .3s}
+  .suara[aria-pressed=true]{animation:denyut 1.3s ease-out infinite}
+
+  .deret .vid,.potret img,.kartu,.tutup .tumpuk img{transition:transform .45s var(--luncur),box-shadow .45s}
+  .logo svg{transition:transform .5s var(--pegas)}
+  .btn:hover svg{animation:muncul .4s var(--pegas)}
+  @media(hover:hover){
+    .btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}
+    .logo:hover svg{transform:rotate(-14deg) scale(1.1)}
+    .deret figure:hover .vid{transform:translateY(-10px) rotate(-1.2deg)}
+    .potret img:hover{transform:translateY(-8px)}
+    .kartu:hover{transform:translateY(-8px);box-shadow:0 40px 60px -44px rgba(45,0,0,.5)}
+    .kartu.utama:hover{box-shadow:0 60px 90px -46px rgba(45,0,0,.95)}
+    .tutup .tumpuk img:hover{transform:translateY(-10px)}
+    .mampu div:hover::after{background:var(--terang);height:3px}
+  }
+}
+@media(max-width:1080px){.deret{overflow-y:hidden}.deret li{--n:2}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- gambar yang dipakai berulang -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.2 4.2 0 0 0-6-6L11.8 6.200M14 10a4.200 4.200 0 0 0-6 0l-3.200 3.200a4.200 4.200 0 0 0 6 6l1.400-1.400"/></symbol>
+  <symbol id="i-cek" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-bawah" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+  <symbol id="i-naskah" viewBox="0 0 24 24"><path d="M6 3.500h12v17H6zM9.500 8.500h5M9.500 12h5M9.500 15.500h2.500"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><path d="M3.500 5h17v14h-17zM4 16.500l5-5 4 4 2.500-2.500 4.500 4.500M15.500 9h.01"/></symbol>
+  <symbol id="i-main" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.500v13l11-6.500z"/></symbol>
+  <symbol id="i-rantai" viewBox="0 0 48 24"><rect x="2" y="2" width="44" height="20" rx="10"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-ulang" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.300-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.300 4L20 15M20 20v-5h-5"/></symbol>
+  <symbol id="i-bisu" viewBox="0 0 24 24"><path d="M11 5L6.500 9H3v6h3.500L11 19zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+  <symbol id="i-bunyi" viewBox="0 0 24 24"><path d="M11 5L6.500 9H3v6h3.500L11 19zM15.500 9a4.200 4.200 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></symbol>
+
+  <symbol id="s-cap" viewBox="-24 -4 448 268"><path d="M150 20H110a110 110 0 0 0 0 220h180a110 110 0 0 0 0-220h-40" fill="none" stroke="currentColor" stroke-width="40" stroke-linecap="round"/><path d="M160 78l96 52-96 52z" fill="currentColor"/></symbol>
+</svg>
+
+<header class="atas">
+  <div class="wrap">
+    <a class="logo" href="#atas" aria-label="VideoJualan, ke atas"><svg aria-hidden="true"><use href="#s-cap"/></svg>VideoJualan</a>
+    <nav aria-label="Menu utama"><a href="#cara">Cara kerja</a><a href="#contoh">Hasil</a><a href="#harga">Harga</a><a href="#tanya">Tanya jawab</a></nav>
+    <div class="aksi">
+      <a class="btn garis" href="/masuk">Masuk</a>
+      <a class="btn pokok" href="#atas" data-fokus>Buat video</a>
+    </div>
+  </div>
+</header>
+
+<main id="atas">
+<section class="hero buka">
+  <!-- hiasan latar: potongan rantai dan tanda putar, mengambang pelan -->
+  <div class="hiasan" aria-hidden="true">
+    <svg style="--x:-2%;--y:72%;--u:150px;--l:24;--w:15s"><use href="#i-rantai"/></svg>
+    <svg style="--x:3.5%;--y:17%;--u:44px;--l:-16;--w:11s"><use href="#i-main"/></svg>
+    <svg style="--x:5.5%;--y:47%;--u:15px;--l:34;--w:8s" class="terang"><use href="#i-main"/></svg>
+    <svg style="--x:45.5%;--y:4%;--u:58px;--l:-22;--w:13s"><use href="#i-rantai"/></svg>
+    <svg style="--x:49%;--y:20%;--u:20px;--l:40;--w:9s" class="terang"><use href="#i-main"/></svg>
+    <svg style="--x:42%;--y:88%;--u:34px;--l:-30;--w:10s"><use href="#i-main"/></svg>
+    <svg style="--x:60%;--y:14%;--u:32px;--l:18;--w:12s"><use href="#i-rantai"/></svg>
+    <svg style="--x:93%;--y:76%;--u:26px;--l:-38;--w:9s"><use href="#i-main"/></svg>
+  </div>
+  <div class="wrap">
+    <div class="ajak">
+    <h1><span class="kata" style="--i:0"><span>Lo</span></span> <span class="kata" style="--i:1"><span>males</span></span> <span class="kata" style="--i:2"><span>bikin</span></span> <span class="kata" style="--i:3"><span>video</span></span> <span class="kata" style="--i:4"><span>affiliasi?</span></span> <span class="jadi">Tempel link aja.</span></h1>
+    <p class="sub">Coba pakai ini. Lo cukup tempel link produk affiliasi lo, otomatis jadi video. Naskahnya lo cek dulu sebelum videonya dibuat.</p>
+
+    <div class="tab" role="tablist" aria-label="Asal produk">
+      <button type="button" role="tab" id="tab-link" aria-controls="isi-link" aria-selected="true">TikTok Shop &amp; Tokopedia</button>
+      <button type="button" role="tab" id="tab-foto" aria-controls="isi-foto" aria-selected="false" tabindex="-1">Shopee atau foto sendiri</button>
+    </div>
+
+    <div class="kotak" id="isi-link" role="tabpanel" aria-labelledby="tab-link">
+      <form class="batang" id="form-link" novalidate>
+        <svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg>
+        <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Link produk affiliasi" aria-describedby="pesan" placeholder="https://www.tiktok.com/view/product/1731373726259840588">
+        <button class="btn pokok" type="submit">Buat video</button>
+      </form>
+    </div>
+
+    <div class="kotak" id="isi-foto" role="tabpanel" aria-labelledby="tab-foto" hidden>
+      <form class="manual" id="form-foto" novalidate>
+        <label class="unggah">
+          <svg class="ikon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V5M7.500 9L12 4.500 16.500 9M4 16v3.500h16V16"/></svg>
+          <b>Pilih foto produk</b><span id="unggah-ket">Maksimal 5 foto, JPG, PNG, atau WEBP</span>
+          <span class="intip" id="intip"></span>
+          <input id="foto" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Pilih foto produk">
+        </label>
+        <div class="kolom">
+          <div><label for="nama">Nama produk</label><input id="nama" type="text" autocomplete="off"></div>
+          <div><label for="desk">Kelebihan produknya</label><textarea id="desk" rows="3"></textarea></div>
+          <button class="btn pokok" type="submit">Buat video</button>
+        </div>
+      </form>
+    </div>
+
+    <p class="pesan" id="pesan" role="alert" hidden></p>
+    <p class="ket">Contoh hasil. Orang di videonya buatan AI.</p>
+    </div>
+
+    <div class="panggung" id="panggung" role="group" aria-label="Contoh video">
+      <svg class="cincin" viewBox="0 0 178 106" aria-hidden="true"><rect x="6.500" y="6.500" width="165" height="93" rx="46.500" fill="none" stroke="currentColor" stroke-width="13" pathLength="1"/><rect class="denyut" x="6.500" y="6.500" width="165" height="93" rx="46.500" fill="none" stroke="#FF8A8A" stroke-width="13" pathLength="1"/></svg>
+      <div class="lapis" style="--p:0;--a:0" data-a="0" data-nama="Kamera digital" data-ket="Rp545.930, dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731373726259840588"><div class="vid"><video src="aset/kamera.mp4" poster="aset/kamera.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung menunjukkan kamera digital merah muda"></video></div><button class="maju" type="button" aria-label="Lihat video kamera digital"></button></div>
+      <div class="lapis" style="--p:1;--a:1" data-a="1" data-nama="Tas selempang" data-ket="Rp27.650, dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1729751733677557134"><div class="vid"><video src="aset/tas.mp4" poster="aset/tas.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang tas selempang hitam"></video></div><button class="maju" type="button" aria-label="Lihat video tas selempang"></button></div>
+      <div class="lapis" style="--p:2;--a:2" data-a="2" data-nama="Botol mixer" data-ket="Rp57.786, dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1730884967821837563"><div class="vid"><video src="aset/botol.mp4" poster="aset/botol.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung memegang botol mixer berisi minuman"></video></div><button class="maju" type="button" aria-label="Lihat video botol mixer"></button></div>
+      <div class="lapis" style="--p:-2;--a:2" data-a="2" data-nama="Kemeja koko" data-ket="Rp179.900, dari Tokopedia" data-link="https://shop-id.tokopedia.com/view/product/1729603691076618895"><div class="vid"><video src="aset/koko-3.mp4" poster="aset/koko-3.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung menunjukkan kemeja koko hijau"></video></div><button class="maju" type="button" aria-label="Lihat video kemeja koko"></button></div>
+      <div class="lapis" style="--p:-1;--a:1" data-a="1" data-nama="Speaker lampu RGB" data-ket="Rp112.500, dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731549345103316219"><div class="vid"><video src="aset/speaker.mp4" poster="aset/speaker.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang speaker kaca dengan lampu menyala"></video></div><button class="maju" type="button" aria-label="Lihat video speaker lampu RGB"></button></div>
+      <svg class="cincin atasnya" viewBox="0 0 178 106" aria-hidden="true"><rect x="6.500" y="6.500" width="165" height="93" rx="46.500" fill="none" stroke="currentColor" stroke-width="13" pathLength="1"/><rect class="denyut" x="6.500" y="6.500" width="165" height="93" rx="46.500" fill="none" stroke="#FF8A8A" stroke-width="13" pathLength="1"/></svg>
+      <p class="produk" id="produk"><i><svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg></i><span><b>Kamera digital</b><span>Rp545.930, dari TikTok Shop</span></span></p>
+      <p class="tahap" id="status-hero" data-ke="2" aria-hidden="true"><i><svg class="ikon"><use href="#i-link"/></svg><svg class="ikon"><use href="#i-naskah"/></svg><svg class="ikon"><use href="#i-cek"/></svg></i><span><span>Baca link</span><span>Tulis naskah</span><span>Video jadi</span></span></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap isi">
+    <h2>Sekali bikin, langsung siap unggah.</h2>
+    <dl class="mampu">
+      <div><dt>15 detik</dt><dd>Pas buat satu pesan jualan</dd></div>
+      <div><dt>Format 9:16</dt><dd>TikTok, Reels, dan Shorts</dd></div>
+      <div><dt>Suara Indonesia</dt><dd>Pria atau perempuan</dd></div>
+      <div><dt>Teks di layar</dt><dd>Sudah menempel di video</dd></div>
+      <div><dt>Foto produk baru</dt><dd>Meniru foto dari toko</dd></div>
+      <div><dt>Caption + hashtag</dt><dd>Tinggal disalin</dd></div>
+      <div><dt>Naskah bisa diubah</dt><dd>Sebelum videonya dibuat</dd></div>
+      <div><dt>Banyak versi</dt><dd>Dari link yang sama</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" id="cara">
+  <div class="wrap">
+    <div class="kepala"><h2>Videonya nunggu lo bilang setuju.</h2><p>Coba sendiri pakai contoh asli: kemeja koko dari Tokopedia. Ubah naskahnya, atau minta versi lain.</p></div>
+    <div class="demo">
+      <div class="langkah" role="tablist" aria-label="Langkah membuat video">
+        <button type="button" role="tab" id="l1" aria-controls="d1"><i><span>1</span><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg></i>Link</button>
+        <button type="button" role="tab" id="l2" aria-controls="d2"><i><span>2</span><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg></i>Produk</button>
+        <button type="button" role="tab" id="l3" aria-controls="d3"><i><span>3</span><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg></i>Naskah</button>
+        <button type="button" role="tab" id="l4" aria-controls="d4"><i><span>4</span><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg></i>Video</button>
+      </div>
+
+      <div class="panel p1" id="d1" role="tabpanel" aria-labelledby="l1" hidden>
+        <h3>Tempel link dari tombol Bagikan</h3>
+        <p>Link pendek juga bisa. Teks promo yang ikut tersalin dibuang sendiri.</p>
+        <div class="palsu"><svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg><span>shop-id.tokopedia.com/view/product/1729603691076618895</span></div>
+        <button class="btn hitam" type="button" data-ke="2">Baca produknya</button>
+      </div>
+
+      <div class="panel p2" id="d2" role="tabpanel" aria-labelledby="l2" hidden>
+        <div class="foto"><img src="aset/toko-1.webp" alt="Kemeja koko hijau tua" loading="lazy"><img src="aset/toko-2.webp" alt="Kemeja koko warna pasir" loading="lazy"><img src="aset/toko-3.webp" alt="Kemeja koko hitam" loading="lazy"><img src="aset/toko-4.webp" alt="Kemeja koko biru muda" loading="lazy"></div>
+        <div>
+          <h3>Produknya kebaca, cek dulu datanya</h3>
+          <dl>
+            <div><dt>Nama</dt><dd>CUTOFF Zoul Kemeja Koko Oxford Basic Polos Pria Panjang</dd></div>
+            <div><dt>Harga</dt><dd>Rp179.900, dari Rp279.000</dd></div>
+            <div><dt>Bahan</dt><dd>Soft oxford, potongan slim fit</dd></div>
+            <div><dt>Detail</dt><dd>Tanpa kerah, ada saku depan</dd></div>
+          </dl>
+          <button class="btn hitam" type="button" data-ke="3">Tulis naskahnya</button>
+        </div>
+      </div>
+
+      <div class="panel p3" id="d3" role="tabpanel" aria-labelledby="l3">
+        <div>
+          <h3>Naskahnya sudah pas?</h3>
+          <p class="ket">Klik teksnya buat mengubah.</p>
+          <div class="naskah">
+            <div><label for="n-buka">Pembuka</label><textarea id="n-buka" rows="2">Cari kemeja koko simpel buat suami pas Ramadan? Coba koko collarless dari Zoul ini.</textarea></div>
+            <div><label for="n-isi">Isi</label><textarea id="n-isi" rows="3">Bahannya soft oxford, ada saku depan dan detail kancingnya simpel. Bikin tampilan makin adem dan elegan.</textarea></div>
+            <div><label for="n-tutup">Penutup</label><textarea id="n-tutup" rows="2">Cek keranjang kuning sekarang.</textarea></div>
+          </div>
+        </div>
+        <div class="ukur">
+          <div><p class="kecil">Perkiraan lama bicara</p><p class="detik"><span id="dtk">0</span> <small>dari 15 detik</small></p></div>
+          <div class="meter" id="meter"><i></i></div>
+          <p class="status" id="status" aria-live="polite"></p>
+          <div class="tombol">
+            <button class="btn pokok" type="button" id="setuju">Setuju, buat videonya</button>
+            <button class="btn garis" type="button" id="ulang"><svg class="ikon" aria-hidden="true"><use href="#i-ulang"/></svg>Bikin versi lain</button>
+          </div>
+          <p class="kecil">5 kredit baru terpakai setelah tombol Setuju ditekan.</p>
+        </div>
+      </div>
+
+      <div class="panel p4" id="d4" role="tabpanel" aria-labelledby="l4" hidden>
+        <div>
+          <h3 id="j4">Foto dan videonya jadi</h3>
+          <div class="duo" id="duo"></div>
+          <div class="capt"><span id="capt"></span><br><button class="btn garis" type="button" id="salin">Salin caption</button></div>
+          <p class="sunting" id="sunting" hidden>Naskahnya lo ubah, tapi video contoh ini tetap memakai naskah awal.</p>
+        </div>
+        <div class="vid"><video id="hasil" muted loop playsinline preload="none" aria-label="Video hasil contoh"></video></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec hasil" id="contoh">
+  <div class="wrap">
+    <div class="kepala"><h2>Hasil kayak gini bisa lo coba.</h2><p>Semuanya buatan AI, dari link produk di TikTok Shop. Ketuk ikon suara buat dengar orangnya ngomong.</p></div>
+    <ul class="deret">
+      <li><figure><div class="vid"><video src="aset/kipas.mp4" poster="aset/kipas.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang kipas mini merah muda"></video></div><figcaption><b>Kipas mini</b>“Bisa dipegang atau diletakkan sebagai kipas meja.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/sarung.mp4" poster="aset/sarung.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membentangkan sarung tenun biru"></video></div><figcaption><b>Sarung tenun</b>“Bisa jadi pilihan untuk salat atau aktivitas harian.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/kacamata.mp4" poster="aset/kacamata.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memakai dan menunjukkan kacamata"></video></div><figcaption><b>Kacamata retro</b>“Butuh kacamata minus bergaya retro?”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/lampu.mp4" poster="aset/lampu.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang lampu RGB untuk foto"></video></div><figcaption><b>Lampu foto RGB</b>“Untuk fotografi desktop, potret, dan luar ruangan.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/diffuser.mp4" poster="aset/diffuser.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang pewangi ruangan"></video></div><figcaption><b>Pewangi ruangan</b>“Punya lima mode semprot, dilengkapi lampu LED.”</figcaption></figure></li>
+    </ul>
+    <div class="potret">
+      <div><h3>Foto produknya juga jadi.</h3><p>Bisa dipakai buat sampul video atau foto slide.</p><a class="btn hitam" href="#atas" data-fokus>Coba pakai produk lo</a></div>
+      <img src="aset/foto-kasur.webp" alt="Foto buatan AI: kasur di kamar dengan jendela besar" width="560" height="1003" loading="lazy"><img src="aset/koko-3.webp" alt="Cuplikan video buatan AI: perempuan berkerudung menunjukkan kemeja koko hijau" width="540" height="960" loading="lazy"><img src="aset/foto-sabun.webp" alt="Cuplikan video buatan AI: tangan memegang sabun muka Kahf" width="600" height="800" loading="lazy"><img src="aset/foto-koko.webp" alt="Foto buatan AI: kemeja koko hijau di gantungan dinding" width="560" height="1003" loading="lazy">
+    </div>
+    <p class="bawah">Orangnya buatan AI. Detail produk dan kemasan bisa beda dari aslinya, jadi cek dulu sebelum diunggah.</p>
+  </div>
+</section>
+
+<section class="sec" id="lain" style="padding-top:0">
+  <div class="wrap">
+    <div class="kepala"><h2>Nggak cuma dari link.</h2><p>Di akun yang sama, lo juga bisa bikin video ini.</p></div>
+    <dl class="mampu">
+      <div><dt>Iklan dari foto produk</dt><dd>Unggah foto, pilih avatar atau wajah lo sendiri, terima video tegak siap unggah.</dd></div>
+      <div><dt>Cek outfit dan coba baju</dt><dd>Buat affiliator fashion, sampai empat produk dalam satu video.</dd></div>
+      <div><dt>Drama pendek</dt><dd>Dari produk atau ide cerita. Tokohnya sama di tiap adegan dan bisa lanjut Part 2.</dd></div>
+      <div><dt>Ketik ide, jadi video</dt><dd>Tulis adegannya, terima video 5 sampai 15 detik tanpa foto.</dd></div>
+      <div><dt>Kartun 3D dan foto studio</dt><dd>Buat produk yang butuh gaya lain dari video review.</dd></div>
+      <div><dt>Lewat ChatGPT, Claude, atau Gemini</dt><dd>Sambungkan sekali, lalu minta videonya lewat chat.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" id="harga" style="padding-top:0">
+  <div class="wrap">
+    <div class="kepala"><h2>Beli kredit, jadi video.</h2><p>5 kredit jadi 1 video dari link. Sekali bayar, bukan langganan, berlaku 30 hari. Kalau videonya gagal dibuat, kreditnya balik.</p></div>
+    <div class="paket">
+      <div class="kartu"><h3>Coba</h3><p>Buat lihat hasilnya dulu.</p><div class="rp"><small>Rp</small>79.000</div><div class="dapat"><b>60 kredit</b><span>jadi 12 video</span></div><p class="per">Sekitar Rp6.600 per video</p>
+        <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Naskah, foto, dan video</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Teks di layar dan caption</li></ul>
+        <button class="btn garis" type="button" data-id="coba" data-paket="Coba (60 kredit)">Pilih Coba</button></div>
+      <div class="kartu utama"><h3>Laris</h3><p>Buat yang rutin unggah.</p><div class="rp"><small>Rp</small>149.000</div><div class="dapat"><b>150 kredit</b><span>jadi 30 video</span></div><p class="per">Sekitar Rp5.000 per video</p>
+        <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 1 video sehari</li></ul>
+        <button class="btn pokok" type="button" data-id="laris" data-paket="Laris (150 kredit)">Pilih Laris</button></div>
+      <div class="kartu"><h3>Juragan</h3><p>Buat yang pegang banyak akun.</p><div class="rp"><small>Rp</small>299.000</div><div class="dapat"><b>350 kredit</b><span>jadi 70 video</span></div><p class="per">Sekitar Rp4.300 per video</p>
+        <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 2 video sehari</li></ul>
+        <button class="btn garis" type="button" data-id="juragan" data-paket="Juragan (350 kredit)">Pilih Juragan</button></div>
+    </div>
+    <p class="catatan">1 video dari link, sampai 15 detik, sudah termasuk naskah, 2 foto AI, dan cek ucapan. Mengubah naskah tidak memakai kredit. Kredit yang sama bisa dipakai buat fitur lain, dengan hitungan masing-masing.</p>
+  </div>
+</section>
+
+<section class="sec" id="tanya" style="padding-top:0">
+  <div class="wrap tanya">
+    <h2>Yang sering ditanya.</h2>
+    <div class="tj">
+      <details open><summary>Link dari mana saja yang bisa dipakai?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Link produk TikTok Shop dan Tokopedia, termasuk link pendek dari tombol Bagikan. Produk Shopee dimasukkan lewat tab Shopee atau foto sendiri, karena halaman Shopee belum bisa dibaca otomatis.</p></details>
+      <details><summary>Video langsung dibuat begitu link ditempel?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Tidak. Prosesnya berhenti setelah naskah jadi. Lo bisa mengubah kalimatnya, minta versi lain, atau setuju. Foto dan video baru dibuat setelah itu.</p></details>
+      <details><summary>Berapa lama sampai videonya jadi?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Biasanya hitungan menit setelah naskah disetujui. Saat server AI sedang ramai bisa lebih lama. Halamannya boleh ditutup, prosesnya tetap jalan.</p></details>
+      <details><summary>Produk di video sama dengan aslinya?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>AI meniru foto dari toko, jadi bentuk dan warnanya mengikuti. Hasilnya tetap bisa meleset, terutama tulisan kecil di kemasan. Cek videonya sebelum diunggah.</p></details>
+      <details><summary>Orang di videonya asli?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Bukan, orang dan suaranya buatan AI. Nyalakan label “Konten dibuat AI” saat mengunggah, karena TikTok mewajibkannya untuk video yang terlihat nyata.</p></details>
+      <details><summary>Link affiliasi gue ikut masuk ke video?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Tidak. Link dipakai untuk membaca produknya. Keranjang kuning atau link affiliasi tetap lo pasang sendiri saat mengunggah.</p></details>
+      <details><summary>Kalau videonya gagal dibuat?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Kreditnya balik sendiri. Video yang kalimatnya terpotong juga dibuat ulang tanpa memakai kredit tambahan.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="tutup">
+  <div class="wrap">
+    <div><h2>Produk apa yang mau lo jual hari ini?</h2><p>Tempel link-nya, cek naskahnya, unggah videonya.</p><div class="baris"><a class="btn pokok" href="#atas" data-fokus>Buat video</a><a class="btn garis" href="#cara">Lihat cara kerjanya</a></div></div>
+    <div class="tumpuk" aria-hidden="true"><img src="aset/tas.webp" alt="" loading="lazy"><img src="aset/botol.webp" alt="" loading="lazy"><img src="aset/kamera.webp" alt="" loading="lazy"></div>
+  </div>
+</section>
+</main>
+
+<footer class="kaki">
+  <div class="wrap">
+    <div><a class="logo" href="#atas"><svg aria-hidden="true"><use href="#s-cap"/></svg>VideoJualan</a><p>Video affiliasi dari satu link produk, dibuat setelah lo setuju naskahnya.</p></div>
+    <nav aria-label="Halaman ini"><b>Halaman ini</b><a href="#cara">Cara kerja</a><a href="#contoh">Hasil</a><a href="#harga">Harga</a><a href="#tanya">Tanya jawab</a></nav>
+    <nav aria-label="Ketentuan"><b>Ketentuan</b><a href="https://akbaralatas.com/syarat-ketentuan">Syarat &amp; ketentuan</a><a href="https://akbaralatas.com/kebijakan-refund">Kebijakan refund</a><a href="https://akbaralatas.com/kontak">Kontak</a></nav>
+    <address><b>Hubungi</b><a href="https://wa.me/628212638792">WhatsApp 0821-2638-792</a><a href="mailto:email@akbaralatas.com">email@akbaralatas.com</a><span>Bogor, Indonesia</span></address>
+    <p class="hak">© 2026 Akbar Alatas. TikTok, Tokopedia, Shopee, dan merek produk di contoh adalah milik pemiliknya masing-masing. VideoJualan tidak berafiliasi dengan mereka, dan produk di contoh dipakai untuk menunjukkan hasil.</p>
+  </div>
+</footer>
+
+<a class="wa" data-wa="Halo, mau tanya soal VideoJualan."><svg aria-hidden="true"><use href="#i-wa"/></svg>Tanya via WhatsApp</a>
+
+<dialog id="kabar" aria-labelledby="k-judul">
+  <button class="x" type="button" aria-label="Tutup" data-tutup><svg class="ikon" aria-hidden="true"><use href="#i-x"/></svg></button>
+  <h2 id="k-judul"></h2>
+  <p id="k-isi"></p>
+  <div class="tombol"><a class="btn pokok" id="k-app" href="/daftar" hidden>Buka VideoJualan</a><a class="btn pokok" id="k-wa" target="_blank" rel="noopener"><svg class="ikon" aria-hidden="true"><use href="#i-wa"/></svg>Kabari lewat WhatsApp</a><button class="btn garis" type="button" id="k-demo">Lihat contoh prosesnya</button></div>
+</dialog>
+
+<script>
+{
+  // ---------- yang perlu diganti saat rilis ----------
+  const ATUR = {
+    wa: '628212638792',
+    aplikasi: 'https://videojualan.com',   // sudah jalan: /masuk, /daftar
+    // Isi dengan alamat aplikasi SETELAH fitur tempel link dan halaman /buat ada di sana.
+    // Kosong = tombol menawarkan kabar lewat WhatsApp.
+    dashboard: '',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const semua = (s) => [...document.querySelectorAll(s)];
+  const wa = (teks) => 'https://wa.me/' + ATUR.wa + '?text=' + encodeURIComponent(teks);
+  const diam = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  semua('[data-wa]').forEach((a) => { a.href = wa(a.dataset.wa); a.target = '_blank'; a.rel = 'noopener'; });
+
+  // pintu yang harus disiapkan aplikasi: /buat?link=..., /buat?cara=foto (paket: /daftar, sudah ada)
+  const keDashboard = (jalur, isi = {}) => {
+    const u = new URL('/' + jalur, ATUR.dashboard);
+    Object.entries(isi).forEach(([k, v]) => u.searchParams.set(k, v));
+    return u.href;
+  };
+
+  // ---------- tab (klik + panah keyboard) ----------
+  const pasangTab = (tab, pilih) => tab.forEach((t, i) => {
+    t.addEventListener('click', () => pilih(i));
+    t.addEventListener('keydown', (e) => {
+      const geser = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!geser) return;
+      e.preventDefault();
+      const n = (i + geser + tab.length) % tab.length;
+      pilih(n); tab[n].focus();
+    });
+  });
+  const tandai = (tab, aktif) => tab.forEach((t, i) => {
+    t.setAttribute('aria-selected', i === aktif); t.tabIndex = i === aktif ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = i !== aktif;
+  });
+
+  // ---------- link produk: domain sama dengan yang diterima Office AI ----------
+  const TOKO = [
+    ['TikTok Shop', ['tiktok.com']],
+    ['Tokopedia', ['tokopedia.com', 'tokopedia.link']],
+    ['Shopee', ['shopee.co.id', 'shope.ee', 'shp.ee', 'shopee.com']],
+  ];
+  const bacaLink = (mentah) => {
+    const teks = mentah.trim();
+    let calon = (teks.match(/https?:\/\/\S+/i) || [teks])[0];
+    if (!/^https?:\/\//i.test(calon)) calon = 'https://' + calon;
+    let url;
+    try { url = new URL(calon); } catch { return null; }
+    const host = url.hostname.toLowerCase();
+    const toko = TOKO.find(([, d]) => d.some((x) => host === x || host.endsWith('.' + x)));
+    return toko ? { toko: toko[0], url: url.href } : null;
+  };
+
+  const pesan = (teks, tombol) => {
+    const p = $('pesan');
+    p.replaceChildren(teks || ''); p.hidden = !teks;
+    if (tombol) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = tombol; b.onclick = () => pilihMasuk(1);
+      p.append(' ', b);
+    }
+  };
+  const tabMasuk = [$('tab-link'), $('tab-foto')];
+  const pilihMasuk = (i) => { tandai(tabMasuk, i); pesan(''); };
+  pasangTab(tabMasuk, pilihMasuk);
+
+  // bukaApp = tombol utamanya membuka aplikasi, bukan WhatsApp
+  const kabari = (judul, isi, teksWa, bukaApp) => {
+    $('k-judul').textContent = judul; $('k-isi').textContent = isi; $('k-wa').href = wa(teksWa);
+    $('k-app').hidden = !bukaApp; $('k-wa').hidden = !!bukaApp;
+    $('kabar').showModal();
+  };
+
+  $('form-link').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const isi = $('link').value;
+    if (!isi.trim()) { pesan('Tempel link produknya dulu.'); $('link').focus(); return; }
+    const hasil = bacaLink(isi);
+    if (!hasil) { pesan('Link ini belum didukung. Pakai link produk TikTok Shop atau Tokopedia.'); $('link').focus(); return; }
+    if (hasil.toko === 'Shopee') { pesan('Link Shopee belum bisa dibaca otomatis.', 'Pakai foto produknya'); return; }
+    pesan('');
+    if (ATUR.dashboard) { location.href = keDashboard('buat', { link: hasil.url }); return; }
+    kabari('Link-nya cocok, fiturnya belum dibuka.',
+      'Link ' + hasil.toko + ' lo bisa dipakai. Fitur tempel link masih disiapkan, jadi videonya belum dibuat sekarang.',
+      'Halo, kabari gue kalau fitur tempel link di VideoJualan sudah dibuka ya. Gue mau bikin video dari produk ini: ' + hasil.url);
+  });
+  $('link').addEventListener('input', () => pesan(''));
+
+  // ---------- foto + deskripsi (foto hanya ditampilkan di layar, tidak dikirim) ----------
+  let foto = [];
+  $('foto').addEventListener('change', (e) => {
+    const pilihan = [...e.target.files];
+    foto = pilihan.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 10 * 1024 * 1024).slice(0, 5);
+    $('intip').querySelectorAll('img').forEach((g) => URL.revokeObjectURL(g.src));
+    $('intip').replaceChildren(...foto.map((f) => { const g = new Image(); g.src = URL.createObjectURL(f); g.alt = f.name; return g; }));
+    $('unggah-ket').textContent = foto.length ? foto.length + ' foto dipilih' : 'Maksimal 5 foto, JPG, PNG, atau WEBP';
+    pesan(foto.length < pilihan.length ? 'Sebagian foto dilewati. Batasnya 5 foto, masing-masing 10 MB.' : '');
+  });
+  $('form-foto').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nama = $('nama').value.trim();
+    if (!foto.length) { pesan('Pilih minimal satu foto produk.'); return; }
+    if (!nama) { pesan('Isi nama produknya dulu.'); $('nama').focus(); return; }
+    pesan('');
+    if (ATUR.dashboard) { location.href = keDashboard('buat', { cara: 'foto' }); return; }
+    kabari('Dari foto sudah bisa sekarang.',
+      'Masuk atau daftar dulu di VideoJualan, lalu unggah fotonya di sana. Foto yang lo pilih di sini tidak ikut terkirim.',
+      'Halo, gue mau bikin video di VideoJualan buat produk: ' + nama, true);
+  });
+
+  semua('[data-paket]').forEach((b) => b.addEventListener('click', () => {
+    if (ATUR.dashboard) { location.href = keDashboard('daftar'); return; }
+    kabari('Tempel link belum dibuka.',
+      'Paket ' + b.dataset.paket + ' sudah dijual di aplikasinya, tapi sekarang baru bisa dipakai buat video dari foto dan fitur lain.',
+      '', true);
+  }));
+  semua('[data-tutup]').forEach((b) => b.addEventListener('click', () => $('kabar').close()));
+  $('kabar').addEventListener('click', (e) => { if (e.target === $('kabar')) $('kabar').close(); });
+  $('k-demo').addEventListener('click', () => { $('kabar').close(); $('cara').scrollIntoView(); });
+  semua('[data-fokus]').forEach((a) => a.addEventListener('click', () => { pilihMasuk(0); $('link').focus({ preventScroll: true }); }));
+
+  // ---------- gerak: isi muncul saat digulir ----------
+  // gerakan sekali jalan; tidak berbuat apa-apa kalau pengunjung meminta gerakan dikurangi
+  const gerakkan = (el, langkahnya, lama, lain) => { if (!diam) el.animate(langkahnya, { duration: lama, easing: 'cubic-bezier(.16,1,.3,1)', ...lain }); };
+  // angka berjalan dari nilai terakhir (atau `dari`) ke nilai baru
+  const jalanAngka = (el, ke, tulis, lama, dari = el.angka ?? ke) => {
+    cancelAnimationFrame(el.bingkai);
+    const mulai = performance.now();
+    const maju = (t) => {
+      const x = diam ? 1 : Math.min(1, Math.max(0, (t - mulai) / lama));
+      el.angka = dari + (ke - dari) * (1 - (1 - x) ** 4); tulis(el.angka);
+      if (x < 1) el.bingkai = requestAnimationFrame(maju);
+    };
+    maju(mulai);
+  };
+  const SAAT_TAMPIL = new Map(); // elemen -> yang dijalankan saat pertama kali terlihat
+  if (!diam) {
+    document.documentElement.classList.add('gerak');
+    setTimeout(() => document.querySelector('.hero').classList.remove('buka'), 2200);
+
+    semua('main h2').forEach((h) => {
+      h.replaceChildren(...h.textContent.split(' ').flatMap((kata, i) => {
+        const luar = document.createElement('span'), dalam = document.createElement('span');
+        luar.className = 'kata'; luar.style.setProperty('--k', i); dalam.textContent = kata; luar.append(dalam);
+        return i ? [' ', luar] : [luar];
+      }));
+    });
+    // [pemilih, gerak, pemicu bersama (opsional)]
+    const DAFTAR = [
+      ['main h2', 'kata'], ['.kepala p, .potret h3, .potret p, .potret .btn, .hasil .bawah, .catatan, .tj details, .tutup p, .tutup .baris, .kaki .wrap > *', 'naik'],
+      ['.mampu div', 'baris'], ['.demo', 'utama'], ['.deret li', 'kipas', '.deret'], ['.potret img', 'tirai'],
+      ['.kartu:not(.utama)', 'samping'], ['.kartu.utama', 'utama'], ['.tumpuk img', 'tumbuh', '.tumpuk'],
+    ];
+    const pemicu = new Map();
+    DAFTAR.forEach(([pilih, gerak, bersama]) => semua(pilih).forEach((el) => {
+      el.dataset.g = gerak;
+      const p = bersama ? el.closest(bersama) : el;
+      pemicu.set(p, [...(pemicu.get(p) || []), el]);
+    }));
+    semua('.deret li').forEach((l, i) => l.style.setProperty('--n', innerWidth > 1080 ? i : 2));
+    semua('.kartu').forEach((k, i) => {
+      k.style.setProperty('--x', [90, 0, -90][i] + 'px'); k.style.setProperty('--r', [-4, 0, 4][i] + 'deg');
+      k.querySelectorAll('li').forEach((l, n) => l.style.setProperty('--k', n));
+      const teks = k.querySelector('.rp').lastChild, harga = +teks.data.replace(/\D/g, '');
+      SAAT_TAMPIL.set(k, () => jalanAngka(k, harga, (n) => { teks.data = (n >= harga ? harga : Math.round(n / 100) * 100).toLocaleString('id-ID'); }, 1300, 0));
+    });
+
+    const pelihat = new IntersectionObserver((daftar) => {
+      const urut = new Map(); // yang muncul bersamaan dalam satu wadah diberi jeda berurutan
+      daftar.forEach(({ target, isIntersecting, boundingClientRect: kotak }) => {
+        if (!isIntersecting && kotak.bottom > 0) return;
+        pelihat.unobserve(target);
+        pemicu.get(target).forEach((el) => {
+          const n = urut.get(el.parentNode) || 0; urut.set(el.parentNode, n + 1);
+          el.style.setProperty('--i', Math.min(n, 7)); el.classList.add('tampil');
+          SAAT_TAMPIL.get(el)?.();
+        });
+      });
+    }, { rootMargin: '0px 0px -9% 0px' });
+    pemicu.forEach((_, el) => pelihat.observe(el));
+  }
+
+  // ---------- video: jalan saat terlihat, suara satu per satu ----------
+  const NAMA_SUARA = ['Nyalakan suara', 'Matikan suara'];
+  const atur = (v, nyala) => {
+    v.muted = !nyala; const b = v.tombol;
+    b.setAttribute('aria-pressed', nyala); b.setAttribute('aria-label', NAMA_SUARA[+nyala]);
+  };
+  const video = semua('.vid video');
+  const lapis = semua('.lapis');
+  const LINK_CONTOH = lapis.find((l) => l.dataset.link).dataset.link;
+  video.forEach((v) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'suara';
+    b.innerHTML = '<svg class="ikon mati" aria-hidden="true"><use href="#i-bisu"/></svg><svg class="ikon nyala" aria-hidden="true"><use href="#i-bunyi"/></svg>';
+    v.after(b); v.tombol = b; atur(v, false);
+    b.addEventListener('click', () => {
+      const nyala = v.muted;
+      video.forEach((x) => atur(x, x === v && nyala));
+      if (nyala) v.currentTime = 0;
+      v.play().catch(() => {});
+    });
+  });
+  const pengamat = new IntersectionObserver((daftar) => daftar.forEach(({ target: v, isIntersecting: tampak }) => {
+    if (v.closest('.lapis')) return; // video hero diatur panggung
+    if (tampak && v.getAttribute('src')) { if (!diam) v.play().catch(() => {}); } else { v.pause(); if (!v.muted) atur(v, false); }
+  }), { threshold: .25 });
+  video.forEach((v) => pengamat.observe(v));
+
+  // ---------- hiasan hero: ikon link, naskah, foto, dan video dibawa berkeliling oleh cincin ----------
+  const hero = document.querySelector('.hero');
+  // ikonnya digeser lewat transform supaya ditangani kartu grafis: offset-path atau stroke-dashoffset di sini
+  // membuat browser menata ulang halaman tiap bingkai, dan gerak kartu videonya jadi tersendat
+  const JALUR = 'M53 6.5H125A46.5 46.5 0 0 1 125 99.5H53A46.5 46.5 0 0 1 53 6.5Z', LURUS = 72, BUSUR = Math.PI * 46.5, KELILING = 2 * (LURUS + BUSUR);
+  const titik = (d) => { // jarak tempuh -> letak di cincin
+    d = ((d % KELILING) + KELILING) % KELILING;
+    const balik = d >= KELILING / 2; if (balik) d -= KELILING / 2;
+    let x = 53 + d, y = 6.5;
+    if (d > LURUS) { const u = (d - LURUS) / 46.5; x = 125 + 46.5 * Math.sin(u); y = 53 - 46.5 * Math.cos(u); }
+    if (balik) { x = 178 - x; y = 106 - y; }
+    return `translate(calc(var(--s)*${x.toFixed(2)}),calc(var(--s)*${y.toFixed(2)})) rotate(var(--r))`;
+  };
+  const henti = [0, KELILING / 2].flatMap((a) => [a, ...Array.from({ length: 24 }, (_, i) => a + LURUS + BUSUR * i / 24)]).concat(KELILING);
+  document.head.insertAdjacentHTML('beforeend', `<style>@keyframes keliling{${henti.map((d) => `${(d / KELILING * 100).toFixed(3)}%{transform:${titik(d)}}`).join('')}}</style>`);
+  semua('.cincin').forEach((s) => {
+    const IKON = ['link', 'naskah', 'foto', 'main'];
+    s.insertAdjacentHTML('beforeend', `<path class="jalur" d="${JALUR}"/>`);
+    s.insertAdjacentHTML('afterend', `<div class="rel${s.matches('.atasnya') ? ' atasnya' : ''}" aria-hidden="true">`
+      + Array.from({ length: 8 }, (_, k) => `<span class="gerbong" style="--k:${7 - k};transform:${titik((7 - k) / 8 * KELILING)}"><svg><use href="#i-${IKON[k % 4]}"/></svg></span>`).join('') + '</div>');
+  });
+  semua('.lapis .suara').forEach((b) => b.insertAdjacentHTML('beforeend', '<span class="gelombang" aria-hidden="true">' + [.45, .9, .6, 1, .5].map((h, j) => `<i style="--h:${h};--j:${j * 2 + 1}"></i>`).join('') + '</span>'));
+  const statusHero = (n) => { $('status-hero').dataset.ke = n; };
+  // serpih kecil memercik dari label produk tiap videonya jadi
+  const percik = () => {
+    if (diam) return;
+    for (let i = 0; i < 12; i++) {
+      const s = document.createElement('i'), arah = (i / 12) * Math.PI * 2 + Math.random() * .4, jauh = 90 + Math.random() * 90;
+      s.className = 'serpih'; s.style.background = i % 3 ? '' : '#fff'; panggung.append(s);
+      const x = Math.cos(arah) * jauh * 1.5, y = Math.sin(arah) * jauh * .62;
+      s.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) rotate(${200 + i * 40}deg)`, opacity: 1, offset: .65 }, { transform: `translate(calc(-50% + ${x * 1.1}px),calc(-50% + ${y + 46}px)) rotate(${320 + i * 40}deg) scale(.5)`, opacity: 0 }], { duration: 1000 + Math.random() * 350, easing: 'cubic-bezier(.16,.9,.4,1)' }).onfinish = () => s.remove();
+    }
+  };
+
+  // ---------- panggung hero: link terketik di kolom, lalu videonya maju ke depan ----------
+  const panggung = $('panggung'), filmnya = lapis.map((l) => l.querySelector('video'));
+  let depan = 0, terlihat = false, giliran = 0, ketikan, janji;
+  const tunda = (ms) => { giliran = performance.now() + ms; };
+  const lebar = matchMedia('(min-width:1081px)'); // di laptop, dua kartu di sampingnya ikut jalan tanpa suara
+  const putar = () => filmnya.forEach((v, i) => {
+    const jalan = i === depan ? !diam || !v.muted : !diam && lebar.matches && lapis[i].dataset.a === '1';
+    if (i !== depan && !v.muted) atur(v, false);
+    if (terlihat && jalan) v.play().catch(() => {});
+    else { v.pause(); if (!v.muted) atur(v, false); }
+  });
+  const maju = (ke) => {
+    depan = ke; const n = lapis.length;
+    lapis.forEach((l, i) => {
+      const p = ((i - ke + n + 2) % n) - 2, a = Math.abs(p);
+      l.style.setProperty('--p', p); l.style.setProperty('--a', a); l.dataset.a = a;
+    });
+    const { nama, ket } = lapis[ke].dataset, [b, s] = $('produk').querySelectorAll('b,span span');
+    b.textContent = nama; s.textContent = ket; $('produk').querySelector('use').setAttribute('href', lapis[ke].dataset.link ? '#i-link' : '#i-foto');
+    $('produk').classList.remove('masuk'); void $('produk').offsetWidth; $('produk').classList.add('masuk');
+    // kilat kecil menyusuri cincin tiap link berubah jadi video
+    semua('.denyut').forEach((r) => gerakkan(r, [{ strokeDasharray: '.02 .98', strokeDashoffset: -.55, opacity: 0 }, { strokeDasharray: '.16 .84', opacity: .95, offset: .4 }, { strokeDasharray: '.02 .98', strokeDashoffset: -1.5, opacity: 0 }], 1300, { easing: 'ease-in-out' }));
+    statusHero(2); percik();
+    filmnya[(ke + 1) % n].preload = 'auto';
+    putar();
+  };
+  const ketik = (teks, selesai) => {
+    clearInterval(ketikan); let k = 8;
+    if (!teks) { $('link').placeholder = LINK_CONTOH; selesai && selesai(); return; } // video ini tidak dibuat dari link
+    ketikan = setInterval(() => {
+      k += 2; $('link').placeholder = teks.slice(0, k);
+      if (k < teks.length) return;
+      clearInterval(ketikan);
+      gerakkan($('form-link').querySelector('.btn'), [{ scale: 1 }, { scale: .92, offset: .35 }, { scale: 1 }], 420);
+      selesai && selesai();
+    }, 45);
+  };
+  lapis.forEach((l, i) => l.querySelector('.maju').addEventListener('click', () => {
+    clearTimeout(janji); tunda(9000); ketik(l.dataset.link); maju(i); l.querySelector('.suara').focus({ preventScroll: true });
+  }));
+  new IntersectionObserver(([x]) => { terlihat = x.isIntersecting; hero.classList.toggle('senyap', !terlihat); putar(); }, { threshold: .2 }).observe(panggung);
+  $('link').placeholder = LINK_CONTOH;
+  if (!diam) {
+    // berganti terus; hanya menunggu selama ada suara yang menyala atau kartunya dipilih lewat keyboard
+    const sibuk = () => document.hidden || !terlihat || !filmnya[depan].muted || panggung.querySelector(':focus-visible');
+    tunda(4600);
+    setInterval(() => {
+      if (sibuk()) { giliran = Math.max(giliran, performance.now() + 2500); return; }
+      if (performance.now() < giliran) return;
+      tunda(6200);
+      const ke = (depan + 1) % lapis.length;
+      if (lapis[ke].dataset.link) statusHero(0);
+      ketik(lapis[ke].dataset.link, () => {
+        statusHero(1);
+        janji = setTimeout(() => { if (sibuk()) statusHero(2); else maju(ke); }, 900);
+      });
+    }, 250);
+  }
+
+  // ---------- demo: dua naskah beserta video hasilnya ----------
+  const A = 'aset/';
+  const VERSI = [
+    { buka: 'Cari kemeja koko simpel buat suami pas Ramadan? Coba koko collarless dari Zoul ini.', isi: 'Bahannya soft oxford, ada saku depan dan detail kancingnya simpel. Bikin tampilan makin adem dan elegan.', tutup: 'Cek keranjang kuning sekarang.',
+      video: 'koko-3', foto: ['toko-1', 'toko-2'], judul: 'Videonya jadi dari foto toko', ket: 'Foto toko yang dipakai',
+      capt: 'Kemeja koko collarless bahan soft oxford dengan potongan slim fit, cocok buat acara selama Ramadan. Tersedia sepuluh warna dan ukuran S sampai XXL. #kemejakoko #bajukoko #outfitramadan' },
+    { buka: 'Kemeja koko polos buat Ramadan, harganya cuma 179 ribuan!', isi: 'Bahannya soft oxford, lembut, model collarless, slim fit, ada saku depan. Warnanya ada sepuluh pilihan, size S sampai XXL.', tutup: 'Cek keranjang kuning ya!',
+      video: 'koko-2', foto: ['toko-1', 'toko-2'], judul: 'Videonya jadi dari foto toko', ket: 'Foto toko yang dipakai',
+      capt: 'Kemeja koko collarless bahan soft oxford, slim fit dan ada saku depan, pas buat berbagai acara selama Ramadan. Tersedia 10 warna dan size S sampai XXL. #kemejakoko #bajukokopria #outfitramadan' },
+  ];
+  const KOLOM = { buka: $('n-buka'), isi: $('n-isi'), tutup: $('n-tutup') };
+  let versi = 0;
+
+  // Rumus Office AI: 5,4 suku kata per detik, jeda 0,3 detik antar kalimat, kata bilangan 1,3x
+  const BILANGAN = new Set('nol satu dua tiga empat lima enam tujuh delapan sembilan sepuluh sebelas belas puluh ratus seratus ribu seribu ribuan juta jutaan miliar rupiah persen'.split(' '));
+  const sukuKata = (kata) => {
+    const angka = (kata.match(/\d/g) || []).length;
+    const k = kata.toLowerCase().replace(/[^a-z]/g, '');
+    const n = k ? Math.max(1, (k.match(/[aiueo]+/g) || []).length) : 0;
+    return angka * 2.5 + (BILANGAN.has(k) ? n * 1.3 : n);
+  };
+  const lamaBicara = (teks) => {
+    const kalimat = (teks.match(/[^.!?]+[.!?]*/g) || []).map((s) => s.trim()).filter((s) => /[a-z0-9]/i.test(s));
+    if (!kalimat.length) return 0;
+    return kalimat.join(' ').split(/\s+/).reduce((j, k) => j + sukuKata(k), 0) / 5.4 + (kalimat.length - 1) * .3;
+  };
+  const diubah = () => Object.keys(KOLOM).some((k) => KOLOM[k].value.trim() !== VERSI[versi][k]);
+  const pasTinggi = () => { if (!CSS.supports('field-sizing', 'content')) Object.values(KOLOM).forEach((t) => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; }); };
+  addEventListener('resize', pasTinggi);
+  const hitung = () => {
+    pasTinggi();
+    const kosong = Object.values(KOLOM).some((t) => !t.value.trim());
+    const d = lamaBicara(Object.values(KOLOM).map((t) => t.value.trim()).join(' '));
+    const lewat = d > 14.4;
+    jalanAngka($('dtk'), d, (n) => { $('dtk').textContent = n.toFixed(1).replace('.', ','); }, 600);
+    $('meter').firstElementChild.style.width = Math.min(100, d / 15 * 100) + '%';
+    $('meter').classList.toggle('lewat', lewat);
+    $('status').textContent = kosong ? 'Masih ada bagian yang kosong.' : lewat ? 'Kepanjangan. Penutupnya bisa terpotong, pendekin dulu.' : d < 10 ? 'Agak pendek. Videonya akan lebih singkat dari 15 detik.' : 'Pas. Semua kalimat muat di video.';
+    $('setuju').disabled = kosong || lewat;
+  };
+  const pakaiVersi = (i) => { versi = i; for (const k in KOLOM) KOLOM[k].value = VERSI[i][k]; hitung(); };
+  Object.values(KOLOM).forEach((t) => t.addEventListener('input', hitung));
+  $('ulang').addEventListener('click', () => {
+    pakaiVersi((versi + 1) % VERSI.length);
+    gerakkan($('ulang').querySelector('svg'), [{ rotate: '0deg' }, { rotate: '360deg' }], 700);
+    Object.values(KOLOM).forEach((k, i) => gerakkan(k, [{ opacity: 0, translate: '0 14px', backgroundColor: '#FFE1E1' }, { opacity: 1, translate: '0 0', backgroundColor: '#FFE1E1', offset: .5 }, { backgroundColor: '#fff' }], 900, { delay: i * 90, fill: 'backwards' }));
+  });
+  SAAT_TAMPIL.set(document.querySelector('.demo'), () => {
+    const isi = $('meter').firstElementChild;
+    jalanAngka($('dtk'), lamaBicara(Object.values(KOLOM).map((k) => k.value.trim()).join(' ')), (n) => { $('dtk').textContent = n.toFixed(1).replace('.', ','); }, 1400, 0);
+    gerakkan(isi, [{ width: 0 }, { width: isi.style.width }], 1400);
+  });
+
+  const langkah = [1, 2, 3, 4].map((i) => $('l' + i));
+  // penanda putih yang meluncur di belakang langkah aktif
+  const penanda = document.createElement('span');
+  penanda.className = 'penanda'; penanda.setAttribute('aria-hidden', 'true');
+  const pindahPenanda = () => {
+    const l = langkah.find((x) => x.getAttribute('aria-selected') === 'true');
+    if (l) Object.assign(penanda.style, { width: l.offsetWidth + 'px', height: l.offsetHeight + 'px', transform: `translate(${l.offsetLeft}px,${l.offsetTop}px)` });
+  };
+  if (!diam) { langkah[0].parentNode.prepend(penanda); new ResizeObserver(pindahPenanda).observe(langkah[0].parentNode); }
+  const keLangkah = (i) => {
+    tandai(langkah, i);
+    langkah.forEach((t, n) => t.classList.toggle('beres', n < i));
+    pindahPenanda();
+    const v = $('hasil');
+    if (i === 2) pasTinggi();
+    if (i !== 3) { v.pause(); atur(v, false); return; }
+    const s = VERSI[versi];
+    if (v.getAttribute('src') !== A + s.video + '.mp4') { v.poster = A + s.video + '.webp'; v.src = A + s.video + '.mp4'; }
+    $('j4').textContent = s.judul; $('capt').textContent = s.capt; $('sunting').hidden = !diubah();
+    $('duo').replaceChildren(...s.foto.map((f, n) => { const g = new Image(); g.src = A + f + '.webp'; g.alt = s.ket + ' ' + (n + 1); return g; }));
+    if (!diam) v.play().catch(() => {});
+  };
+  pasangTab(langkah, keLangkah);
+  semua('[data-ke]').forEach((b) => b.addEventListener('click', () => { keLangkah(b.dataset.ke - 1); langkah[b.dataset.ke - 1].focus({ preventScroll: true }); }));
+  $('setuju').addEventListener('click', () => { keLangkah(3); langkah[3].focus({ preventScroll: true }); });
+  $('salin').addEventListener('click', async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText($('capt').textContent); } catch { ok = false; }
+    $('salin').textContent = ok ? 'Tersalin' : 'Gagal, salin manual';
+    gerakkan($('salin'), [{ scale: .92 }, { scale: 1.05, offset: .5 }, { scale: 1 }], 400);
+    setTimeout(() => { $('salin').textContent = 'Salin caption'; }, 1800);
+  });
+  pakaiVersi(0);
+  keLangkah(2);
+}
+</script>
+</body>
+</html>
