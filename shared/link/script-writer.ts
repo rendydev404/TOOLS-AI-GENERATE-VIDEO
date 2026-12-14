@@ -133,6 +133,10 @@ Aturan wajib:
 - Bila ada NASKAH SEBELUMNYA, buat pembuka dan penutup yang jelas berbeda (kata pertama dan susunan kalimatnya).
 - Tulis untuk diucapkan model suara AI: kalimat pendek (maks ±10 kata), tiap kalimat diakhiri titik/tanya/seru,
   tanpa daftar panjang, tanpa singkatan atau simbol (tulis "ribu", bukan "rb"/"K"; "persen", bukan "%").
+- Nama produk yang DIUCAPKAN harus ringkas: merek + jenis barang dalam bahasa Indonesia, 2-4 kata, cukup sekali, mis.
+  "sabun muka Kahf" (bukan "Kahf Face Wash Oil and Acne Care 50 ml"). Nama lengkap hanya untuk caption dan imagePrompts.
+- voiceover terdengar seperti orang ngobrol: tiap kalimat punya subjek dan mengalir dari kalimat sebelumnya, bukan
+  daftar keunggulan yang dijejer ("lembut, slim fit, dan bersaku").
 - DILARANG menyebut harga atau nominal uang (angka rupiah, "ribu", "juta", "rupiah") di hook, voiceover, dan cta:
   model suara AI sering salah mengucapkannya. Bila perlu, ajak penonton cek harganya di keranjang/link produk.
 - DILARANG mengulang kata, frasa, atau ide yang sama di hook, voiceover, dan cta (mis. "diskon" cukup sekali,
@@ -181,6 +185,18 @@ function speechProblem(spoken: string, minWords: number, maxWords: number): stri
     const pair = `${words[i]} ${words[i + 1]}`;
     if (words[i].length > 2 && words[i + 1].length > 2 && seen.has(pair)) return `frasa diulang: "${pair}"`;
     seen.add(pair);
+  }
+  return null;
+}
+
+/** Nama toko berbahasa Inggris yang dibaca utuh (mis. "Face Wash Oil and Acne Care") sering salah diucapkan model suara. */
+function nameProblem(spoken: string, title: string): string | null {
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  const name = words(title);
+  const said = ` ${words(spoken).join(' ')} `;
+  for (let i = 0; i + 5 <= name.length; i++) {
+    const part = name.slice(i, i + 5).join(' ');
+    if (said.includes(` ${part} `)) return `nama produk diucapkan terlalu panjang ("${part} ..."), ringkas jadi merek + jenis barang dalam bahasa Indonesia, 2-4 kata`;
   }
   return null;
 }
@@ -263,6 +279,8 @@ export interface ScriptRequest {
 export interface PreparedScript {
   system: string;
   user: string;
+  /** Nama produk dari toko, untuk memeriksa nama yang diucapkan. */
+  title: string;
   opener: string;
   formats: string[];
   duration: number;
@@ -300,7 +318,7 @@ export function prepareScript({ product, marketplace, settings: input, previous 
     .filter(Boolean)
     .join('\n');
   const system = SYSTEM_PROMPT.replace('{MAX_WORDS}', String(maxWords)).replace('{MIN_WORDS}', String(minWords));
-  return { system, user, opener, formats: formats.map((f) => f.name), duration: settings.duration, choosePresenter };
+  return { system, user, title: product.title, opener, formats: formats.map((f) => f.name), duration: settings.duration, choosePresenter };
 }
 
 export interface ScriptReview {
@@ -314,7 +332,7 @@ export interface ScriptReview {
 }
 
 /** Langkah 2: periksa jawaban 9Router (panjang ucapan, pengulangan, harga, penutup, pembuka murah). */
-export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 'duration'>): ScriptReview {
+export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 'duration'> & { title?: string }): ScriptReview {
   let candidate: VideoScript;
   try {
     candidate = parseScript(raw);
@@ -338,6 +356,7 @@ export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 
   const otherProblem =
     speechProblem(spoken, minWords - 3, maxWords) ??
     priceProblem(spoken) ??
+    nameProblem(spoken, plan.title ?? '') ??
     ctaProblem(candidate.cta) ??
     (/\b(check\s?-?out|order|sold\s?out|add\s+to\s+cart)\b/i.test(spoken)
       ? 'ada kata Inggris "checkout/order/sold out" yang sulit diucapkan (ganti "beli", "cek", "amankan")'

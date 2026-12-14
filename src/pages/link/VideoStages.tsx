@@ -67,7 +67,7 @@ export function Rendering({ project }: { project: LinkProject }) {
       <div role="status">
         <h1 className="font-display text-[24px] font-bold leading-tight text-[var(--text-primary)]">Videomu sedang dibuat</h1>
         <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
-          Biasanya beberapa menit. Halaman ini boleh ditutup, hasilnya tetap masuk ke Proyek Saya.
+          Biasanya 5 sampai 15 menit, tergantung antrean server AI. Halaman ini boleh ditutup, hasilnya tetap masuk ke Proyek Saya.
         </p>
       </div>
       {video?.attempt === 2 && (

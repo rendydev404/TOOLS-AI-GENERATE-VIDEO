@@ -125,6 +125,13 @@ describe('penulis naskah', () => {
     expect(reviewScript(JSON.stringify({ ...bagus, imagePrompts: [] }), plan).candidate).toBeNull();
   });
 
+  it('nama toko yang panjang tidak dibacakan utuh', () => {
+    const judul = { ...plan, title: 'Kahf Face Wash Oil and Acne Care 50 ml - Sabun Cuci Muka Pria' };
+    const panjang = { ...bagus, hook: 'Mumpung lagi murah, Kahf Face Wash Oil and Acne Care wajib kamu coba.' };
+    expect(reviewScript(JSON.stringify(panjang), judul).feedback).toMatch(/ringkas|KURANGI/);
+    expect(reviewScript(JSON.stringify(bagus), judul).problem).toBeNull();
+  });
+
   it('pembuka murah ditambahkan bila penulis melewatkannya', () => {
     expect(finalizeScript({ ...bagus, hook: 'Sabun ini enak.', presenter: undefined } as VideoScript, plan).hook).toBe('Mumpung lagi murah, sabun ini enak.');
   });
