@@ -92,7 +92,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 .kolom .btn{justify-self:end}
 
 /* panggung: --t = tinggi video depan, --p = urutan dari tengah (-2 sampai 2), --a = jarak dari tengah */
-.panggung{--t:min(112vw,580px);position:relative;height:var(--t);margin:84px auto 0}
+.panggung{--t:min(112vw,580px);position:relative;height:var(--t);margin:112px auto 0}
 .cincin,.rel{--s:calc(var(--t)*.0093);position:absolute;left:50%;top:50%;width:calc(var(--s)*178);height:calc(var(--s)*106);max-width:none;margin:calc(var(--s)*-53) 0 0 calc(var(--s)*-89);transform:rotate(calc(var(--r)*-1));pointer-events:none}
 .cincin{overflow:visible;color:#fff}
 .lapis{position:absolute;left:50%;top:0;height:var(--t);aspect-ratio:9/16;z-index:1;transform:translate(-50%) translate(calc(var(--p)*var(--t)*(.47 - .06*var(--a))),0) rotate(calc(var(--p)*4deg)) scale(calc(1 - .2*var(--a)));transition:transform .8s cubic-bezier(.2,.85,.2,1),opacity .45s,visibility .45s,z-index .4s}
@@ -111,7 +111,10 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 @keyframes cetus{from{opacity:0;transform:scale(.5)}}
 .tahap.masuk{transform-origin:0 50%;animation:cetus .5s cubic-bezier(.2,1.5,.4,1) backwards}.tahap.masuk[data-ke="2"]{animation-delay:.5s}
 @keyframes masuk{from{opacity:0;transform:translateY(16px)}}
-.ket{margin-top:22px;font-size:15px;color:#FFE6E6;text-wrap:balance}
+.poin{list-style:none;margin:24px auto 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:9px 22px;font-size:15px;font-weight:600;line-height:1.35}
+.poin li{display:flex;align-items:center;gap:8px}
+.poin svg{width:20px;height:20px;flex:none;padding:4px;border-radius:50%;background:#fff;color:var(--merah);stroke-width:4}
+.ket{position:absolute;left:0;right:0;top:-58px;font-size:14px;line-height:1.35;color:#FFE6E6}
 .vid{position:relative;border-radius:30px;overflow:hidden;background:var(--malam);aspect-ratio:9/16}
 .vid video{width:100%;height:100%;object-fit:cover}
 .suara{position:absolute;right:14px;bottom:14px;z-index:1;width:48px;height:48px;border-radius:50%;border:0;background:rgba(15,15,15,.82);color:#fff;display:grid;place-items:center;transition:background .2s}
@@ -318,8 +321,9 @@ dialog .x svg{width:18px;height:18px}
   .batang{padding:8px 8px 8px 22px}.batang>svg{width:23px;height:23px}.batang input,.batang .btn{height:50px;min-height:50px}.batang input{font-size:15.5px}.batang .btn{padding:0 22px;font-size:15.5px}
   .manual{padding:15px;gap:16px;border-radius:26px}.unggah{min-height:0}.kolom{gap:8px}.kolom label{margin-bottom:3px;font-size:14.5px}
   .kolom input,.kolom textarea{padding:8px 14px;font-size:16px}.kolom textarea{height:52px;resize:none}.kolom .btn{min-height:46px}
-  .hero:has(#isi-foto:not([hidden])) :is(.sub,.ket){display:none}
-  .ket{margin-top:18px}
+  .hero:has(#isi-foto:not([hidden])) :is(.sub,.poin){display:none}
+  .poin{margin:20px 0 0;max-width:530px;justify-content:flex-start;gap:8px 20px;font-size:14px}.poin svg{width:18px;height:18px}
+  .ket{left:calc(50% + var(--t)*.28125 + 18px);right:auto;top:calc(var(--t)*.94);font-size:13px;white-space:nowrap}.ket span{display:block}
   .lapis .vid,.maju{border-radius:28px}.lapis .vid{border-width:4px}
 }
 @media(min-width:1700px) and (min-height:840px){
@@ -358,7 +362,8 @@ dialog .x svg{width:18px;height:18px}
   .manual{grid-template-columns:1fr;padding:16px;border-radius:28px}.kolom .btn{justify-self:stretch;min-height:56px}
   .unggah{min-height:150px}
   .hero{padding-bottom:64px}
-  .panggung{margin-top:72px}
+  .panggung{margin-top:104px}
+  .poin{width:fit-content;flex-direction:column;align-items:flex-start;gap:10px}
   .lapis .vid,.maju{border-radius:28px}.lapis .vid{border-width:4px}
   .vid{border-radius:24px}
   .deret{grid-auto-columns:min(64vw,270px);gap:12px;margin-inline:-18px;padding-inline:18px;scroll-padding-inline:18px}
@@ -414,11 +419,11 @@ dialog .x svg{width:18px;height:18px}
   /* hero: berjalan sekali saat halaman dibuka */
   h1 .kata>span{animation:kata .8s calc(var(--i)*70ms) var(--luncur) backwards}
   h1 .jadi{animation:sapu .8s .38s var(--luncur) both}
-  .hero :is(.sub,.tab,.kotak,.ket){animation:naik .5s var(--luncur) backwards}
+  .hero :is(.sub,.tab,.kotak,.poin,.ket){animation:naik .5s var(--luncur) backwards}
   .hero.buka .sub{animation:naik .8s .45s var(--luncur) backwards}
   .hero.buka .tab{animation:naik .8s .55s var(--luncur) backwards}
   .hero.buka .kotak{animation:naik .8s .65s var(--luncur) backwards}
-  .hero.buka .ket{animation:naik .8s .8s var(--luncur) backwards}
+  .hero.buka :is(.poin,.ket){animation:naik .8s .8s var(--luncur) backwards}
   .hero.buka .lapis{animation:mekar 1.2s calc(.2s + var(--a)*.09s) var(--luncur) backwards}
   .hero.buka .produk{animation:muncul .6s .95s var(--pegas) backwards}
   .hero::before{content:'';position:absolute;z-index:-2;left:46%;top:2%;width:52%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,96,80,.5),transparent);pointer-events:none;animation:cahaya 9s ease-in-out infinite alternate}
@@ -572,7 +577,11 @@ dialog .x svg{width:18px;height:18px}
     </div>
 
     <p class="pesan" id="pesan" role="alert" hidden></p>
-    <p class="ket">Contoh hasil. Orang di videonya buatan AI.</p>
+    <ul class="poin">
+      <li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Bayar sekali, bukan langganan</li>
+      <li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Video gagal, kredit balik</li>
+      <li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Kredit terpakai setelah lo setuju naskahnya</li>
+    </ul>
     </div>
 
     <div class="panggung" id="panggung" role="group" aria-label="Contoh video">
@@ -584,6 +593,7 @@ dialog .x svg{width:18px;height:18px}
       <div class="lapis" style="--p:-1;--a:1" data-a="1" data-nama="Speaker lampu RGB" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731549345103316219"><div class="vid"><video src="aset/speaker.mp4" poster="aset/speaker.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang speaker kaca dengan lampu menyala"></video></div><button class="maju" type="button" aria-label="Lihat video speaker lampu RGB"></button></div>
       <p class="produk" id="produk"><i><svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg></i><span><b>Kamera digital</b><span>Dari TikTok Shop</span></span></p>
       <p class="tahap" id="status-hero" data-ke="2" aria-hidden="true"><i><svg class="ikon"><use href="#i-link"/></svg><svg class="ikon"><use href="#i-naskah"/></svg><svg class="ikon"><use href="#i-cek"/></svg></i><span><span>Baca link</span><span>Tulis naskah</span><span>Video jadi</span></span></p>
+      <p class="ket">Contoh hasil. <span>Orangnya buatan AI.</span></p>
     </div>
   </div>
 </section>
