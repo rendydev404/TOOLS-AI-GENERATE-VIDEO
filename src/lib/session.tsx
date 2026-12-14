@@ -31,7 +31,7 @@ export interface PublicConfig {
   paymentMethods: PaymentMethod[];
   /** ID Meta Pixel aktif (diatur admin di /admin/iklan). */
   metaPixelIds?: string[];
-  /** Video dari link produk sudah dibuka untuk umum. false = baru admin yang bisa mencoba. */
+  /** Video dari link produk sudah dibuka untuk umum. false = hanya admin. */
   linkVideoOpen?: boolean;
   /** Harga satu video dari link produk (kredit). */
   linkVideoCredits?: number;

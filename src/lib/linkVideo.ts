@@ -65,7 +65,7 @@ export async function addLinkPhoto(id: number, file: File): Promise<LinkProject>
   return call(`/${id}/photos`, 'POST', { photo: await blobToDataUri(await compressImage(file)) });
 }
 
-/** true/false = boleh dilihat atau tidak; null = belum tahu (konfigurasi masih dimuat). Selama masa uji hanya admin. */
+/** true/false = boleh dilihat atau tidak; null = belum tahu (konfigurasi masih dimuat). Ditentukan server (linkVideoOpen). */
 export function useLinkVideoVisible(): boolean | null {
   const { user, config } = useSession();
   if (user?.isAdmin || config?.linkVideoOpen) return true;

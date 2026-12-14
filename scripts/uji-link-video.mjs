@@ -226,6 +226,28 @@ try {
     assert.equal(await saldo(), uang - 5);
     lolos('server dimuat ulang di tengah jalan: dilanjutkan');
   }
+  // Pengguna biasa: beli paket, lalu dari produk sampai jadi video. Produk milik orang lain tidak bisa dibuka.
+  cookie = '';
+  Object.assign(atur, { foto: 'ok', fotoDetik: 0, video: [COCOK] });
+  const akun = await api('POST', '/api/auth/register', { name: 'Pembeli', email: `pembeli-${Date.now()}@contoh.test`, password: process.env.UJI_PASSWORD });
+  assert.equal(akun.status, 200, JSON.stringify(akun.data));
+  assert.equal((await api('POST', '/api/link/projects', {})).status, 403);
+  const config = (await api('GET', '/api/config')).data;
+  const paket = config.packages.find((p) => p.credits >= 5);
+  const pesan = await api('POST', '/api/orders', { packageId: paket.id, method: config.paymentMethods.find((m) => !m.needsPhone).id });
+  assert.equal(pesan.status, 200, JSON.stringify(pesan.data));
+  const bayar = await api('POST', `/api/orders/${pesan.data.orderId}/dev-pay`);
+  assert.equal(bayar.status, 200, JSON.stringify(bayar.data));
+  const awal = await saldo();
+  assert.equal((await api('GET', `/api/link/projects/${a}`)).status, 404);
+  assert.equal((await setuju(a)).status, 404);
+  const milikku = await siapkan();
+  assert.equal((await setuju(milikku)).status, 200);
+  const jadi = await sampai(milikku, berhenti);
+  assert.equal(jadi.video.state, 'done', JSON.stringify(jadi));
+  assert.equal(await saldo(), awal - 5);
+  lolos('pengguna biasa: beli kredit lalu jadi video, produk orang lain tertutup');
+
   console.log(`SEMUA ${nomor} UJI VIDEO LOLOS`);
 } finally {
   tiruan.close();

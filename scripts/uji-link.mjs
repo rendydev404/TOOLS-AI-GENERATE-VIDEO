@@ -67,14 +67,16 @@ try {
   const admin = klien();
   assert.equal((await klien()('POST', '/api/link/projects', { link: 'x' })).status, 401);
   assert.equal((await admin('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD })).status, 200);
-  assert.equal((await admin('GET', '/api/config')).data.linkVideoOpen, false);
+  assert.equal((await admin('GET', '/api/config')).data.linkVideoOpen, true);
   lolos('wajib login');
 
   const tamu = klien();
   const daftar = await tamu('POST', '/api/auth/register', { name: 'Uji', email: `uji-${Date.now()}@contoh.test`, password: PASSWORD });
   assert.equal(daftar.status, 200, JSON.stringify(daftar.data));
-  assert.equal((await tamu('POST', '/api/link/projects', {})).status, 404);
-  lolos('selain admin belum bisa membuka');
+  const ditolak = await tamu('POST', '/api/link/projects', {});
+  assert.equal(ditolak.status, 403);
+  assert.equal(ditolak.data.code, 'no_access');
+  lolos('akun yang belum membeli kredit ditolak');
 
   for (const link of ['halo', 'https://example.com/produk', 'https://tiktok.com@example.com/a', 'http://127.0.0.1:8787/api/health']) {
     const r = await admin('POST', '/api/link/projects', { link });

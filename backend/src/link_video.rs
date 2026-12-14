@@ -17,8 +17,8 @@ use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use std::time::Duration;
 
-/// false = hanya admin yang bisa memakai (masa uji). Frontend membacanya dari /api/config.
-pub const OPEN: bool = false;
+/// true = semua pengguna yang punya akses; false = hanya admin. Frontend membacanya dari /api/config.
+pub const OPEN: bool = true;
 /// AI boleh menulis naskah paling banyak sekian kali per produk (gratis). Edit tangan tidak dibatasi.
 const MAX_SCRIPTS: i32 = 5;
 const SCRIPT_ATTEMPTS: usize = 3;
