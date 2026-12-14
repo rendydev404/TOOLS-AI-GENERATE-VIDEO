@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { Button, Notice } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
+import { AffiliateBanner } from '@/components/AffiliateBanner';
+import { NotificationBell } from '@/components/NotificationBell';
 import { PricingCards } from '@/components/PricingCards';
 import { MethodLogo, MethodPicker, PaymentInstructions, type OrderPayment } from '@/components/PaymentPanel';
 import {
@@ -540,6 +542,7 @@ export function KreditPage() {
                 Buka alat <ArrowRight size={15} />
               </Link>
             )}
+            <NotificationBell />
             <button
               type="button"
               onClick={async () => {
@@ -623,6 +626,8 @@ export function KreditPage() {
             <PaymentMethods methods={methods} />
           </div>
         </section>
+
+        <AffiliateBanner />
 
         <Purchases orders={orders} packages={packages} />
 

@@ -1,5 +1,6 @@
 //! Masuk dengan Google (OAuth 2.0 authorization code). Butuh GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET,
 //! dengan redirect URI terdaftar: {APP_URL}/api/auth/google/callback
+use crate::affiliate;
 use crate::auth::{self, User, USER_COLUMNS};
 use crate::error::ApiResult;
 use crate::member;
@@ -32,11 +33,11 @@ fn state_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
         .expect("cookie valid")
 }
 
-/// Tujuan setelah masuk dengan Google. Hanya halaman izin aplikasi AI (/oauth/authorize) yang diteruskan.
+/// Tujuan setelah masuk dengan Google. Hanya halaman izin aplikasi AI (/oauth/authorize) dan /affiliate yang diteruskan.
 const NEXT_COOKIE: &str = "ugc_next";
 
 fn valid_next(next: &str) -> bool {
-    next.starts_with("/oauth/authorize") && next.len() <= 4000 && !next.chars().any(|c| c.is_control())
+    next == "/affiliate" || next.starts_with("/oauth/authorize") && next.len() <= 4000 && !next.chars().any(|c| c.is_control())
 }
 
 fn next_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
@@ -149,18 +150,20 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
         .await?;
     // Cari berdasarkan akun Google dulu, lalu email (akun lama yang daftar pakai password ditautkan).
     let user = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO users AS u (email, name, google_sub, avatar_url) VALUES ($1, $2, $3, $4) \
+        "INSERT INTO users AS u (email, name, google_sub, avatar_url, referred_by) VALUES ($1, $2, $3, $4, {}) \
          ON CONFLICT ((lower(email))) DO UPDATE SET \
            google_sub = COALESCE(u.google_sub, EXCLUDED.google_sub), \
            avatar_url = COALESCE(EXCLUDED.avatar_url, u.avatar_url), \
            name = CASE WHEN u.name = '' THEN EXCLUDED.name ELSE u.name END, \
            updated_at = now() \
-         RETURNING {USER_COLUMNS}"
+         RETURNING {USER_COLUMNS}",
+        affiliate::referrer_sql(5)
     )))
     .bind(&email)
     .bind(&name)
     .bind(&info.sub)
     .bind(&info.picture)
+    .bind(affiliate::referral_code(&state, &headers))
     .fetch_one(&state.db)
     .await?;
     if auth::is_banned(&state, user.id).await? {

@@ -14,6 +14,7 @@ const AuthPages = {
   Lupa: lazy(() => import('@/pages/auth/AuthPages').then((m) => ({ default: m.LupaPasswordPage }))),
   Reset: lazy(() => import('@/pages/auth/AuthPages').then((m) => ({ default: m.ResetPasswordPage }))),
 };
+const AffiliatePage = lazy(() => import('@/pages/AffiliatePage').then((m) => ({ default: m.AffiliatePage })));
 const KreditPage = lazy(() => import('@/pages/KreditPage').then((m) => ({ default: m.KreditPage })));
 // Dashboard admin: chunk terpisah, hanya diunduh saat /admin dibuka.
 const AdminApp = lazy(() => import('@/pages/admin/AdminApp'));
@@ -33,11 +34,16 @@ function RequireUser({ access, children }: { access?: boolean; children: ReactNo
   return <>{children}</>;
 }
 
-/** Sudah login: halaman masuk/daftar langsung diteruskan. */
+/** Sudah login: halaman masuk/daftar langsung diteruskan ke ?next= bila boleh dibuka (halaman affiliate tidak butuh paket). */
 function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useSession();
+  const next = new URLSearchParams(useLocation().search).get('next');
   if (loading) return <PageFallback />;
-  if (user) return <Navigate to={homePath(user)} replace />;
+  if (user) {
+    // /oauth/ disajikan server (bukan SPA) dan dibuka dengan muat ulang penuh oleh halaman masuk.
+    const open = next && /^\/(?![/\\]|oauth\/)/.test(next) && (user.hasAccess || next === '/affiliate');
+    return <Navigate to={open ? next : homePath(user)} replace />;
+  }
   return <>{children}</>;
 }
 
@@ -69,6 +75,7 @@ export function App() {
             <Route path="/lupa-password" element={<AuthPages.Lupa />} />
             <Route path="/reset-password" element={<AuthPages.Reset />} />
             <Route path="/kredit" element={<RequireUser><KreditPage /></RequireUser>} />
+            <Route path="/affiliate" element={<RequireUser><AffiliatePage /></RequireUser>} />
             <Route path="/admin/*" element={<RequireUser><AdminApp /></RequireUser>} />
             <Route path="/*" element={<RequireUser access><AppRoutes /></RequireUser>} />
           </Routes>

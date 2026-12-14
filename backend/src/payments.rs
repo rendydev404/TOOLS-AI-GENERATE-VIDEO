@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 pub async fn public_config(State(state): State<AppState>) -> Json<Value> {
+    let affiliate = crate::affiliate::settings(&state);
     Json(json!({
         "ok": true,
         "packages": credits::active_packages(&state.packages),
@@ -37,6 +38,8 @@ pub async fn public_config(State(state): State<AppState>) -> Json<Value> {
         "generateEnabled": state.cfg.generate_enabled(),
         "paymentMethods": state.cfg.payment_methods,
         "metaPixelIds": state.tracking.read().unwrap_or_else(|e| e.into_inner()).active_pixel_ids(),
+        // Persen komisi affiliate; null = program tidak dibuka, menunya disembunyikan.
+        "affiliateRatePct": affiliate.enabled.then_some(affiliate.rate_pct),
     }))
 }
 
@@ -420,6 +423,7 @@ pub async fn mark_paid(state: &AppState, order_id: &str, payment_type: Option<&s
         days: pkg.as_ref().map(|p| p.days).unwrap_or(30),
     };
     credits::grant_package(&mut tx, user_id, order_id, &grant).await?;
+    crate::affiliate::record_commission(&mut tx, &crate::affiliate::settings(state), order_id).await?;
     tx.commit().await?;
     tracing::info!(order_id, user_id, credits = order_credits, "paket lunas, kredit ditambahkan");
     // Email bukti pembelian ke pembeli + notifikasi ke admin (sekali, karena hanya transisi ke "paid" yang sampai sini).

@@ -11,6 +11,7 @@ export interface SeriesPoint {
   images: number;
   failed: number;
   aiCostIdr: number;
+  affiliateIdr: number;
 }
 
 export interface Overview {
@@ -29,6 +30,7 @@ export interface Overview {
     failedJobs: number;
     feesIdr: number;
     aiCostIdr: number;
+    affiliateIdr: number;
     profitIdr: number;
     marginPct: number;
     activeUsers: number;
@@ -169,6 +171,75 @@ export interface JobsFilter {
   limit?: number;
 }
 
+export interface AffiliateSettings {
+  enabled: boolean;
+  ratePct: number;
+  firstOrderOnly: boolean;
+  cookieDays: number;
+  holdDays: number;
+  minPayoutIdr: number;
+}
+
+export interface AffiliateSummary {
+  settings: AffiliateSettings;
+  totals: {
+    affiliates: number;
+    signups: number;
+    orders: number;
+    salesIdr: number;
+    commissionIdr: number;
+    unpaidIdr: number;
+    requestedCount: number;
+    requestedIdr: number;
+  };
+}
+
+export interface AdminAffiliate {
+  id: number;
+  email: string;
+  name: string;
+  code: string;
+  link: string;
+  /** null = ikut komisi umum. */
+  ratePct: number | null;
+  active: boolean;
+  banned: boolean;
+  clicks: number;
+  createdAt: string;
+  signups: number;
+  buyers: number;
+  salesIdr: number;
+  commissionIdr: number;
+  unpaidIdr: number;
+}
+
+export interface AdminCommission {
+  id: number;
+  orderId: string;
+  amountIdr: number;
+  ratePct: number;
+  orderAmountIdr: number;
+  affiliate: string;
+  buyer: string;
+  status: 'hold' | 'available' | 'requested' | 'paid' | 'void';
+  voidReason: string;
+  createdAt: string;
+}
+
+export interface AdminPayout {
+  id: number;
+  email: string;
+  name: string;
+  amountIdr: number;
+  status: 'requested' | 'paid' | 'rejected';
+  bankName: string;
+  bankAccount: string;
+  bankHolder: string;
+  note: string;
+  createdAt: string;
+  processedAt: string | null;
+}
+
 export interface Paged<T> {
   total: number;
   page: number;
@@ -211,6 +282,18 @@ export const adminApi = {
     return { items: d.jobs, total: d.total, page: d.page, pageSize: d.pageSize };
   },
   jobFileUrl: (id: number) => `${API_BASE}/admin/jobs/${id}/file`,
+  affiliate: () => apiFetch<AffiliateSummary>('/admin/affiliate'),
+  saveAffiliateSettings: (s: AffiliateSettings) => apiFetch<{ settings: AffiliateSettings }>('/admin/affiliate', { method: 'PUT', body: JSON.stringify(s) }),
+  affiliates: (p: { q?: string; page?: number }) => apiFetch<Paged<AdminAffiliate>>(`/admin/affiliate/members?${qs(p)}`),
+  updateAffiliate: (id: number, body: { ratePct: number | null; active: boolean }) =>
+    apiFetch(`/admin/affiliate/members/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  commissions: (p: { q?: string; page?: number }) => apiFetch<Paged<AdminCommission>>(`/admin/affiliate/commissions?${qs(p)}`),
+  voidCommission: (id: number, note: string) => apiFetch(`/admin/affiliate/commissions/${id}/void`, { method: 'POST', body: JSON.stringify({ note }) }),
+  payouts: (p: { status?: string; page?: number }) => apiFetch<Paged<AdminPayout>>(`/admin/affiliate/payouts?${qs(p)}`),
+  /** Tandai sudah ditransfer; isi permintaan = foto bukti transfer (sudah dikecilkan browser). */
+  payPayout: (id: number, proof: Blob, note: string) =>
+    apiFetch(`/admin/affiliate/payouts/${id}/pay?${qs({ note })}`, { method: 'POST', body: proof, headers: { 'content-type': proof.type } }),
+  rejectPayout: (id: number, note: string) => apiFetch(`/admin/affiliate/payouts/${id}/reject`, { method: 'POST', body: JSON.stringify({ note }) }),
   audit: async (page: number): Promise<Paged<AuditItem>> => {
     const d = await apiFetch<{ items: AuditItem[]; total: number; page: number; pageSize: number }>(`/admin/audit?page=${page}`);
     return d;

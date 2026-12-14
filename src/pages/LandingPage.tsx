@@ -1018,6 +1018,7 @@ export function LandingPage() {
           <div>
             <a href="https://akbaralatas.com/#produk">Semua produk</a>
             <a href="https://akbaralatas.com/member">Member Area</a>
+            {config?.affiliateRatePct != null && <a href="/affiliate">Program affiliate</a>}
             <a href="https://akbaralatas.com/kebijakan-refund">Refund</a>
             <a href="https://akbaralatas.com/syarat-ketentuan">Syarat &amp; Ketentuan</a>
           </div>

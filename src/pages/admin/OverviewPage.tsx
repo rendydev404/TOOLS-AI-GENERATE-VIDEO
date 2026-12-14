@@ -19,14 +19,16 @@ const METRICS = [
 ] as const;
 type MetricKey = (typeof METRICS)[number]['key'];
 
+const profitOf = (p: Overview['series'][number]) => p.revenue - p.fees - p.aiCostIdr - p.affiliateIdr;
+
 function seriesValue(p: Overview['series'][number], key: MetricKey): number {
-  if (key === 'profit') return p.revenue - p.fees - p.aiCostIdr;
+  if (key === 'profit') return profitOf(p);
   return p[key];
 }
 
 function downloadCsv(data: Overview) {
-  const head = ['tanggal', 'pesanan_lunas', 'omzet', 'potongan_bayar', 'biaya_ai', 'untung', 'pendaftar', 'video', 'gambar', 'gagal'];
-  const rows = data.series.map((p) => [p.date, p.orders, p.revenue, p.fees, p.aiCostIdr, p.revenue - p.fees - p.aiCostIdr, p.signups, p.videos, p.images, p.failed]);
+  const head = ['tanggal', 'pesanan_lunas', 'omzet', 'potongan_bayar', 'biaya_ai', 'komisi_affiliate', 'untung', 'pendaftar', 'video', 'gambar', 'gagal'];
+  const rows = data.series.map((p) => [p.date, p.orders, p.revenue, p.fees, p.aiCostIdr, p.affiliateIdr, profitOf(p), p.signups, p.videos, p.images, p.failed]);
   const csv = [head, ...rows].map((r) => r.join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   const a = document.createElement('a');
@@ -115,7 +117,7 @@ export function OverviewPage() {
 
   const k = data.kpi;
   const t = data.totals;
-  const profitTrend = data.series.map((p) => p.revenue - p.fees - p.aiCostIdr);
+  const profitTrend = data.series.map(profitOf);
   const maxMethod = Math.max(...data.methods.map((p) => p.revenue), 1);
   const totalJobs = data.engines.reduce((s, e) => s + e.done + e.failed, 0);
   const failPct = totalJobs > 0 ? (data.engines.reduce((s, e) => s + e.failed, 0) / totalJobs) * 100 : 0;
@@ -219,7 +221,7 @@ export function OverviewPage() {
               <div className="flex items-center justify-between rounded-2xl border border-[var(--border-default)] p-3.5">
                 <div>
                   <div className="text-[13.5px] text-[var(--text-primary)]">Biaya AI</div>
-                  <div className="text-[12px] text-[var(--text-tertiary)]">potongan bayar {rpShort(k.feesIdr)}</div>
+                  <div className="text-[12px] text-[var(--text-tertiary)]">potongan bayar {rpShort(k.feesIdr)}{k.affiliateIdr > 0 && ` · komisi affiliate ${rpShort(k.affiliateIdr)}`}</div>
                 </div>
                 <div className="num text-[20px] font-medium text-[var(--text-primary)]">{rpShort(k.aiCostIdr)}</div>
               </div>

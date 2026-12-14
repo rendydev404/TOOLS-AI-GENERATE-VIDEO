@@ -1,6 +1,7 @@
 //! UGC Marketing server (Rust): API + penyajian frontend. Database PostgreSQL.
 #![recursion_limit = "256"] // skema JSON tool edit_video (mcp.rs) memakai makro json! yang dalam
 mod admin;
+mod affiliate;
 mod auth;
 mod config;
 mod credits;
@@ -17,6 +18,7 @@ mod invoice;
 mod ipaymu;
 mod midtrans;
 mod nexabot;
+mod notify;
 mod oauth;
 mod snapgen;
 mod payments;
@@ -28,7 +30,7 @@ mod watermark;
 mod web;
 
 use axum::extract::{DefaultBodyLimit, State};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{middleware, Json, Router};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -76,6 +78,26 @@ fn api_router() -> Router<state::AppState> {
         // Invoice pembelian (HTML siap cetak), tautan bertoken dari email & halaman Kredit
         .route("/invoice/{id}", get(invoice::page))
         .route("/api/admin/invoices", get(invoice::admin_list))
+        // Affiliate: tautan referral, halaman affiliate, dan kelola di dashboard admin
+        .route("/r/{code}", get(affiliate::visit))
+        .route("/api/affiliate", get(affiliate::dashboard))
+        .route("/api/affiliate/join", post(affiliate::join))
+        .route("/api/affiliate/bank", put(affiliate::save_bank))
+        .route("/api/affiliate/commissions", get(affiliate::commissions))
+        .route("/api/affiliate/payouts", post(affiliate::request_payout))
+        .route("/api/affiliate/payouts/{id}/proof", get(affiliate::payout_proof))
+        .route("/api/admin/affiliate", get(affiliate::admin_summary).put(affiliate::put_settings))
+        .route("/api/admin/affiliate/members", get(affiliate::admin_list))
+        .route("/api/admin/affiliate/members/{id}", patch(affiliate::admin_update))
+        .route("/api/admin/affiliate/commissions", get(affiliate::admin_commissions))
+        .route("/api/admin/affiliate/commissions/{id}/void", post(affiliate::admin_void))
+        .route("/api/admin/affiliate/payouts", get(affiliate::admin_payouts))
+        .route("/api/admin/affiliate/payouts/{id}/pay", post(affiliate::admin_pay).layer(DefaultBodyLimit::max(affiliate::MAX_PROOF_BYTES)))
+        .route("/api/admin/affiliate/payouts/{id}/reject", post(affiliate::admin_reject))
+        // Notifikasi di dalam aplikasi
+        .route("/api/notifications", get(notify::list))
+        .route("/api/notifications/unread", get(notify::unread_count))
+        .route("/api/notifications/read", post(notify::mark_read))
         // Dashboard admin
         .route("/api/admin/overview", get(admin::overview))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
@@ -130,6 +152,7 @@ async fn cleanup_loop(db: sqlx::PgPool) {
             "DELETE FROM sso_nonces WHERE expires_at < now()",
             "DELETE FROM password_resets WHERE expires_at < now() - interval '1 day'",
             "UPDATE orders SET status = 'expired', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day'",
+            notify::CLEANUP_QUERY,
         ]
         .into_iter()
         .chain(oauth::CLEANUP_QUERIES)
@@ -211,6 +234,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("migrasi database selesai");
     let packages = credits::load_packages(&db).await?;
     let tracking = admin::load_tracking(&db).await?;
+    let affiliate = affiliate::load_settings(&db).await?;
     admin::bootstrap_admins(&db, &cfg.admin_emails, &std::env::var("ADMIN_INITIAL_PASSWORD").unwrap_or_default()).await?;
 
     let http = reqwest::Client::builder().user_agent("ugc-marketing-server").connect_timeout(Duration::from_secs(5)).build()?;
@@ -231,6 +255,7 @@ async fn main() -> anyhow::Result<()> {
         limiter: Arc::new(util::RateLimiter::new()),
         packages: Arc::new(std::sync::RwLock::new(packages)),
         tracking: Arc::new(std::sync::RwLock::new(tracking)),
+        affiliate: Arc::new(std::sync::RwLock::new(affiliate)),
         nexabot_balance: Arc::new(Mutex::new(None)),
     };
     if snapgen::enabled(&state) {

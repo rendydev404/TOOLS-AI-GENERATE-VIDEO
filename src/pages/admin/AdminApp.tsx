@@ -2,7 +2,8 @@
 // bottom nav di HP, mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, Clapperboard, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import { ArrowLeft, Clapperboard, HandCoins, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import { NotificationBell } from '@/components/NotificationBell';
 import { useSession } from '@/lib/session';
 import { OverviewPage } from './OverviewPage';
 import { UsersPage } from './UsersPage';
@@ -11,6 +12,7 @@ import { PricingPage } from './PricingPage';
 import { OrdersPage } from './OrdersPage';
 import { AuditPage } from './AuditPage';
 import { AdsPage } from './AdsPage';
+import { AffiliatePage } from './AffiliatePage';
 import './admin.css';
 
 type Theme = 'light' | 'dark';
@@ -18,16 +20,15 @@ const THEME_KEY = 'ugc-admin-theme';
 const SIDEBAR_KEY = 'ugc-admin-sidebar';
 
 const NAV = [
-  { to: '/admin', label: 'Ringkasan', icon: LayoutGrid, end: true },
-  { to: '/admin/pengguna', label: 'Pengguna', icon: Users },
+  { to: '/admin', label: 'Ringkasan', short: 'Ringkas', icon: LayoutGrid, end: true },
+  { to: '/admin/pengguna', label: 'Pengguna', short: 'User', icon: Users },
   { to: '/admin/generate', label: 'Generate', short: 'Hasil', icon: Clapperboard },
   { to: '/admin/harga', label: 'Harga', icon: Tags },
   { to: '/admin/pesanan', label: 'Pesanan', icon: ReceiptText },
+  { to: '/admin/affiliate', label: 'Affiliate', icon: HandCoins },
   { to: '/admin/iklan', label: 'Iklan', icon: Megaphone },
   { to: '/admin/log', label: 'Log', icon: History },
 ] as const;
-
-const NAV_STEP = 68; // tinggi tombol (60) + jarak (8)
 
 type AdminUi = { theme: Theme; toggle: () => void; sidebar: boolean; toggleSidebar: () => void };
 const ThemeCtx = createContext<AdminUi>({ theme: 'light', toggle: () => undefined, sidebar: true, toggleSidebar: () => undefined });
@@ -70,6 +71,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
       </div>
       <div className="flex items-center gap-2">
         {actions}
+        <NotificationBell className="!size-10 border border-[var(--border-default)]" />
         <button
           type="button"
           onClick={toggle}
@@ -96,8 +98,8 @@ function Sidebar({ index, theme, toggle, open }: { index: number; theme: Theme; 
         <Link to="/admin" className="mx-auto mt-6 grid size-10 place-items-center rounded-xl bg-[var(--accent)] text-[15px] font-semibold text-white" aria-label="Ringkasan">
           U
         </Link>
-        <nav className="adm-nav mt-14 flex flex-col gap-2">
-          <span className="adm-tab" style={{ transform: `translateY(${index * NAV_STEP}px)` }} aria-hidden />
+        <nav className="adm-nav flex flex-col">
+          <span className="adm-tab" style={{ transform: `translateY(calc(${index} * (var(--nav-h) + var(--nav-gap))))` }} aria-hidden />
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : false} className="adm-nav-btn" aria-label={n.label}>
               <n.icon size={21} strokeWidth={1.8} className="adm-nav-ic" />
@@ -128,14 +130,14 @@ function BottomNav({ index }: { index: number }) {
       aria-label="Menu admin"
     >
       <div className="relative grid" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
-        <span className="adm-bnav-pill" style={{ width: `calc(${100 / NAV.length}% - 12px)`, left: 6, transform: `translateX(calc(${index * 100}% + ${index * 12}px))` }} aria-hidden />
+        <span className="adm-bnav-pill" style={{ width: `calc(${100 / NAV.length}% - 4px)`, left: 2, transform: `translateX(calc(${index * 100}% + ${index * 4}px))` }} aria-hidden />
         {NAV.map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
             end={'end' in n ? n.end : false}
             className={({ isActive }) =>
-              `relative z-[1] flex h-16 flex-col items-center justify-center gap-0.5 text-[10.5px] transition-colors ${
+              `relative z-[1] flex h-16 flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
                 isActive ? 'text-[var(--text-primary)]' : 'text-[var(--frame-ink)]'
               }`
             }
@@ -211,6 +213,7 @@ export default function AdminApp() {
                   <Route path="generate" element={<GenerationsPage />} />
                   <Route path="harga" element={<PricingPage />} />
                   <Route path="pesanan" element={<OrdersPage />} />
+                  <Route path="affiliate" element={<AffiliatePage />} />
                   <Route path="iklan" element={<AdsPage />} />
                   <Route path="log" element={<AuditPage />} />
                   <Route path="*" element={<OverviewPage />} />

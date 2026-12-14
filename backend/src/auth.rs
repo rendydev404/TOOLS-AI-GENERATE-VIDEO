@@ -1,5 +1,6 @@
 //! Akun & sesi: daftar, masuk, keluar, lupa password. Sesi = cookie HttpOnly berisi token acak;
 //! database hanya menyimpan hash SHA-256 token, jadi kebocoran database tidak membocorkan sesi.
+use crate::affiliate;
 use crate::credits;
 use crate::error::{ApiResult, AppError};
 use crate::mail;
@@ -179,6 +180,7 @@ pub async fn find_user_by_email(state: &AppState, email: &str) -> Result<Option<
 pub async fn user_payload(state: &AppState, user: &User) -> ApiResult<Value> {
     let balance = credits::balance(&state.db, user.id).await?;
     let has_access = credits::has_access(&state.db, user).await?;
+    let unread = crate::notify::unread(&state.db, user.id).await?;
     Ok(json!({
         "id": user.id,
         "email": user.email,
@@ -189,6 +191,7 @@ pub async fn user_payload(state: &AppState, user: &User) -> ApiResult<Value> {
         "hasAccess": has_access,
         "isAdmin": is_admin(state, user),
         "credits": balance.to_json(),
+        "unreadNotifications": unread,
     }))
 }
 
@@ -231,12 +234,14 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Json(b)
     }
     let hash = hash_password(b.password).await?;
     let inserted = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO users AS u (email, name, password_hash) VALUES ($1, $2, $3) \
-         ON CONFLICT DO NOTHING RETURNING {USER_COLUMNS}"
+        "INSERT INTO users AS u (email, name, password_hash, referred_by) VALUES ($1, $2, $3, {}) \
+         ON CONFLICT DO NOTHING RETURNING {USER_COLUMNS}",
+        affiliate::referrer_sql(4)
     )))
     .bind(&email)
     .bind(&name)
     .bind(&hash)
+    .bind(affiliate::referral_code(&state, &headers))
     .fetch_optional(&state.db)
     .await?;
     let user = inserted.ok_or_else(|| AppError::new(StatusCode::CONFLICT, "Email sudah terdaftar. Silakan masuk."))?;

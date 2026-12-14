@@ -7,6 +7,7 @@ import {
   Coins,
   ExternalLink,
   Folder,
+  HandCoins,
   LogOut,
   PlugZap,
   ShoppingBag,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useSession } from '@/lib/session';
+import { NotificationBell } from '@/components/NotificationBell';
 import { ToastViewport } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 
@@ -33,6 +35,7 @@ const NAV_ITEMS = [
   { to: '/massal', label: 'Massal CSV', mobileLabel: 'Massal', icon: Table2, exact: false },
   { to: '/pustaka', label: 'Pustaka', mobileLabel: 'Pustaka', icon: Bookmark, exact: false },
   { to: '/fitur-mcp', label: 'MCP', mobileLabel: 'MCP', icon: PlugZap, exact: false, mobileHidden: true },
+  { to: '/affiliate', label: 'Dapat Komisi', mobileLabel: 'Komisi', icon: HandCoins, exact: false, mobileHidden: true },
   {
     to: '/pengaturan',
     label: 'Pengaturan',
@@ -62,7 +65,8 @@ export function AppShell({
 }) {
   const location = useLocation();
   const { projects, toasts, health } = useApp();
-  const { user, logout } = useSession();
+  const { user, logout, config } = useSession();
+  const navItems = NAV_ITEMS.filter((i) => i.to !== '/affiliate' || config?.affiliateRatePct != null);
   const balance = user?.credits.balance ?? 0;
   // Foto Produk dikunci "Segera hadir" selama server belum punya kunci API gambar.
   const fotoLocked = health.photoGenAvailable === false;
@@ -83,18 +87,21 @@ export function AppShell({
       {/* ==================== DESKTOP SIDEBAR (gaya Flow) ==================== */}
       <aside className="z-30 hidden bg-[var(--bg-canvas)] md:fixed md:inset-y-0 md:left-0 md:flex md:w-[248px] md:shrink-0 md:flex-col">
         <div className="flex h-full flex-col px-4 pb-4 pt-4">
-          <Link to="/" className="flex h-10 items-center gap-3 rounded-xl px-2">
-            <StudioFlowLogo size={28} />
-            <div className="min-w-0">
-              <div className="font-display text-[16px] font-medium leading-none text-[var(--text-primary)]">
-                Video Jualan
+          <div className="flex items-center justify-between gap-2">
+            <Link to="/" className="flex h-10 min-w-0 items-center gap-3 rounded-xl pl-2">
+              <StudioFlowLogo size={28} />
+              <div className="min-w-0">
+                <div className="font-display text-[16px] font-medium leading-none text-[var(--text-primary)]">
+                  Video Jualan
+                </div>
+                <div className="mt-1 whitespace-nowrap text-[11.5px] leading-none text-[var(--text-tertiary)]">Affiliate & video bebas</div>
               </div>
-              <div className="mt-1 text-[11.5px] leading-none text-[var(--text-tertiary)]">Affiliate & video bebas</div>
-            </div>
-          </Link>
+            </Link>
+            <NotificationBell />
+          </div>
 
           <nav className="mt-5 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label="Menu Utama">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = isNavActive(item.to, item.exact);
               const count = item.to === '/proyek' && projects.length > 0 ? projects.length : null;
@@ -164,6 +171,7 @@ export function AppShell({
 
           <div className="flex min-w-0 items-center gap-2">
             {actions}
+            <NotificationBell />
             <Link
               to="/kredit"
               aria-label={`${balance} kredit`}
@@ -201,7 +209,7 @@ export function AppShell({
         aria-label="Navigasi Bawah"
         className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-6 border-t border-[var(--border-soft)] bg-[var(--bg-canvas)] px-1 md:hidden"
       >
-        {NAV_ITEMS.filter((item) => !('mobileHidden' in item && item.mobileHidden)).map((item) => {
+        {navItems.filter((item) => !('mobileHidden' in item && item.mobileHidden)).map((item) => {
           const Icon = item.icon;
           const active = isNavActive(item.to, item.exact);
           const count = item.to === '/proyek' && projects.length > 0 ? projects.length : null;

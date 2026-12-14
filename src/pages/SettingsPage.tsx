@@ -3,6 +3,7 @@ import { ChevronRight, Download, PlugZap, Trash2, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '@/context/AppContext';
 import { downloadTextFile } from '@/lib/api';
+import { AffiliateBanner } from '@/components/AffiliateBanner';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/Primitives';
 import { ConfirmModal } from '@/components/ui/CustomControls';
@@ -77,6 +78,8 @@ export function SettingsPage() {
           </span>
           <ChevronRight size={18} className="shrink-0 text-[var(--text-tertiary)]" />
         </Link>
+
+        <AffiliateBanner />
 
         {/* Backup & Restore */}
         <section className="fx-card rounded-2xl p-5 space-y-4">

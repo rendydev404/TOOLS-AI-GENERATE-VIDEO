@@ -17,6 +17,11 @@ function isOAuthNext(raw: string | null): raw is string {
   return Boolean(raw && raw.startsWith('/oauth/authorize'));
 }
 
+/** Tujuan yang boleh dibuka tanpa paket setelah masuk / daftar. */
+function isOpenNext(raw: string | null): raw is string {
+  return isOAuthNext(raw) || raw === '/affiliate';
+}
+
 function goTo(navigate: (to: string, opts: { replace: boolean }) => void, to: string) {
   if (isOAuthNext(to)) window.location.assign(to);
   else navigate(to, { replace: true });
@@ -95,7 +100,7 @@ function GoogleButton({ label }: { label: string }) {
   return (
     <>
       <a
-        href={`${API_BASE}/auth/google${isOAuthNext(next) ? `?next=${encodeURIComponent(next)}` : ''}`}
+        href={`${API_BASE}/auth/google${isOpenNext(next) ? `?next=${encodeURIComponent(next)}` : ''}`}
         className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[var(--border-strong)] text-[14px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--state-hover)]"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -133,7 +138,7 @@ export function MasukPage() {
       const u = await login(email, password);
       // Tujuan dari ?next= tetap dihormati; tanpa itu, admin langsung ke dasbor admin.
       // Menghubungkan aplikasi AI: selalu kembali ke halaman izin, walau belum punya paket.
-      goTo(navigate, rawNext && (u.hasAccess || isOAuthNext(rawNext)) ? safeNext(rawNext) : homePath(u));
+      goTo(navigate, rawNext && (u.hasAccess || isOpenNext(rawNext)) ? safeNext(rawNext) : homePath(u));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk. Coba lagi.');
     } finally {
@@ -196,7 +201,7 @@ export function DaftarPage() {
     try {
       const u = await register(name, email, password);
       const next = params.get('next');
-      goTo(navigate, isOAuthNext(next) ? next : u.hasAccess ? safeNext(next) : '/kredit?baru=1');
+      goTo(navigate, isOpenNext(next) ? next : u.hasAccess ? safeNext(next) : '/kredit?baru=1');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal mendaftar. Coba lagi.');
     } finally {

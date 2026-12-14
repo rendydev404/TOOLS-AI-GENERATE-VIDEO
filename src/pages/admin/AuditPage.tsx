@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '@/lib/session';
 import { PageHeader } from './AdminApp';
 import { Card, Empty, Pager, Skeleton } from './ui';
-import { adminApi, dateTime, num, type AuditItem, type Paged } from './api';
+import { adminApi, dateTime, num, rp, type AuditItem, type Paged } from './api';
 
 const ACTION_LABEL: Record<string, string> = {
   'user.create': 'Menambah pengguna',
@@ -15,6 +15,11 @@ const ACTION_LABEL: Record<string, string> = {
   'packages.update': 'Mengubah paket & harga',
   'pricing.update': 'Mengubah asumsi biaya',
   'tracking.update': 'Mengubah pixel iklan Meta',
+  'affiliate.settings': 'Mengubah aturan affiliate',
+  'affiliate.update': 'Mengubah affiliate',
+  'affiliate.void': 'Membatalkan komisi affiliate',
+  'affiliate.payout.paid': 'Menandai pencairan affiliate dibayar',
+  'affiliate.payout.rejected': 'Menolak pencairan affiliate',
   'order.test': 'Membuat pesanan uji (tanpa bayar)',
 };
 
@@ -22,6 +27,9 @@ function summary(it: AuditItem): string {
   const d = it.detail as Record<string, unknown>;
   if (it.action === 'user.credits') return `${Number(d.amount) > 0 ? '+' : ''}${d.amount} kredit · ${d.note ?? ''}`;
   if (it.action === 'user.ban') return d.reason ? `Alasan: ${d.reason}` : '';
+  if (it.action === 'affiliate.update') return `${d.ratePct == null ? 'Komisi umum' : `Komisi khusus ${d.ratePct}%`} · ${d.active ? 'aktif' : 'nonaktif'}`;
+  if (it.action === 'affiliate.void') return d.reason ? `Alasan: ${d.reason}` : '';
+  if (it.action.startsWith('affiliate.payout')) return `${rp(Number(d.amountIdr))}${d.note ? ` · ${d.note}` : ''}`;
   if (it.action === 'user.create' || it.action === 'user.delete') return String(d.email ?? '');
   return '';
 }

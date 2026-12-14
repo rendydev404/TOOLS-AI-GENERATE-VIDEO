@@ -16,6 +16,8 @@ pub struct AppState {
     pub packages: crate::credits::PackageCache,
     /// Pixel iklan (Meta) yang aktif, dari app_settings 'tracking'.
     pub tracking: crate::admin::TrackingCache,
+    /// Aturan program affiliate, dari app_settings 'affiliate'.
+    pub affiliate: crate::affiliate::AffiliateCache,
     /// Saldo Nexabot terakhir (dicek paling sering tiap 60 detik untuk dashboard admin).
     pub nexabot_balance: Arc<Mutex<Option<(Instant, f64)>>>,
 }

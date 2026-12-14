@@ -126,15 +126,30 @@
 }
 
 /* ---------------- sidebar: tab aktif "menonjol" ke panel ---------------- */
+.adm {
+  --nav-h: 60px;
+  --nav-gap: 8px;
+  --nav-top: 56px;
+}
+@media (max-height: 880px) {
+  /* laptop pendek: menu dirapatkan supaya tombol bawah tetap terlihat */
+  .adm {
+    --nav-h: 46px;
+    --nav-gap: 4px;
+    --nav-top: 28px;
+  }
+}
 .adm-nav {
   position: relative;
+  margin-top: var(--nav-top);
+  gap: var(--nav-gap);
 }
 .adm-tab {
   position: absolute;
   left: 14px;
   right: -1px; /* menempel ke panel tanpa celah */
   top: 0;
-  height: 60px;
+  height: var(--nav-h);
   background: var(--panel);
   border-radius: 30px 0 0 30px;
   transition: transform 0.5s cubic-bezier(0.65, 0, 0.25, 1), background-color 0.2s;
@@ -167,7 +182,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  height: 60px;
+  height: var(--nav-h);
   color: var(--frame-ink);
   transition: color 0.3s;
 }

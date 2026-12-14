@@ -37,6 +37,7 @@ export default defineConfig({
     proxy: {
       // Server Rust (backend/): cargo run --manifest-path backend/Cargo.toml
       '/api': { target: 'http://127.0.0.1:8787', changeOrigin: true },
+      '^/r/': { target: 'http://127.0.0.1:8787', changeOrigin: true },
     },
   },
 });

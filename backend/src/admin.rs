@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-const PAGE_SIZE: i64 = 20;
+pub const PAGE_SIZE: i64 = 20;
 
 /// Pengguna yang login dan admin. Bukan admin = 403.
 pub struct AdminUser(pub User);
@@ -64,7 +64,7 @@ pub async fn bootstrap_admins(db: &sqlx::PgPool, emails: &[String], password: &s
     Ok(())
 }
 
-async fn audit(state: &AppState, admin: &User, action: &str, target: &str, detail: Value) {
+pub async fn audit(state: &AppState, admin: &User, action: &str, target: &str, detail: Value) {
     let res = sqlx::query("INSERT INTO admin_audit (admin_id, action, target, detail) VALUES ($1, $2, $3, $4)")
         .bind(admin.id)
         .bind(action)
@@ -365,7 +365,7 @@ async fn nexabot_balance(state: &AppState) -> Option<f64> {
 /// 1 kredit SnapGen dalam kredit Nexabot: $10 = 2.000 kredit SnapGen (±Rp82), 1 kredit Nexabot = Rp1.000.
 const SNAPGEN_CREDIT_IN_NEXABOT: f64 = 0.082;
 
-type DayRow = (NaiveDate, i64, i64, f64, i64, i64, i64, i64, f64);
+type DayRow = (NaiveDate, i64, i64, f64, i64, i64, i64, i64, f64, i64);
 
 pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Query<OverviewQuery>) -> ApiResult<Json<Value>> {
     let days = q.days.unwrap_or(30).clamp(1, 365);
@@ -374,13 +374,16 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
     let (start, start_date) = period_start(now, days);
     let prev_start = start - ChronoDuration::days(days);
 
-    // Satu baris per hari (WIB): pesanan lunas, omzet, potongan pembayaran, pendaftar, video, gambar, gagal, kredit Nexabot.
+    // Satu baris per hari (WIB): pesanan lunas, omzet, potongan pembayaran, pendaftar, video, gambar, gagal, kredit Nexabot, komisi affiliate.
     let series: Vec<DayRow> = sqlx::query_as(
         "WITH days AS (SELECT generate_series($1::date, ($2 AT TIME ZONE 'Asia/Jakarta')::date, interval '1 day')::date AS day), \
          o AS (SELECT (paid_at AT TIME ZONE 'Asia/Jakarta')::date AS day, COUNT(*) AS orders, SUM(amount_idr)::BIGINT AS revenue, \
                  SUM(CASE WHEN payment_type = 'qris' THEN amount_idr * $4 / 100.0 \
                           WHEN payment_type IN ('bank_transfer', 'echannel') THEN $5 ELSE 0 END)::FLOAT8 AS fees \
                FROM orders WHERE status = 'paid' AND paid_at >= $3 GROUP BY 1), \
+         a AS (SELECT (o.paid_at AT TIME ZONE 'Asia/Jakarta')::date AS day, SUM(c.amount_idr)::BIGINT AS commission \
+               FROM affiliate_commissions c JOIN orders o ON o.id = c.order_id \
+               WHERE c.voided_at IS NULL AND o.status = 'paid' AND o.paid_at >= $3 GROUP BY 1), \
          u AS (SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, COUNT(*) AS signups FROM users WHERE created_at >= $3 GROUP BY 1), \
          j AS (SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, \
                  COUNT(*) FILTER (WHERE kind = 'video' AND state <> 'failed') AS videos, \
@@ -392,8 +395,8 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
                      + COALESCE(r.snapgen_credits, 0) * $10)::FLOAT8 AS ai \
                FROM gen_jobs LEFT JOIN video_routes r ON r.job_id = gen_jobs.id WHERE created_at >= $3 GROUP BY 1) \
          SELECT days.day, COALESCE(o.orders, 0), COALESCE(o.revenue, 0), COALESCE(o.fees, 0), COALESCE(u.signups, 0), \
-                COALESCE(j.videos, 0), COALESCE(j.images, 0), COALESCE(j.failed, 0), COALESCE(j.ai, 0) \
-         FROM days LEFT JOIN o USING (day) LEFT JOIN u USING (day) LEFT JOIN j USING (day) ORDER BY days.day",
+                COALESCE(j.videos, 0), COALESCE(j.images, 0), COALESCE(j.failed, 0), COALESCE(j.ai, 0), COALESCE(a.commission, 0) \
+         FROM days LEFT JOIN o USING (day) LEFT JOIN a USING (day) LEFT JOIN u USING (day) LEFT JOIN j USING (day) ORDER BY days.day",
     )
     .bind(start_date)
     .bind(now)
@@ -461,7 +464,8 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
     let images: i64 = series.iter().map(|r| r.6).sum();
     let failed: i64 = series.iter().map(|r| r.7).sum();
     let ai_idr: f64 = series.iter().map(|r| r.8).sum::<f64>() * p.nexabot_idr_per_credit;
-    let profit = revenue as f64 - fees - ai_idr;
+    let affiliate: i64 = series.iter().map(|r| r.9).sum();
+    let profit = revenue as f64 - fees - ai_idr - affiliate as f64;
     let balance = nexabot_balance(&state).await;
 
     Ok(Json(json!({
@@ -474,7 +478,7 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
             "signups": signups, "signupsPrev": s.2,
             "videos": videos, "videosPrev": s.3,
             "images": images, "failedJobs": failed,
-            "feesIdr": fees.round(), "aiCostIdr": ai_idr.round(), "profitIdr": profit.round(),
+            "feesIdr": fees.round(), "aiCostIdr": ai_idr.round(), "affiliateIdr": affiliate, "profitIdr": profit.round(),
             "marginPct": if revenue > 0 { (profit / revenue as f64 * 1000.0).round() / 10.0 } else { 0.0 },
             "activeUsers": s.11, "newBuyers": s.12,
         },
@@ -489,6 +493,7 @@ pub async fn overview(State(state): State<AppState>, _a: AdminUser, Query(q): Qu
         "series": series.iter().map(|r| json!({
             "date": r.0, "orders": r.1, "revenue": r.2, "fees": r.3.round(), "signups": r.4,
             "videos": r.5, "images": r.6, "failed": r.7, "aiCostIdr": (r.8 * p.nexabot_idr_per_credit).round(),
+            "affiliateIdr": r.9,
         })).collect::<Vec<_>>(),
         "packages": by_package.iter().map(|r| json!({ "packageId": r.0, "orders": r.1, "revenue": r.2 })).collect::<Vec<_>>(),
         "methods": by_method.iter().map(|r| json!({ "method": r.0, "orders": r.1, "revenue": r.2 })).collect::<Vec<_>>(),
@@ -539,7 +544,7 @@ const USER_LIST_SQL: &str = "WITH page AS ( \
      LEFT JOIN LATERAL (SELECT MAX(created_at) AS last_seen FROM sessions WHERE user_id = page.id) s ON TRUE \
      ORDER BY page.created_at DESC, page.id DESC";
 
-fn like_pattern(q: &str) -> String {
+pub fn like_pattern(q: &str) -> String {
     let q: String = q.trim().chars().take(80).collect();
     if q.is_empty() {
         return String::new();
@@ -763,6 +768,16 @@ pub async fn delete_user(State(state): State<AppState>, AdminUser(admin): AdminU
         return Err(AppError::new(
             StatusCode::CONFLICT,
             "Pengguna ini punya pesanan lunas, jadi tidak bisa dihapus (catatan keuangan harus tetap ada). Nonaktifkan (ban) saja.",
+        ));
+    }
+    let commissions: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM affiliate_commissions WHERE affiliate_id = $1)")
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?;
+    if commissions {
+        return Err(AppError::new(
+            StatusCode::CONFLICT,
+            "Pengguna ini punya catatan komisi affiliate, jadi tidak bisa dihapus. Nonaktifkan (ban) saja.",
         ));
     }
     let mut tx = state.db.begin().await?;

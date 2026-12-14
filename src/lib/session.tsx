@@ -31,6 +31,8 @@ export interface PublicConfig {
   paymentMethods: PaymentMethod[];
   /** ID Meta Pixel aktif (diatur admin di /admin/iklan). */
   metaPixelIds?: string[];
+  /** Komisi affiliate umum (%). null = program ditutup admin. */
+  affiliateRatePct?: number | null;
 }
 
 export interface PaymentMethod {
@@ -82,6 +84,7 @@ export interface SessionUser {
   hasAccess: boolean;
   isAdmin: boolean;
   credits: CreditInfo;
+  unreadNotifications: number;
 }
 
 /** Halaman awal setelah login: admin ke dasbor admin, user dengan akses ke alat, sisanya ke halaman kredit. */
@@ -134,6 +137,7 @@ interface SessionValue {
   config: PublicConfig | null;
   refresh: () => Promise<SessionUser | null>;
   setUser: (u: SessionUser | null) => void;
+  setUnread: (n: number) => void;
   login: (email: string, password: string) => Promise<SessionUser>;
   register: (name: string, email: string, password: string) => Promise<SessionUser>;
   logout: () => Promise<void>;
@@ -176,6 +180,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, [refresh]);
 
+  const setUnread = useCallback((n: number) => setUser((u) => (u && u.unreadNotifications !== n ? { ...u, unreadNotifications: n } : u)), []);
+  // Notifikasi baru: cek jumlahnya saja tiap menit selama tab terlihat (tab yang kembali aktif sudah memanggil /auth/me).
+  const loggedIn = user !== null;
+  useEffect(() => {
+    if (!loggedIn) return;
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      apiFetch<{ unread: number }>('/notifications/unread')
+        .then((d) => setUnread(d.unread))
+        .catch(() => undefined);
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [loggedIn, setUnread]);
+
   const login = useCallback(async (email: string, password: string) => {
     const d = await apiFetch<{ user: SessionUser }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     setUser(d.user);
@@ -198,8 +216,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, config, refresh, setUser, login, register, logout }),
-    [user, loading, config, refresh, login, register, logout]
+    () => ({ user, loading, config, refresh, setUser, setUnread, login, register, logout }),
+    [user, loading, config, refresh, setUnread, login, register, logout]
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

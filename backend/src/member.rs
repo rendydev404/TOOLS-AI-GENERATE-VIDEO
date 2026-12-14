@@ -4,6 +4,7 @@
 //! 3. Pesanan: paket yang lunas dicatat di admin akbaralatas.com sebagai langganan (POST /api/ugc/order), supaya muncul di
 //!    daftar pesanan & notifikasi order Member Area seperti produk lain. Dicoba ulang sampai tercatat (order_sync_loop).
 //! Semuanya memakai rahasia bersama MEMBER_SSO_SECRET (HMAC-SHA256). Pembeli dapat bonus sekali: 5 klip video + 5 gambar.
+use crate::affiliate;
 use crate::auth::{self, User, USER_COLUMNS};
 use crate::credits;
 use crate::error::ApiResult;
@@ -91,12 +92,14 @@ pub async fn sso(State(state): State<AppState>, headers: HeaderMap, Query(q): Qu
     }
     let name: String = payload.name.trim().chars().take(80).collect();
     let user = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
-        "INSERT INTO users AS u (email, name) VALUES ($1, $2) \
+        "INSERT INTO users AS u (email, name, referred_by) VALUES ($1, $2, {}) \
          ON CONFLICT ((lower(email))) DO UPDATE SET name = CASE WHEN u.name = '' THEN EXCLUDED.name ELSE u.name END, updated_at = now() \
-         RETURNING {USER_COLUMNS}"
+         RETURNING {USER_COLUMNS}",
+        affiliate::referrer_sql(3)
     )))
     .bind(&email)
     .bind(&name)
+    .bind(affiliate::referral_code(&state, &headers))
     .fetch_one(&state.db)
     .await?;
     if auth::is_banned(&state, user.id).await? {
