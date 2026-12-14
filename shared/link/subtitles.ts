@@ -126,6 +126,9 @@ export function buildSubtitleCues(words: SpokenWord[], script: VideoScript, endS
   });
 }
 
+/** Nama keluarga di dalam Montserrat-800.ttf (backend/assets/fonts). Salah nama = libass diam-diam memakai font lain. */
+export const SUBTITLE_FONT = 'Montserrat Thin ExtraBold';
+
 /** Waktu ASS: h:mm:ss.cc */
 function assTime(seconds: number): string {
   const cs = Math.max(0, Math.round(seconds * 100));
@@ -166,7 +169,7 @@ export function buildAss(cues: SubtitleCue[]): string {
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: TikTok,Montserrat Thin,${fontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,1,2,60,60,${marginV},1`,
+    `Style: TikTok,${SUBTITLE_FONT},${fontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,1,2,60,60,${marginV},1`,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",

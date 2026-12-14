@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SUBTITLE_FONT } from '../shared/link/subtitles';
 import { readTranscript } from '../shared/link/transcript';
 import { finishVideo, planVideo } from '../shared/link/video-job';
 import { MAX_VIDEO_PROMPT_CHARS, type VideoScript } from '../shared/link/video-rules';
@@ -45,6 +47,16 @@ describe('rencana video', () => {
   });
 });
 
+it('nama font subtitle sama dengan yang tertulis di berkas fontnya', () => {
+  const font = readFileSync(new URL('../backend/assets/fonts/Montserrat-800.ttf', import.meta.url));
+  const tables = Array.from({ length: font.readUInt16BE(4) }, (_, i) => 12 + 16 * i);
+  const name = font.readUInt32BE(tables.find((t) => font.toString('latin1', t, t + 4) === 'name')! + 8);
+  const records = Array.from({ length: font.readUInt16BE(name + 2) }, (_, i) => name + 6 + 12 * i);
+  const family = records.find((r) => font.readUInt16BE(r) === 3 && font.readUInt16BE(r + 6) === 1)!;
+  const at = name + font.readUInt16BE(name + 4) + font.readUInt16BE(family + 10);
+  expect(Buffer.from(font.subarray(at, at + font.readUInt16BE(family + 8))).swap16().toString('utf16le')).toBe(SUBTITLE_FONT);
+});
+
 describe('hasil pengenal suara', () => {
   it('potongan token digabung jadi kata, tanda baca tidak ikut dihitung, waktunya dikoreksi', () => {
     const words = readTranscript({
@@ -78,7 +90,7 @@ describe('penyelesaian video', () => {
     expect(r.cutAt).toBeGreaterThan(last);
     expect(r.cutAt).toBeLessThan(last + 1);
     expect(r.seconds).toBeCloseTo(r.cutAt!, 2);
-    expect(r.ass).toContain('Montserrat Thin');
+    expect(r.ass).toContain(`Style: TikTok,${SUBTITLE_FONT},`);
     expect(r.ass).toContain('SABUN');
   });
 
