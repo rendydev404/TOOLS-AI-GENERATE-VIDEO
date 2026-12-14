@@ -12,7 +12,8 @@ const BASE = process.env.UJI_URL || 'http://127.0.0.1:8787';
 const PORT = Number(process.env.UJI_LLM_PORT || 9999);
 const TIRUAN = `http://host.docker.internal:${PORT}`;
 const aset = (n) => readFileSync(new URL(`../public/affiliasi/aset/${n}`, import.meta.url));
-const COCOK = aset('jam.mp4'); // ucapannya sama dengan naskah di bawah
+// Seperti video mentah dari AI: suaranya habis di detik 10,6, lalu 2 detik hening. Ucapannya sama dengan naskah di bawah.
+const COCOK = readFileSync(new URL('../tests/bahan/jam-mentah.mp4', import.meta.url));
 const BEDA = aset('kopi.mp4'); // ucapan produk lain
 const FOTO = aset('foto-kasur.webp');
 const naskah = {
@@ -140,7 +141,7 @@ try {
   assert.equal(catat.video[0].media.length, 2);
   assert.equal(catat.video[0].ratio, 2);
   assert.ok(catat.video[0].prompt.length > 300 && catat.video[0].prompt.length <= 1500);
-  assert.ok(p.video.seconds > 10 && p.video.seconds < 11.6, `dipotong setelah penutup: ${p.video.seconds}`);
+  assert.ok(p.video.seconds > 10.95 && p.video.seconds < 11.35, `dipotong 0,5 detik setelah suaranya habis: ${p.video.seconds}`);
   const file = await api('GET', `/api/videos/${p.video.id}/file`);
   assert.equal(file.type, 'video/mp4');
   assert.notEqual(file.data.length, COCOK.length);
