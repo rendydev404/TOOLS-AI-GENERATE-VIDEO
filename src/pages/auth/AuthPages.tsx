@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Mail } from 'lucide-react';
 import { Button, Notice } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
+import { isVideoStart } from '@/lib/pendingVideo';
 import { API_BASE, apiFetch, ApiError, homePath, loginErrorMessage, useSession } from '@/lib/session';
 
 /** Hanya izinkan tujuan di dalam aplikasi ini (cegah open redirect). */
@@ -149,7 +150,7 @@ export function MasukPage() {
   return (
     <AuthLayout
       title="Masuk"
-      subtitle="Lanjutkan bikin video iklan UGC kamu."
+      subtitle={isVideoStart(rawNext) ? 'Masuk dulu, lalu videonya dilanjutkan dari produk tadi.' : 'Lanjutkan bikin video iklan UGC kamu.'}
       footer={
         <>
           Belum punya akun?{' '}
@@ -212,7 +213,11 @@ export function DaftarPage() {
   return (
     <AuthLayout
       title="Buat akun"
-      subtitle="Daftar gratis, lalu pilih paket kredit untuk mulai bikin prompt & video."
+      subtitle={
+        isVideoStart(params.get('next'))
+          ? 'Daftar gratis dan pilih paket kredit, lalu videonya dilanjutkan dari produk tadi.'
+          : 'Daftar gratis, lalu pilih paket kredit untuk mulai bikin prompt & video.'
+      }
       footer={
         <>
           Sudah punya akun?{' '}

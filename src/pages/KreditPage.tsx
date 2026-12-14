@@ -37,6 +37,7 @@ import {
   type PaymentMethod,
   type SessionUser,
 } from '@/lib/session';
+import { readPendingVideo } from '@/lib/pendingVideo';
 import { useLinkVideoVisible } from '@/lib/linkVideo';
 import { trackMeta, trackPurchaseOnce } from '@/lib/metaPixel';
 
@@ -484,6 +485,7 @@ export function KreditPage() {
 
   if (!user) return null;
 
+  const pending = readPendingVideo();
   const methods = config?.paymentMethods ?? DEFAULT_PAYMENT_METHODS;
   const sceneCredits = config?.sceneCredits ?? 1;
   const photoCredits = config?.photoCredits ?? 1;
@@ -594,7 +596,22 @@ export function KreditPage() {
         {picking && (
           <MethodPicker pkg={picking} methods={methods} busy={busyId} error={pickError} onPick={pay} onClose={() => setPicking(null)} />
         )}
-        {params.get('locked') === '1' && !user.hasAccess && (
+        {pending && (
+          <Notice
+            kind="info"
+            title={pending.includes('link=') ? 'Link produkmu sudah disimpan' : 'Satu langkah lagi sebelum unggah foto'}
+            action={
+              user.hasAccess && (
+                <Button size="sm" onClick={() => navigate(pending)}>
+                  Lanjut bikin video
+                </Button>
+              )
+            }
+          >
+            {user.hasAccess ? 'Paketmu sudah aktif, videonya bisa dilanjutkan sekarang.' : 'Pilih paket di bawah. Setelah pembayaran masuk, videonya bisa langsung dilanjutkan.'}
+          </Notice>
+        )}
+        {params.get('locked') === '1' && !user.hasAccess && !pending && (
           <Notice kind="info" title="Fitur ini butuh paket">
             Pilih salah satu paket di bawah untuk membuka pembuat prompt dan generate video.
           </Notice>

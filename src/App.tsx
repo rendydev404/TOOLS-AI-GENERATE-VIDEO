@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { PageFallback } from '@/components/ui/PageFallback';
 import { LandingPage } from '@/pages/LandingPage';
 import { homePath, SessionProvider, useSession } from '@/lib/session';
+import { clearPendingVideo, isVideoStart, readPendingVideo, savePendingVideo } from '@/lib/pendingVideo';
 import { initMetaPixel, trackMeta } from '@/lib/metaPixel';
 
 // Kode alat (wizard, director, template) dimuat terpisah sebagai chunk "tool-*" yang hanya dikirim server
@@ -25,12 +26,19 @@ const ROUTER_BASENAME = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '') ||
 function RequireUser({ access, children }: { access?: boolean; children: ReactNode }) {
   const { user, loading } = useSession();
   const location = useLocation();
+  const here = location.pathname + location.search;
+  const allowed = Boolean(user?.hasAccess);
+  useEffect(() => {
+    if (loading || !isVideoStart(here)) return;
+    if (allowed) clearPendingVideo();
+    else savePendingVideo(here);
+  }, [loading, allowed, here]);
   if (loading) return <PageFallback />;
-  if (!user) {
-    const next = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/masuk?next=${next}`} replace />;
-  }
+  if (!user) return <Navigate to={`/masuk?next=${encodeURIComponent(here)}`} replace />;
   if (access && !user.hasAccess) return <Navigate to="/kredit?locked=1" replace />;
+  // Paketnya sudah aktif: lanjutkan video yang tadi dimulai dari landing page.
+  const pending = access && location.pathname === '/mulai' ? readPendingVideo() : null;
+  if (pending) return <Navigate to={pending} replace />;
   return <>{children}</>;
 }
 
@@ -38,6 +46,10 @@ function RequireUser({ access, children }: { access?: boolean; children: ReactNo
 function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useSession();
   const next = new URLSearchParams(useLocation().search).get('next');
+  const allowed = Boolean(user?.hasAccess);
+  useEffect(() => {
+    if (!loading && !allowed && isVideoStart(next)) savePendingVideo(next);
+  }, [loading, allowed, next]);
   if (loading) return <PageFallback />;
   if (user) {
     // /oauth/ disajikan server (bukan SPA) dan dibuka dengan muat ulang penuh oleh halaman masuk.

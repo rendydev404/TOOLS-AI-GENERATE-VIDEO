@@ -76,20 +76,9 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 .batang .btn{min-height:64px;padding:0 30px;font-size:18px;font-weight:800}
 .pesan{position:relative;z-index:3;width:fit-content;margin:18px auto 0;max-width:min(640px,100%);padding:10px 20px;border-radius:16px;background:#fff;font-size:15.5px;font-weight:700;color:#B00000}
 .pesan button{background:none;border:0;padding:4px;text-decoration:underline;font-weight:800;color:var(--ink);text-underline-offset:3px}
-.manual{text-align:left;background:#fff;border-radius:32px;padding:24px;box-shadow:0 0 0 8px rgba(255,255,255,.13),0 34px 60px -26px rgba(45,0,0,.75);display:grid;grid-template-columns:1fr 1.2fr;gap:20px}
-.manual :focus-visible{outline-color:var(--merah)}
-.unggah{position:relative;display:grid;place-content:center;justify-items:center;gap:6px;min-height:210px;border:1.5px dashed #ABABAB;border-radius:20px;background:var(--abu);text-align:center;padding:16px;color:var(--mut);font-size:15px;cursor:pointer;transition:border-color .2s}
-.unggah:hover{border-color:var(--merah)}
-.unggah b{color:var(--ink);font-size:16.5px}
-.unggah svg{width:30px;height:30px;color:var(--merah)}
-.unggah input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.unggah:focus-within{outline:3px solid var(--merah);outline-offset:3px}
-.intip{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}
-.intip img{width:52px;height:52px;object-fit:cover;border-radius:12px}
-.kolom{display:grid;gap:12px;align-content:start}
-.kolom label,.naskah label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
-.kolom input,.kolom textarea,.naskah textarea{width:100%;border:1px solid #C9C9C9;border-radius:16px;background:#fff;padding:12px 16px;font-size:16.5px;line-height:1.5;resize:vertical}
-.kolom .btn{justify-self:end}
+.naskah label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.naskah textarea{width:100%;border:1px solid #C9C9C9;border-radius:16px;background:#fff;padding:12px 16px;font-size:16.5px;line-height:1.5;resize:vertical}
+.batang p{flex:1;min-width:0;font-size:17px;line-height:1.35;font-weight:500;text-align:left}
 
 /* panggung: --t = tinggi video depan, --p = urutan dari tengah (-2 sampai 2), --a = jarak dari tengah */
 .panggung{--t:min(112vw,580px);position:relative;height:var(--t);margin:112px auto 0}
@@ -308,14 +297,6 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 .wa svg{width:26px;height:26px;flex:none}
 
 /* kotak pemberitahuan */
-dialog{width:min(520px,100% - 32px);border:0;border-radius:32px;padding:38px;background:#fff;color:var(--ink)}
-dialog::backdrop{background:rgba(15,15,15,.7)}
-dialog h2{font-size:32px;line-height:1.12;letter-spacing:-.035em;padding-right:40px}
-dialog p{margin:14px 0 24px;color:var(--mut)}
-dialog .tombol{display:grid;gap:10px}
-dialog .btn{white-space:normal;text-align:center;min-height:58px}
-dialog .x{position:absolute;right:18px;top:18px;width:46px;height:46px;border:0;border-radius:50%;background:var(--abu);display:grid;place-items:center}
-dialog .x svg{width:18px;height:18px}
 
 /* laptop: hero dua kolom, tingginya pas satu layar */
 @media(min-width:1081px){
@@ -348,9 +329,7 @@ dialog .x svg{width:18px;height:18px}
   .tab{margin-top:clamp(16px,3.2svh,26px)}.tab button{min-height:38px;padding:0 18px;font-size:14px}
   .kotak,.pesan{margin-inline:0}
   .batang{padding:8px 8px 8px 22px}.batang>svg{width:23px;height:23px}.batang input,.batang .btn{height:50px;min-height:50px}.batang input{font-size:15.5px}.batang .btn{padding:0 22px;font-size:15.5px}
-  .manual{padding:15px;gap:16px;border-radius:26px}.unggah{min-height:0}.kolom{gap:8px}.kolom label{margin-bottom:3px;font-size:14.5px}
-  .kolom input,.kolom textarea{padding:8px 14px;font-size:16px}.kolom textarea{height:52px;resize:none}.kolom .btn{min-height:46px}
-  .hero:has(#isi-foto:not([hidden])) :is(.sub,.poin){display:none}
+  .batang p{font-size:15px}
   .poin{margin:20px 0 0;max-width:530px;justify-content:flex-start;gap:8px 20px;font-size:14px}.poin svg{width:18px;height:18px}
   .ket{left:calc(50% + var(--t)*.28125 + 18px);right:auto;top:calc(var(--t)*.94);font-size:13px;white-space:nowrap}.ket span{display:block}
   .lapis .vid,.maju{border-radius:28px}.lapis .vid{border-width:4px}
@@ -389,8 +368,7 @@ dialog .x svg{width:18px;height:18px}
   .batang{flex-wrap:wrap;border-radius:30px;padding:8px 8px 8px 20px;gap:8px}
   .batang input{height:54px;font-size:16.5px}
   .batang .btn{width:calc(100% + 12px);flex:none;margin-left:-12px;min-height:58px;border-radius:24px}
-  .manual{grid-template-columns:1fr;padding:16px;border-radius:28px}.kolom .btn{justify-self:stretch;min-height:56px}
-  .unggah{min-height:150px}
+  .batang p{flex:1 1 60%;font-size:15.5px;padding:8px 8px 8px 0}
   .hero{padding-bottom:64px}
   .panggung{margin-top:104px}
   .poin{width:fit-content;flex-direction:column;align-items:flex-start;gap:10px}
@@ -413,7 +391,6 @@ dialog .x svg{width:18px;height:18px}
   .tutup .btn{flex:1 1 100%}
   .kaki .wrap{grid-template-columns:1fr 1fr;padding-top:50px}.kaki .wrap>div:first-child{grid-column:1/-1}
   .tj summary{font-size:17.5px;gap:12px;min-height:72px}.tj details p{padding-right:8px}
-  dialog{padding:28px 22px 22px;border-radius:28px}dialog h2{font-size:27px}
 }
 @media(max-width:360px){.untung>div{padding:26px 16px}.untung .cepat button{font-size:13px}}
 @media(max-width:350px){.atas .logo svg{display:none}}
@@ -451,10 +428,9 @@ dialog .x svg{width:18px;height:18px}
   /* hero: berjalan sekali saat halaman dibuka */
   h1 .kata>span{animation:kata .8s calc(var(--i)*70ms) var(--luncur) backwards}
   h1 .jadi{animation:sapu .8s .38s var(--luncur) both}
-  .hero :is(.sub,.tab,.kotak,.poin,.ket){animation:naik .5s var(--luncur) backwards}
   .hero.buka .sub{animation:naik .8s .45s var(--luncur) backwards}
   .hero.buka .tab{animation:naik .8s .55s var(--luncur) backwards}
-  .hero.buka .kotak{animation:naik .8s .65s var(--luncur) backwards}
+  .hero.buka #isi-link{animation:naik .8s .65s var(--luncur) backwards}
   .hero.buka :is(.poin,.ket){animation:naik .8s .8s var(--luncur) backwards}
   .hero.buka .lapis{animation:mekar 1.2s calc(.2s + var(--a)*.09s) var(--luncur) backwards}
   .hero.buka .produk{animation:muncul .6s .95s var(--pegas) backwards}
@@ -510,8 +486,6 @@ dialog .x svg{width:18px;height:18px}
   }
   .tj details[open] p{animation:naik .45s var(--luncur)}
 
-  dialog[open]{animation:utama .5s var(--luncur)}
-  dialog[open]::backdrop{animation:pudar .3s}
   .suara[aria-pressed=true]{animation:denyut 1.3s ease-out infinite}
 
   .deret .vid,.potret img,.kartu,.tutup .tumpuk img{transition:transform .45s var(--luncur),box-shadow .45s}
@@ -544,7 +518,6 @@ dialog .x svg{width:18px;height:18px}
   <symbol id="i-foto" viewBox="0 0 24 24"><path d="M3.500 5h17v14h-17zM4 16.500l5-5 4 4 2.500-2.500 4.500 4.500M15.500 9h.01"/></symbol>
   <symbol id="i-main" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.500v13l11-6.500z"/></symbol>
   <symbol id="i-rantai" viewBox="0 0 48 24"><rect x="2" y="2" width="44" height="20" rx="10"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-ulang" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.300-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.300 4L20 15M20 20v-5h-5"/></symbol>
   <symbol id="i-bisu" viewBox="0 0 24 24"><path d="M11 5L6.500 9H3v6h3.500L11 19zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
   <symbol id="i-bunyi" viewBox="0 0 24 24"><path d="M11 5L6.500 9H3v6h3.500L11 19zM15.500 9a4.200 4.200 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/></symbol>
@@ -580,8 +553,8 @@ dialog .x svg{width:18px;height:18px}
     <p class="sub">Coba pakai ini. Lo cukup tempel link produk affiliasi lo, otomatis jadi video. Naskahnya lo cek dulu sebelum videonya dibuat.</p>
 
     <div class="tab" role="tablist" aria-label="Asal produk">
-      <button type="button" role="tab" id="tab-link" aria-controls="isi-link" aria-selected="true">TikTok Shop &amp; Tokopedia</button>
-      <button type="button" role="tab" id="tab-foto" aria-controls="isi-foto" aria-selected="false" tabindex="-1">Shopee atau foto sendiri</button>
+      <button type="button" role="tab" id="tab-link" aria-controls="isi-link" aria-selected="true">Tempel link produk</button>
+      <button type="button" role="tab" id="tab-foto" aria-controls="isi-foto" aria-selected="false" tabindex="-1">Pakai foto sendiri</button>
     </div>
 
     <div class="kotak" id="isi-link" role="tabpanel" aria-labelledby="tab-link">
@@ -593,19 +566,11 @@ dialog .x svg{width:18px;height:18px}
     </div>
 
     <div class="kotak" id="isi-foto" role="tabpanel" aria-labelledby="tab-foto" hidden>
-      <form class="manual" id="form-foto" novalidate>
-        <label class="unggah">
-          <svg class="ikon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V5M7.500 9L12 4.500 16.500 9M4 16v3.500h16V16"/></svg>
-          <b>Pilih foto produk</b><span id="unggah-ket">Maksimal 5 foto, JPG, PNG, atau WEBP</span>
-          <span class="intip" id="intip"></span>
-          <input id="foto" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Pilih foto produk">
-        </label>
-        <div class="kolom">
-          <div><label for="nama">Nama produk</label><input id="nama" type="text" autocomplete="off"></div>
-          <div><label for="desk">Kelebihan produknya</label><textarea id="desk" rows="3"></textarea></div>
-          <button class="btn pokok" type="submit">Buat video</button>
-        </div>
-      </form>
+      <div class="batang">
+        <svg class="ikon" aria-hidden="true"><use href="#i-foto"/></svg>
+        <p>Isi nama produk dan unggah fotonya di langkah berikutnya.</p>
+        <a class="btn pokok" href="/daftar?next=%2Fbuat%3Fcara%3Dfoto">Buat video</a>
+      </div>
     </div>
 
     <p class="pesan" id="pesan" role="alert" hidden></p>
@@ -783,13 +748,13 @@ dialog .x svg{width:18px;height:18px}
     <div class="paket">
       <div class="kartu"><h3>Coba</h3><p>Buat lihat hasilnya dulu.</p><div class="rp"><small>Rp</small>79.000</div><div class="dapat"><b>60 kredit</b><span>jadi 12 video</span></div><p class="per">Sekitar Rp6.600 per video</p>
         <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Naskah, foto, dan video</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Teks di layar dan caption</li></ul>
-        <button class="btn garis" type="button" data-id="coba" data-paket="Coba (60 kredit)">Pilih Coba</button></div>
+        <a class="btn garis" href="/daftar?next=%2Fkredit">Pilih Coba</a></div>
       <div class="kartu utama"><h3>Laris</h3><p>Buat yang rutin unggah.</p><div class="rp"><small>Rp</small>149.000</div><div class="dapat"><b>150 kredit</b><span>jadi 30 video</span></div><p class="per">Sekitar Rp5.000 per video</p>
         <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 1 video sehari</li></ul>
-        <button class="btn pokok" type="button" data-id="laris" data-paket="Laris (150 kredit)">Pilih Laris</button></div>
+        <a class="btn pokok" href="/daftar?next=%2Fkredit">Pilih Laris</a></div>
       <div class="kartu"><h3>Juragan</h3><p>Buat yang pegang banyak akun.</p><div class="rp"><small>Rp</small>299.000</div><div class="dapat"><b>350 kredit</b><span>jadi 70 video</span></div><p class="per">Sekitar Rp4.300 per video</p>
         <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 2 video sehari</li></ul>
-        <button class="btn garis" type="button" data-id="juragan" data-paket="Juragan (350 kredit)">Pilih Juragan</button></div>
+        <a class="btn garis" href="/daftar?next=%2Fkredit">Pilih Juragan</a></div>
     </div>
     <p class="catatan">1 video dari link, sampai 15 detik, sudah termasuk naskah, 2 foto AI, dan cek ucapan. Mengubah naskah tidak memakai kredit. Kredit yang sama bisa dipakai buat fitur lain, dengan hitungan masing-masing.</p>
   </div>
@@ -799,7 +764,7 @@ dialog .x svg{width:18px;height:18px}
   <div class="wrap tanya">
     <h2>Yang sering ditanya.</h2>
     <div class="tj">
-      <details open><summary>Link dari mana saja yang bisa dipakai?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Link produk TikTok Shop dan Tokopedia, termasuk link pendek dari tombol Bagikan. Produk Shopee dimasukkan lewat tab Shopee atau foto sendiri, karena halaman Shopee belum bisa dibaca otomatis.</p></details>
+      <details open><summary>Link dari mana saja yang bisa dipakai?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Link produk TikTok Shop, Tokopedia, dan Shopee, termasuk link pendek dari tombol Bagikan. Untuk Shopee, fotonya lo unggah sendiri karena halamannya belum bisa dibaca otomatis.</p></details>
       <details><summary>Video langsung dibuat begitu link ditempel?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Tidak. Prosesnya berhenti setelah naskah jadi. Lo bisa mengubah kalimatnya, minta versi lain, atau setuju. Foto dan video baru dibuat setelah itu.</p></details>
       <details><summary>Berapa lama sampai videonya jadi?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Biasanya hitungan menit setelah naskah disetujui. Saat server AI sedang ramai bisa lebih lama. Halamannya boleh ditutup, prosesnya tetap jalan.</p></details>
       <details><summary>Produk di video sama dengan aslinya?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>AI meniru foto dari toko, jadi bentuk dan warnanya mengikuti. Hasilnya tetap bisa meleset, terutama tulisan kecil di kemasan. Cek videonya sebelum diunggah.</p></details>
@@ -830,37 +795,16 @@ dialog .x svg{width:18px;height:18px}
 
 <a class="wa" data-wa="Halo, mau tanya soal VideoJualan."><svg aria-hidden="true"><use href="#i-wa"/></svg>Tanya via WhatsApp</a>
 
-<dialog id="kabar" aria-labelledby="k-judul">
-  <button class="x" type="button" aria-label="Tutup" data-tutup><svg class="ikon" aria-hidden="true"><use href="#i-x"/></svg></button>
-  <h2 id="k-judul"></h2>
-  <p id="k-isi"></p>
-  <div class="tombol"><a class="btn pokok" id="k-app" href="/daftar" hidden>Buka VideoJualan</a><a class="btn pokok" id="k-wa" target="_blank" rel="noopener"><svg class="ikon" aria-hidden="true"><use href="#i-wa"/></svg>Kabari lewat WhatsApp</a><button class="btn garis" type="button" id="k-demo">Lihat contoh prosesnya</button></div>
-</dialog>
-
 <script>
 {
-  // ---------- yang perlu diganti saat rilis ----------
-  const ATUR = {
-    wa: '628212638792',
-    aplikasi: 'https://videojualan.com',   // sudah jalan: /masuk, /daftar
-    // Isi dengan alamat aplikasi SETELAH fitur tempel link dan halaman /buat ada di sana.
-    // Kosong = tombol menawarkan kabar lewat WhatsApp.
-    dashboard: '',
-  };
+  const WA = '628212638792';
 
   const $ = (id) => document.getElementById(id);
   const semua = (s) => [...document.querySelectorAll(s)];
-  const wa = (teks) => 'https://wa.me/' + ATUR.wa + '?text=' + encodeURIComponent(teks);
+  const wa = (teks) => 'https://wa.me/' + WA + '?text=' + encodeURIComponent(teks);
   const diam = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   semua('[data-wa]').forEach((a) => { a.href = wa(a.dataset.wa); a.target = '_blank'; a.rel = 'noopener'; });
-
-  // pintu yang harus disiapkan aplikasi: /buat?link=..., /buat?cara=foto (paket: /daftar, sudah ada)
-  const keDashboard = (jalur, isi = {}) => {
-    const u = new URL('/' + jalur, ATUR.dashboard);
-    Object.entries(isi).forEach(([k, v]) => u.searchParams.set(k, v));
-    return u.href;
-  };
 
   // ---------- tab (klik + panah keyboard) ----------
   const pasangTab = (tab, pilih) => tab.forEach((t, i) => {
@@ -879,11 +823,7 @@ dialog .x svg{width:18px;height:18px}
   });
 
   // ---------- link produk: domain sama dengan yang diterima Office AI ----------
-  const TOKO = [
-    ['TikTok Shop', ['tiktok.com']],
-    ['Tokopedia', ['tokopedia.com', 'tokopedia.link']],
-    ['Shopee', ['shopee.co.id', 'shope.ee', 'shp.ee', 'shopee.com']],
-  ];
+  const TOKO = ['tiktok.com', 'tokopedia.com', 'tokopedia.link', 'shopee.co.id', 'shope.ee', 'shp.ee', 'shopee.com'];
   const bacaLink = (mentah) => {
     const teks = mentah.trim();
     let calon = (teks.match(/https?:\/\/\S+/i) || [teks])[0];
@@ -891,76 +831,26 @@ dialog .x svg{width:18px;height:18px}
     let url;
     try { url = new URL(calon); } catch { return null; }
     const host = url.hostname.toLowerCase();
-    const toko = TOKO.find(([, d]) => d.some((x) => host === x || host.endsWith('.' + x)));
-    return toko ? { toko: toko[0], url: url.href } : null;
+    return TOKO.some((d) => host === d || host.endsWith('.' + d)) ? url.href : null;
   };
 
-  const pesan = (teks, tombol) => {
-    const p = $('pesan');
-    p.replaceChildren(teks || ''); p.hidden = !teks;
-    if (tombol) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = tombol; b.onclick = () => pilihMasuk(1);
-      p.append(' ', b);
-    }
-  };
+  const pesan = (teks) => { $('pesan').textContent = teks; $('pesan').hidden = !teks; };
   const tabMasuk = [$('tab-link'), $('tab-foto')];
   const pilihMasuk = (i) => { tandai(tabMasuk, i); pesan(''); };
   pasangTab(tabMasuk, pilihMasuk);
-
-  // bukaApp = tombol utamanya membuka aplikasi, bukan WhatsApp
-  const kabari = (judul, isi, teksWa, bukaApp) => {
-    $('k-judul').textContent = judul; $('k-isi').textContent = isi; $('k-wa').href = wa(teksWa);
-    $('k-app').hidden = !bukaApp; $('k-wa').hidden = !!bukaApp;
-    $('kabar').showModal();
-  };
 
   $('form-link').addEventListener('submit', (e) => {
     e.preventDefault();
     const isi = $('link').value;
     if (!isi.trim()) { pesan('Tempel link produknya dulu.'); $('link').focus(); return; }
     const hasil = bacaLink(isi);
-    if (!hasil) { pesan('Link ini belum didukung. Pakai link produk TikTok Shop atau Tokopedia.'); $('link').focus(); return; }
-    if (hasil.toko === 'Shopee') { pesan('Link Shopee belum bisa dibaca otomatis.', 'Pakai foto produknya'); return; }
+    if (!hasil) { pesan('Link ini belum didukung. Pakai link produk TikTok Shop, Tokopedia, atau Shopee.'); $('link').focus(); return; }
     pesan('');
-    if (ATUR.dashboard) { location.href = keDashboard('buat', { link: hasil.url }); return; }
-    kabari('Link-nya cocok, fiturnya belum dibuka.',
-      'Link ' + hasil.toko + ' lo bisa dipakai. Fitur tempel link masih disiapkan, jadi videonya belum dibuat sekarang.',
-      'Halo, kabari gue kalau fitur tempel link di VideoJualan sudah dibuka ya. Gue mau bikin video dari produk ini: ' + hasil.url);
+    // Yang belum punya akun daftar dulu; yang sudah masuk langsung diteruskan. Linknya disimpan aplikasi (src/lib/pendingVideo.ts).
+    location.href = '/daftar?next=' + encodeURIComponent('/buat?link=' + encodeURIComponent(hasil));
   });
   $('link').addEventListener('input', () => pesan(''));
 
-  // ---------- foto + deskripsi (foto hanya ditampilkan di layar, tidak dikirim) ----------
-  let foto = [];
-  $('foto').addEventListener('change', (e) => {
-    const pilihan = [...e.target.files];
-    foto = pilihan.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 10 * 1024 * 1024).slice(0, 5);
-    $('intip').querySelectorAll('img').forEach((g) => URL.revokeObjectURL(g.src));
-    $('intip').replaceChildren(...foto.map((f) => { const g = new Image(); g.src = URL.createObjectURL(f); g.alt = f.name; return g; }));
-    $('unggah-ket').textContent = foto.length ? foto.length + ' foto dipilih' : 'Maksimal 5 foto, JPG, PNG, atau WEBP';
-    pesan(foto.length < pilihan.length ? 'Sebagian foto dilewati. Batasnya 5 foto, masing-masing 10 MB.' : '');
-  });
-  $('form-foto').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const nama = $('nama').value.trim();
-    if (!foto.length) { pesan('Pilih minimal satu foto produk.'); return; }
-    if (!nama) { pesan('Isi nama produknya dulu.'); $('nama').focus(); return; }
-    pesan('');
-    if (ATUR.dashboard) { location.href = keDashboard('buat', { cara: 'foto' }); return; }
-    kabari('Dari foto sudah bisa sekarang.',
-      'Masuk atau daftar dulu di VideoJualan, lalu unggah fotonya di sana. Foto yang lo pilih di sini tidak ikut terkirim.',
-      'Halo, gue mau bikin video di VideoJualan buat produk: ' + nama, true);
-  });
-
-  semua('[data-paket]').forEach((b) => b.addEventListener('click', () => {
-    if (ATUR.dashboard) { location.href = keDashboard('daftar'); return; }
-    kabari('Tempel link belum dibuka.',
-      'Paket ' + b.dataset.paket + ' sudah dijual di aplikasinya, tapi sekarang baru bisa dipakai buat video dari foto dan fitur lain.',
-      '', true);
-  }));
-  semua('[data-tutup]').forEach((b) => b.addEventListener('click', () => $('kabar').close()));
-  $('kabar').addEventListener('click', (e) => { if (e.target === $('kabar')) $('kabar').close(); });
-  $('k-demo').addEventListener('click', () => { $('kabar').close(); $('cara').scrollIntoView(); });
   semua('[data-fokus]').forEach((a) => a.addEventListener('click', () => { pilihMasuk(0); $('link').focus({ preventScroll: true }); }));
 
   // ---------- gerak: isi muncul saat digulir ----------
