@@ -1,4 +1,4 @@
-// Video dari link produk (/buat/link): tempel link -> cek info & foto produk -> baca naskah -> setujui.
+// Video dari link produk (/buat/link): tempel link -> cek info & foto produk -> baca naskah -> setujui -> hasil (link/VideoStages).
 // Data tersimpan di server, jadi halaman boleh ditutup dan dibuka lagi lewat /buat/link/{id}.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -20,6 +20,8 @@ import {
   type LinkProject,
   type ScriptEdit,
 } from '@/lib/linkVideo';
+import { useSession } from '@/lib/session';
+import { CreditLine, PhotoChoiceStep, Rendering, Result, useApprove, useLinkCost } from '@/pages/link/VideoStages';
 import { parseProductLink, type Marketplace } from '@shared/link/product-url';
 import {
   DEFAULT_SETTINGS,
@@ -369,6 +371,10 @@ function ScriptForm({ project, script, onChange, onBack }: { project: LinkProjec
   const { pushToast, copyText } = useApp();
   const [draft, setDraft] = useState({ hook: script.hook, voiceover: script.voiceover, cta: script.cta, caption: script.caption, tags: script.hashtags.join(' ') });
   const [busy, setBusy] = useState<'save' | 'rewrite' | null>(null);
+  const cost = useLinkCost();
+  const { user } = useSession();
+  const { busy: starting, approve } = useApprove(onChange);
+  const locked = busy !== null || starting;
   const edited: ScriptEdit = { ...draft, hashtags: draft.tags.split(/[\s,]+/).filter(Boolean) };
   const dirty =
     draft.hook !== script.hook ||
@@ -398,6 +404,14 @@ function ScriptForm({ project, script, onChange, onBack }: { project: LinkProjec
     }
   };
   const save = () => run('save', () => saveLinkScript(project.id, edited));
+  // Perubahan yang belum disimpan ikut tersimpan dulu, jadi yang diucapkan selalu yang terlihat di layar.
+  const start = async () => {
+    try {
+      await approve(dirty ? await saveLinkScript(project.id, edited) : project);
+    } catch (e) {
+      pushToast(message(e), 'danger');
+    }
+  };
 
   return (
     <section className="fx-card flex flex-col gap-6 rounded-2xl p-5 sm:p-6">
@@ -444,23 +458,24 @@ function ScriptForm({ project, script, onChange, onBack }: { project: LinkProjec
       </div>
 
       <div className="flex flex-col gap-3">
+        <Button size="lg" fullWidth loading={starting} disabled={locked || (user?.credits.balance ?? 0) < cost} onClick={start} iconRight={<ArrowRight size={17} />}>
+          Setuju, buat videonya ({cost} kredit)
+        </Button>
+        <CreditLine cost={cost} />
         {dirty && (
-          <Button size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null} onClick={save}>
-            Simpan perubahan
+          <Button variant="secondary" fullWidth loading={busy === 'save'} disabled={locked} onClick={save}>
+            Simpan perubahan saja
           </Button>
         )}
-        <Notice title="Foto dan video belum bisa dibuat dari sini">
-          Tahap ini baru sampai naskah. Tombol persetujuan menyusul setelah pembuatan foto dan video selesai dipasang.
-        </Notice>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <Button variant="secondary" icon={<ArrowLeft size={15} />} disabled={busy !== null} onClick={async () => (!dirty || (await save())) && onBack()}>
+          <Button variant="secondary" icon={<ArrowLeft size={15} />} disabled={locked} onClick={async () => (!dirty || (await save())) && onBack()}>
             Info produk
           </Button>
           <Button
             variant="secondary"
             icon={<RefreshCw size={15} />}
             loading={busy === 'rewrite'}
-            disabled={busy !== null || project.scriptsLeft === 0}
+            disabled={locked || project.scriptsLeft === 0}
             onClick={() => run('rewrite', () => writeLinkScript(project.id))}
           >
             {project.scriptsLeft > 0 ? `Tulis ulang (sisa ${project.scriptsLeft})` : 'Jatah tulis ulang habis'}
@@ -492,9 +507,12 @@ function Writing() {
 function ProjectView({ id }: { id: number }) {
   const navigate = useNavigate();
   const { pushToast } = useApp();
+  const { refresh } = useSession();
   const [project, setProject] = useState<LinkProject | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
+  /** Video yang hasilnya sudah dilihat dan sekarang naskahnya sedang diubah. */
+  const [reopened, setReopened] = useState<number | null>(null);
   const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
@@ -509,18 +527,26 @@ function ProjectView({ id }: { id: number }) {
   }, [id]);
 
   const writing = project?.status === 'writing';
+  const rendering = project?.status === 'photos' || project?.status === 'video';
   useEffect(() => {
-    if (!writing) return;
+    if (!writing && !rendering) return;
     let alive = true;
     const timer = setInterval(() => {
       // Koneksi putus sebentar tidak masalah: dicoba lagi di putaran berikutnya.
       getLinkProject(id).then((p) => alive && setProject(p)).catch(() => undefined);
-    }, 2000);
+    }, writing ? 2000 : 5000);
     return () => {
       alive = false;
       clearInterval(timer);
     };
-  }, [id, writing]);
+  }, [id, writing, rendering]);
+
+  // Selesai atau gagal: saldo di halaman ikut diperbarui (kredit bisa saja baru dikembalikan).
+  const wasRendering = useRef(false);
+  useEffect(() => {
+    if (wasRendering.current && project && !rendering) void refresh();
+    wasRendering.current = rendering;
+  }, [project, rendering, refresh]);
 
   if (error) {
     return (
@@ -539,10 +565,41 @@ function ProjectView({ id }: { id: number }) {
       </>
     );
   }
+  if (rendering) {
+    return (
+      <>
+        <Progress step={3} />
+        <Rendering project={project} />
+      </>
+    );
+  }
+  if (project.status === 'photos_wait') {
+    return (
+      <>
+        <Progress step={3} />
+        <PhotoChoiceStep project={project} photos={<Photos project={project} onChange={setProject} />} onChange={setProject} />
+      </>
+    );
+  }
+  const finished = project.video?.state === 'done' || project.video?.state === 'expired';
+  if (project.video && finished && reopened !== project.video.id) {
+    const shown = project.video.id;
+    return (
+      <>
+        <Progress step={3} />
+        <Result project={project} onChange={setProject} onEdit={() => setReopened(shown)} />
+      </>
+    );
+  }
   if (project.script && !editing) {
     return (
       <>
         <Progress step={2} />
+        {finished && (
+          <button type="button" onClick={() => setReopened(null)} className="self-start text-[13.5px] font-bold text-[var(--accent-fg)] hover:underline">
+            Lihat video yang sudah jadi
+          </button>
+        )}
         <ScriptForm key={JSON.stringify(project.script)} project={project} script={project.script} onChange={setProject} onBack={() => setEditing(true)} />
       </>
     );

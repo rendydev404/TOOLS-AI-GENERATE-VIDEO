@@ -1,0 +1,104 @@
+//! Mendengarkan ucapan di video (dipakai link_render): whisper.cpp yang ikut di dalam image, jalan di CPU server ini,
+//! tanpa layanan luar. Hasil mentahnya diubah menjadi kata + waktu di shared/link/transcript.ts.
+//! Gagal atau belum terpasang = `transcript` None; videonya tetap jadi, hanya tanpa cek ucapan dan subtitle.
+use serde_json::Value;
+use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
+
+const RATE: usize = 16_000;
+/// ±10 detik untuk video 15 detik di 2 thread; batasnya longgar karena CPU server dipakai bersama.
+const TIMEOUT: Duration = Duration::from_secs(4 * 60);
+/// -35 dB: di bawah ini dianggap diam (sama dengan silencedetect di Office AI).
+const SILENCE: i32 = 583;
+
+pub struct Heard {
+    pub transcript: Option<Value>,
+    /// Detik mulainya diam di ujung video; None = berakhir dengan suara.
+    pub silence_start: Option<f64>,
+}
+
+fn setting(key: &str, default: &str) -> String {
+    std::env::var(key).ok().filter(|s| !s.is_empty()).unwrap_or_else(|| default.into())
+}
+
+pub async fn listen(video: &Path, dir: &Path) -> Heard {
+    let wav = dir.join("suara.wav");
+    let silence_start = match extract(video, &wav).await {
+        Ok(start) => start,
+        Err(error) => {
+            tracing::warn!(%error, "suara video tidak bisa dibaca");
+            return Heard { transcript: None, silence_start: None };
+        }
+    };
+    let transcript = match transcribe(&wav, dir).await {
+        Ok(v) => Some(v),
+        Err(error) => {
+            tracing::error!(%error, "pengenal suara gagal, ucapan tidak dicek");
+            None
+        }
+    };
+    Heard { transcript, silence_start }
+}
+
+async fn extract(video: &Path, wav: &Path) -> Result<Option<f64>, String> {
+    let run = crate::edit::ffmpeg_cmd()
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(video)
+        .args(["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav"])
+        .arg(wav)
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let out = tokio::time::timeout(Duration::from_secs(60), run).await.map_err(|_| "ffmpeg terlalu lama".to_string())?.map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).chars().take(300).collect());
+    }
+    let bytes = tokio::fs::read(wav).await.map_err(|e| e.to_string())?;
+    let data = bytes.windows(4).position(|w| w == b"data").ok_or("berkas suara tidak dikenal")? + 8;
+    Ok(trailing_silence(bytes.get(data..).unwrap_or_default()))
+}
+
+fn trailing_silence(pcm: &[u8]) -> Option<f64> {
+    let loud = pcm.chunks_exact(2).rposition(|s| i32::from(i16::from_le_bytes([s[0], s[1]])).abs() > SILENCE).map_or(0, |i| i + 1);
+    let quiet = pcm.len() / 2 - loud;
+    (quiet > RATE * 3 / 10).then(|| loud as f64 / RATE as f64)
+}
+
+async fn transcribe(wav: &Path, dir: &Path) -> Result<Value, String> {
+    let out = dir.join("ucapan");
+    let run = tokio::process::Command::new("nice")
+        .args(["-n", "10"])
+        .arg(setting("WHISPER_BIN", "whisper-cli"))
+        .arg("-m")
+        .arg(setting("WHISPER_MODEL", "/opt/whisper/model.bin"))
+        // --dtw (waktu per kata) hanya jalan tanpa flash attention (-nfa).
+        .args(["-l", "id", "-t", "2", "-bs", "5", "--dtw", "small", "-nfa", "-np", "-ojf", "-of"])
+        .arg(&out)
+        .arg("-f")
+        .arg(wav)
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let done = tokio::time::timeout(TIMEOUT, run).await.map_err(|_| "terlalu lama".to_string())?.map_err(|e| e.to_string())?;
+    if !done.status.success() {
+        let err: String = String::from_utf8_lossy(&done.stderr).chars().take(400).collect();
+        return Err(format!("{}: {err}", done.status));
+    }
+    // Potongan huruf non-latin bisa terbelah di antara token, jadi teksnya belum tentu UTF-8 yang sah.
+    let raw = tokio::fs::read(dir.join("ucapan.json")).await.map_err(|e| e.to_string())?;
+    serde_json::from_str(&String::from_utf8_lossy(&raw)).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diam_di_ujung() {
+        let tone = |secs: f64, v: i16| v.to_le_bytes().repeat((secs * RATE as f64) as usize);
+        assert_eq!(trailing_silence(&[tone(2.0, 9000), tone(1.0, 100)].concat()), Some(2.0));
+        assert_eq!(trailing_silence(&[tone(2.0, 9000), tone(0.2, 0)].concat()), None);
+        assert_eq!(trailing_silence(&[]), None);
+    }
+}

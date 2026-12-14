@@ -51,7 +51,7 @@ jobs:
       - name: Self-test edit video (ffmpeg di image mendukung semua filter)
         run: |
           docker run --rm studioflow:ci /app/ugc-server --selftest-edit
-          docker run --rm studioflow:ci /app/ugc-server --selftest-link
+          docker run --rm studioflow:ci /app/ugc-server --selftest-link /app/dist/client/affiliasi/aset/jam.mp4
           docker image inspect studioflow:ci --format 'Ukuran image: {{.Size}} byte'
           docker history studioflow:ci --format '{{.Size}}\t{{.CreatedBy}}' | head -12
 
@@ -94,10 +94,22 @@ jobs:
           docker run -d --name uji --network uji-net -p 8787:8787 --add-host host.docker.internal:host-gateway \
             -e DATABASE_URL=postgres://ugc:ugc@uji-db:5432/ugc -e APP_URL=http://127.0.0.1:8787 \
             -e ADMIN_EMAILS="$UJI_EMAIL" -e ADMIN_INITIAL_PASSWORD="$UJI_PASSWORD" \
-            -e AI_BASE_URL=http://host.docker.internal:9999/v1 -e AI_MODEL=uji studioflow:ci
+            -e AI_BASE_URL=http://host.docker.internal:9999/v1 -e AI_MODEL=uji -e DEV_MODE=true \
+            -e NEXABOT_API_KEY=uji -e NEXABOT_BASE_URL=http://host.docker.internal:9999 \
+            -e SNAPGEN_API_KEY=uji -e SNAPGEN_BASE_URL=http://host.docker.internal:9999 studioflow:ci
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/api/health >/dev/null && break; sleep 1; done
           node scripts/uji-link.mjs || { docker logs uji 2>&1 | tail -60; exit 1; }
+          UJI_CONTAINER=uji UJI_SIMPAN=hasil-uji.mp4 node scripts/uji-link-video.mjs || { docker logs uji 2>&1 | tail -120; exit 1; }
+          docker logs uji 2>&1 | grep 'video dari link dicek'
           docker rm -f uji uji-db
+
+      - name: Simpan video hasil uji
+        if: startsWith(github.ref, 'refs/heads/ci/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-uji
+          path: hasil-uji.mp4
+          retention-days: 3
 
       - name: Push Docker image to GHCR
         if: github.ref == 'refs/heads/main'

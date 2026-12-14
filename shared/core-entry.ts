@@ -6,6 +6,7 @@ import { finishEnrich, finishVariation, prepareEnrich, prepareVariation } from '
 import { pageNote, readProductPage } from './link/page-reader';
 import { parseProductLink } from './link/product-url';
 import { finalizeScript, prepareScript, reviewScript } from './link/script-writer';
+import { finishVideo, planVideo } from './link/video-job';
 
 function wrap<T>(fn: () => T): string {
   try {
@@ -75,4 +76,17 @@ export function finalizeLinkScriptJson(input: string): string {
     const { candidate, plan } = JSON.parse(input);
     return { script: finalizeScript(candidate, plan) };
   });
+}
+
+/** { script, settings } -> { imagePrompts, videoPrompt, durationS } */
+export function planLinkVideoJson(input: string): string {
+  return wrap(() => {
+    const { script, settings } = JSON.parse(input);
+    return planVideo(script, settings);
+  });
+}
+
+/** Cek ucapan, titik potong, dan subtitle. Lihat FinishInput. */
+export function finishLinkVideoJson(input: string): string {
+  return wrap(() => finishVideo(JSON.parse(input)));
 }

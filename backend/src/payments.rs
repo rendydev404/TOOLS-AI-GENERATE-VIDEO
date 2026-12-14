@@ -33,6 +33,7 @@ pub async fn public_config(State(state): State<AppState>) -> Json<Value> {
         "photoCredits": credits::PHOTO_CREDITS,
         // Video dari link produk: false = baru admin yang bisa mencoba.
         "linkVideoOpen": crate::link_video::OPEN,
+        "linkVideoCredits": crate::link_render::COST,
         "freeAssetImagesPerDay": state.cfg.free_asset_images_per_day,
         "googleEnabled": state.cfg.google.is_some(),
         "paymentsEnabled": state.cfg.payments_enabled(),

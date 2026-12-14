@@ -11,6 +11,7 @@ mod error;
 mod files;
 mod generate;
 mod google;
+mod link_render;
 mod link_video;
 mod mail;
 mod mcp;
@@ -22,6 +23,7 @@ mod nexabot;
 mod notify;
 mod oauth;
 mod snapgen;
+mod speech;
 mod payments;
 mod state;
 mod util;
@@ -133,6 +135,8 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/link/projects/{id}/photos", post(link_video::add_photo).layer(DefaultBodyLimit::max(link_video::UPLOAD_LIMIT)))
         .route("/api/link/projects/{id}/photos/{photo}", get(link_video::photo).delete(link_video::delete_photo))
         .route("/api/link/projects/{id}/script", post(link_video::write_script).put(link_video::save_script))
+        .route("/api/link/projects/{id}/video", post(link_render::approve))
+        .route("/api/link/projects/{id}/photo-choice", post(link_render::choose_photos))
         // AI agent (ChatGPT, Claude, …) lewat MCP + OAuth 2.1. Pengguna cukup menempel {APP_URL}/mcp.
         .route("/mcp", get(mcp::handle_get).post(mcp::handle_post).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/v/{token}", get(mcp::shared_video))
@@ -203,6 +207,10 @@ async fn main() -> anyhow::Result<()> {
     // Dipakai CI: mesin baca link & naskah berjalan di QuickJS, tanpa database.
     if std::env::args().any(|a| a == "--selftest-link") {
         let msg = link_video::selftest().await.map_err(|e| anyhow::anyhow!("selftest link gagal: {e}"))?;
+        println!("{msg}");
+        let d = director::DirectorHandle::spawn()?;
+        let sample = std::env::args().skip_while(|a| a != "--selftest-link").nth(1);
+        let msg = link_render::selftest(&d, sample.as_deref()).await.map_err(|e| anyhow::anyhow!("selftest video link gagal: {e}"))?;
         println!("{msg}");
         return Ok(());
     }
@@ -291,6 +299,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(generate::reconcile_loop(state.clone()));
     tokio::spawn(video_route::watcher(state.clone()));
     tokio::spawn(watermark::worker(state.clone()));
+    tokio::spawn(link_render::worker(state.clone()));
     tokio::spawn(member::order_sync_loop(state.clone()));
     // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.
     tokio::task::spawn_blocking(|| auth::dummy_hash().len());

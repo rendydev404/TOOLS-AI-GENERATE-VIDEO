@@ -7,6 +7,8 @@
 //!
 //! Alur: penyedia (Nexabot/SnapGen) selesai → job tetap 'processing' dengan finished_at terisi → `worker` mengunduh, mengecek watermark
 //! (korelasi rata-rata frame dengan peta α), membersihkan, menyimpan ke job_files (72 jam), lalu job jadi 'done'.
+//! Video dari link produk (purpose 'link') diselesaikan `link_render::worker`: dibersihkan dengan cara yang sama, lalu
+//! ucapannya dicek dan diberi subtitle.
 //! Bila pembersihan gagal, video asli tetap diberikan (kredit pengguna tidak hangus), dicatat di log.
 use crate::nexabot::Engine;
 use crate::state::AppState;
@@ -242,7 +244,7 @@ async fn mark_done(state: &AppState, job_id: i64) -> Result<(), sqlx::Error> {
 async fn pending(state: &AppState) -> Result<Vec<(i64, String, String, bool)>, sqlx::Error> {
     sqlx::query_as(
         "SELECT j.id, j.engine, j.upstream_id, j.finished_at < now() - make_interval(mins => $1) FROM gen_jobs j \
-         WHERE j.kind = 'video' AND j.engine IN ('omni', 'veo') AND j.finished_at > now() - interval '28 minutes' \
+         WHERE j.kind = 'video' AND j.purpose <> 'link' AND j.engine IN ('omni', 'veo') AND j.finished_at > now() - interval '28 minutes' \
          AND j.state IN ('processing', 'done') \
          AND NOT EXISTS (SELECT 1 FROM job_files f WHERE f.job_id = j.id) \
          ORDER BY j.finished_at LIMIT 20",

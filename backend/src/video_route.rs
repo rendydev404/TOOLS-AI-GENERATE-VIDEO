@@ -189,7 +189,12 @@ pub async fn start(state: &AppState, job_id: i64, req: &VideoRequest) -> Result<
         (true, false) => &[Provider::Nexabot, Provider::Snapgen],
         (true, true) => &[Provider::Snapgen, Provider::Nexabot],
     };
-    sqlx::query("INSERT INTO video_routes (job_id, provider, media, submitting_at) VALUES ($1, $2, $3, now())")
+    // Sudah ada barisnya = video yang sama dibuat ulang (video dari link produk): mulai dari awal lagi.
+    sqlx::query(
+        "INSERT INTO video_routes (job_id, provider, media, submitting_at, started_at) VALUES ($1, $2, $3, now(), now()) \
+         ON CONFLICT (job_id) DO UPDATE SET provider = EXCLUDED.provider, media = EXCLUDED.media, submitting_at = now(), started_at = now(), \
+           nexabot_ref = NULL, nexabot_at = NULL, nexabot_tries = 0, snapgen_ref = NULL, snapgen_at = NULL, snapgen_tries = 0, last_error = NULL",
+    )
         .bind(job_id)
         .bind(order[0].as_str())
         .bind((backup && !req.media.is_empty()).then_some(&req.media))
@@ -260,7 +265,7 @@ pub async fn watcher(state: AppState) {
             "SELECT j.id, j.user_id, j.upstream_id, j.prompt, j.params, r.nexabot_ref, r.nexabot_tries, r.snapgen_ref, r.snapgen_tries, r.last_error, \
                     COALESCE(EXTRACT(EPOCH FROM now() - r.nexabot_at), 0)::BIGINT AS nexabot_age, \
                     COALESCE(EXTRACT(EPOCH FROM now() - r.snapgen_at), 0)::BIGINT AS snapgen_age, \
-                    EXTRACT(EPOCH FROM now() - j.created_at)::BIGINT AS age \
+                    EXTRACT(EPOCH FROM now() - COALESCE(r.started_at, j.created_at))::BIGINT AS age \
              FROM gen_jobs j JOIN video_routes r ON r.job_id = j.id \
              WHERE j.state IN ('queued', 'processing') AND j.kind = 'video' AND j.finished_at IS NULL AND j.upstream_id NOT LIKE 'pending-%' \
                AND (r.submitting_at IS NULL OR r.submitting_at < now() - interval '3 minutes') \
@@ -378,6 +383,10 @@ async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
                 }
             }
             Next::GiveUp => {
+                // Video dari link yang sedang diulang: percobaan pertamanya masih ada, jadi itu yang diberikan.
+                if crate::link_render::rescue(state, row.id).await? {
+                    return release_media(state, row.id).await;
+                }
                 let error = row.last_error.as_deref().unwrap_or("Server AI sedang penuh. Kredit dikembalikan, coba lagi sebentar lagi.");
                 crate::generate::fail_and_refund(state, row.id, row.user_id, error).await?;
                 return release_media(state, row.id).await;
@@ -487,6 +496,7 @@ async fn finish(state: &AppState, job_id: i64, provider: Provider) -> Result<(),
     if r.rows_affected() > 0 {
         tracing::info!(job = job_id, provider = provider.as_str(), "video selesai dibuat");
         crate::watermark::wake();
+        crate::link_render::wake();
     }
     Ok(())
 }

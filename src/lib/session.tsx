@@ -33,6 +33,8 @@ export interface PublicConfig {
   metaPixelIds?: string[];
   /** Video dari link produk sudah dibuka untuk umum. false = baru admin yang bisa mencoba. */
   linkVideoOpen?: boolean;
+  /** Harga satu video dari link produk (kredit). */
+  linkVideoCredits?: number;
   /** Komisi affiliate umum (%). null = program ditutup admin. */
   affiliateRatePct?: number | null;
 }

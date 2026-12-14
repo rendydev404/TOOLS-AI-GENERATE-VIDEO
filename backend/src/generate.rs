@@ -72,6 +72,21 @@ pub(crate) struct JobDetail<'a> {
 /// Catat job + potong kredit dalam satu transaksi. Mengembalikan id baris job.
 pub(crate) async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose: &str, engine: &str, cost: i32, detail: JobDetail<'_>) -> ApiResult<i64> {
     let mut tx = state.db.begin().await?;
+    let job_id = reserve_in(&mut tx, user_id, kind, purpose, engine, cost, detail).await?;
+    tx.commit().await?;
+    Ok(job_id)
+}
+
+/// Isi `reserve` di dalam transaksi pemanggil, supaya perubahan lain ikut batal bila kreditnya kurang.
+pub(crate) async fn reserve_in(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: i64,
+    kind: &str,
+    purpose: &str,
+    engine: &str,
+    cost: i32,
+    detail: JobDetail<'_>,
+) -> ApiResult<i64> {
     let placeholder = format!("pending-{}", crate::util::random_hex(8));
     let job_id: i64 = sqlx::query_scalar(
         "INSERT INTO gen_jobs (user_id, kind, purpose, engine, upstream_id, credits, prompt, params) \
@@ -85,12 +100,11 @@ pub(crate) async fn reserve(state: &AppState, user_id: i64, kind: &str, purpose:
     .bind(cost)
     .bind(detail.prompt)
     .bind(&detail.params)
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut **tx)
     .await?;
-    let note = if purpose == "edit" { "Edit video (MCP)" } else if kind == "video" { "Generate video adegan" } else if purpose == "photo" { "Generate foto produk" } else { "Generate gambar" };
+    let note = if purpose == "edit" { "Edit video (MCP)" } else if purpose == "link" { "Video dari link produk" } else if kind == "video" { "Generate video adegan" } else if purpose == "photo" { "Generate foto produk" } else { "Generate gambar" };
     let scope = if kind == "video" { Scope::Video } else { Scope::Image };
-    credits::spend(&mut tx, user_id, scope, cost, &format!("job:{job_id}"), note).await?;
-    tx.commit().await?;
+    credits::spend(tx, user_id, scope, cost, &format!("job:{job_id}"), note).await?;
     Ok(job_id)
 }
 
@@ -174,6 +188,7 @@ const ORPHAN_IMAGE_MINUTES: i32 = 15;
 async fn fail_orphans(state: &AppState, user: Option<i64>) -> Result<usize, sqlx::Error> {
     let rows: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT id, user_id FROM gen_jobs WHERE state = 'queued' AND refunded = FALSE AND upstream_id LIKE 'pending-%' \
+         AND purpose <> 'link' \
          AND ($1::BIGINT IS NULL OR user_id = $1) \
          AND created_at < now() - make_interval(mins => CASE WHEN kind = 'video' THEN $2 ELSE $3 END) \
          ORDER BY id LIMIT 200",

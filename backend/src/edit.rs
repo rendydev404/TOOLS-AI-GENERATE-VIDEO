@@ -1588,7 +1588,7 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
 }
 
 /// Font untuk subtitle ASS di subfolder sendiri: libass mencoba memuat SEMUA file di `fontsdir` sebagai font.
-async fn copy_ass_fonts(dir: &Path) -> Result<(), String> {
+pub(crate) async fn copy_ass_fonts(dir: &Path) -> Result<(), String> {
     let fonts = dir.join("fonts");
     tokio::fs::create_dir_all(&fonts).await.map_err(|_| "gagal menyiapkan font.".to_string())?;
     tokio::fs::copy(font_dir().join("Montserrat-800.ttf"), fonts.join("Montserrat-800.ttf")).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;

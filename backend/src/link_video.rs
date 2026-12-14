@@ -6,13 +6,14 @@ use crate::auth::{CurrentUser, User};
 use crate::error::{ApiResult, AppError};
 use crate::mcp::{self, GetRules};
 use crate::state::AppState;
-use crate::{credits, director, nexabot};
+use crate::{credits, director, link_render, nexabot, video_route};
 use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::header;
 use axum::response::Response;
 use base64::Engine;
+use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -43,7 +44,7 @@ const PAGE_RULES: GetRules = GetRules {
     timeout: Duration::from_secs(15),
 };
 
-async fn guard(state: &AppState, user: &User) -> ApiResult<()> {
+pub(crate) async fn guard(state: &AppState, user: &User) -> ApiResult<()> {
     if !OPEN && !user.is_admin {
         return Err(AppError::not_found("Fitur ini belum dibuka."));
     }
@@ -56,21 +57,37 @@ async fn guard(state: &AppState, user: &User) -> ApiResult<()> {
 // ---------------------------------------------------------------- Data
 
 #[derive(sqlx::FromRow)]
-struct ProjectRow {
-    id: i64,
+pub(crate) struct ProjectRow {
+    pub id: i64,
     source_url: String,
     marketplace: String,
-    product: Value,
-    settings: Value,
-    script: Option<Value>,
+    pub product: Value,
+    pub settings: Value,
+    pub script: Option<Value>,
     script_count: i32,
-    status: String,
+    pub status: String,
     error: Option<String>,
+    pub job_id: Option<i64>,
+    attempt: i16,
+    quality: Option<Value>,
 }
 
-async fn load(state: &AppState, user_id: i64, id: i64) -> ApiResult<ProjectRow> {
+/// Video terakhir satu produk (tabel gen_jobs), untuk layar proses dan hasil.
+#[derive(sqlx::FromRow)]
+struct JobRow {
+    state: String,
+    error: Option<String>,
+    params: Option<Value>,
+    finished: bool,
+    expires_at: Option<DateTime<Utc>>,
+    snapgen_running: bool,
+    submitting: bool,
+    created_at: DateTime<Utc>,
+}
+
+pub(crate) async fn load(state: &AppState, user_id: i64, id: i64) -> ApiResult<ProjectRow> {
     sqlx::query_as(
-        "SELECT id, source_url, marketplace, product, settings, script, script_count, status, error \
+        "SELECT id, source_url, marketplace, product, settings, script, script_count, status, error, job_id, attempt, quality \
          FROM link_projects WHERE id = $1 AND user_id = $2",
     )
     .bind(id)
@@ -80,8 +97,13 @@ async fn load(state: &AppState, user_id: i64, id: i64) -> ApiResult<ProjectRow> 
     .ok_or_else(|| AppError::not_found("Produk tidak ditemukan. Tempel ulang linknya."))
 }
 
-async fn view(state: &AppState, user_id: i64, id: i64) -> ApiResult<Json<Value>> {
+pub(crate) async fn view(state: &AppState, user_id: i64, id: i64) -> ApiResult<Json<Value>> {
+    link_render::settle(&state.db, Some(id)).await?;
     let p = load(state, user_id, id).await?;
+    let video = match p.job_id {
+        Some(job_id) => video_view(state, &p, job_id).await?,
+        None => Value::Null,
+    };
     let photos: Vec<(i64, String)> =
         sqlx::query_as("SELECT id, origin FROM link_files WHERE project_id = $1 ORDER BY id").bind(id).fetch_all(&state.db).await?;
     Ok(Json(json!({
@@ -96,13 +118,57 @@ async fn view(state: &AppState, user_id: i64, id: i64) -> ApiResult<Json<Value>>
             "scriptsLeft": (MAX_SCRIPTS - p.script_count).max(0),
             "status": p.status,
             "error": p.error,
-            "photos": photos.iter().map(|(id, origin)| json!({ "id": id, "origin": origin })).collect::<Vec<_>>(),
+            "photos": photos.iter().filter(|(_, o)| o != "ai").map(|(id, origin)| json!({ "id": id, "origin": origin })).collect::<Vec<_>>(),
+            "aiPhotos": photos.iter().filter(|(_, o)| o == "ai").map(|(id, _)| id).collect::<Vec<_>>(),
+            "video": video,
         }
     })))
 }
 
+/// Keadaan video terakhir: sedang dibuat, jadi, gagal, atau sudah dihapus (lewat 72 jam).
+async fn video_view(state: &AppState, p: &ProjectRow, job_id: i64) -> ApiResult<Value> {
+    let row: Option<JobRow> = sqlx::query_as(
+        "SELECT j.state, j.error, j.params, j.finished_at IS NOT NULL AS finished, f.expires_at, \
+                r.snapgen_ref IS NOT NULL AS snapgen_running, r.submitting_at IS NOT NULL AS submitting, j.created_at \
+         FROM gen_jobs j LEFT JOIN job_files f ON f.job_id = j.id AND f.expires_at > now() \
+         LEFT JOIN video_routes r ON r.job_id = j.id WHERE j.id = $1",
+    )
+    .bind(job_id)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(j) = row else { return Ok(Value::Null) };
+    let st = match j.state.as_str() {
+        "failed" => "failed",
+        "done" if j.expires_at.is_some() => "done",
+        "done" => "expired",
+        _ => "processing",
+    };
+    let progress = match p.status.as_str() {
+        "photos" => "Membuat foto produk…",
+        "video" => video_route::progress_text(j.snapgen_running, j.submitting, j.finished),
+        _ => "",
+    };
+    Ok(json!({
+        "id": job_id,
+        "state": st,
+        "error": j.error,
+        "progress": progress,
+        "checking": j.finished,
+        "attempt": p.attempt,
+        "seconds": j.params.as_ref().and_then(|v| v["durationS"].as_f64()),
+        "issues": p.quality.as_ref().map(|q| q["issues"].clone()).unwrap_or(json!([])),
+        "startedAt": j.created_at,
+        "expiresAt": j.expires_at,
+    }))
+}
+
 fn busy() -> AppError {
-    AppError::bad_request("Naskah sedang ditulis. Tunggu sampai selesai.")
+    AppError::bad_request("Produk ini sedang diproses. Tunggu sampai selesai.")
+}
+
+/// Foto produk tidak boleh berubah selama dipakai membuat foto AI dan video.
+fn photos_locked(p: &ProjectRow) -> ApiResult<()> {
+    if matches!(p.status.as_str(), "photos" | "video") { Err(busy()) } else { Ok(()) }
 }
 
 /// Potong ke `max` karakter (bukan byte) dan rapikan ujungnya.
@@ -144,7 +210,7 @@ async fn read_page(state: &AppState, url: &str) -> ApiResult<Value> {
 async fn save_photo(db: &sqlx::PgPool, project_id: i64, origin: &str, mime: &str, data: &[u8]) -> Result<bool, sqlx::Error> {
     let res = sqlx::query(
         "INSERT INTO link_files (project_id, origin, mime, data) SELECT $1, $2, $3, $4 \
-         WHERE (SELECT count(*) FROM link_files WHERE project_id = $1) < $5",
+         WHERE (SELECT count(*) FROM link_files WHERE project_id = $1 AND origin <> 'ai') < $5",
     )
     .bind(project_id)
     .bind(origin)
@@ -267,7 +333,7 @@ pub async fn add_photo(
     Json(body): Json<Value>,
 ) -> ApiResult<Json<Value>> {
     guard(&state, &user).await?;
-    load(&state, user.id, id).await?;
+    photos_locked(&load(&state, user.id, id).await?)?;
     let bytes = body["photo"]
         .as_str()
         .and_then(|s| s.split_once(";base64,"))
@@ -289,8 +355,8 @@ pub async fn delete_photo(
     Path((id, photo)): Path<(i64, i64)>,
 ) -> ApiResult<Json<Value>> {
     guard(&state, &user).await?;
-    load(&state, user.id, id).await?;
-    sqlx::query("DELETE FROM link_files WHERE id = $1 AND project_id = $2").bind(photo).bind(id).execute(&state.db).await?;
+    photos_locked(&load(&state, user.id, id).await?)?;
+    sqlx::query("DELETE FROM link_files WHERE id = $1 AND project_id = $2 AND origin <> 'ai'").bind(photo).bind(id).execute(&state.db).await?;
     view(&state, user.id, id).await
 }
 
@@ -325,7 +391,7 @@ pub async fn write_script(State(state): State<AppState>, CurrentUser(user): Curr
         return Err(AppError::unavailable("Penulis naskah belum siap. Coba lagi nanti."));
     }
     let p = load(&state, user.id, id).await?;
-    if p.status == "writing" {
+    if p.status != "draft" {
         return view(&state, user.id, id).await;
     }
     if clip(&p.product["title"], 300).is_empty() {

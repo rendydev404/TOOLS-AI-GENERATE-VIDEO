@@ -50,11 +50,28 @@ RUN ./configure --prefix=/opt/ffmpeg \
       --enable-filter=format,aformat,null,anull,scale,crop,pad,hflip,vflip,eq,hue,boxblur,zoompan,loop,setpts,asetpts,fps,setsar,tpad,trim,atrim,settb,xfade,concat,acrossfade,overlay,colorchannelmixer,drawtext,ass,chromakey,fade,afade,anullsrc,color,atempo,volume,apad,adelay,amix,alimiter,asplit,sidechaincompress,aresample,testsrc2,sine,drawbox,split,lut2,gblur,maskedmerge \
     && make -j"$(nproc)" && make install && strip /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe
 
-# 4) Runtime kecil. ffmpeg (di atas) dipakai fitur edit video MCP; font Montserrat (OFL) untuk teks & subtitle.
+# 4) Pengenal suara whisper.cpp + model "small" (±190 MB): mengecek ucapan dan menempatkan subtitle video dari link
+#    (backend/src/speech.rs). Versi dan modelnya dikunci, jadi lapisannya hanya diunduh VPS sekali.
+FROM debian:bookworm-slim AS whisper
+ARG WHISPER_COMMIT=4979e04f5dcaccb36057e059bbaed8a2f5288315
+ARG MODEL_SHA256=ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git build-essential cmake \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL --retry 5 -o /model.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin \
+    && echo "${MODEL_SHA256}  /model.bin" | sha256sum -c -
+RUN git clone -q --depth 1 -b v1.8.2 https://github.com/ggml-org/whisper.cpp /src \
+    && test "$(git -C /src rev-parse HEAD)" = "$WHISPER_COMMIT" \
+    && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+         -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
+    && cmake --build /build -j"$(nproc)" --target whisper-cli && strip /build/bin/whisper-cli
+
+# 5) Runtime kecil. ffmpeg (di atas) dipakai fitur edit video MCP; font Montserrat (OFL) untuk teks & subtitle.
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
       libx264-164 libass9 libfreetype6 libfontconfig1 libfribidi0 libharfbuzz0b \
     && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc
+COPY --from=whisper --chmod=644 /model.bin /opt/whisper/model.bin
+COPY --from=whisper /build/bin/whisper-cli /usr/local/bin/
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 RUN for f in drawtext ass xfade chromakey sidechaincompress zoompan lut2 gblur maskedmerge; do ffmpeg -hide_banner -filters 2>/dev/null | grep -qw "$f" || { echo "filter $f tidak ada"; exit 1; }; done
 WORKDIR /app

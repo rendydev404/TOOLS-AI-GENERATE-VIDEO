@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Coins,
   ImageIcon,
+  Link2,
   LogOut,
   PenLine,
   Plus,
@@ -36,6 +37,7 @@ import {
   type PaymentMethod,
   type SessionUser,
 } from '@/lib/session';
+import { useLinkVideoVisible } from '@/lib/linkVideo';
 import { trackMeta, trackPurchaseOnce } from '@/lib/metaPixel';
 
 interface Order {
@@ -213,15 +215,20 @@ function PaymentMethods({ methods }: { methods: PaymentMethod[] }) {
 
 /** Arti 1 kredit, supaya pengguna langsung paham kredit dipakai untuk apa dan apa yang gratis. */
 function CreditGuide({ sceneCredits, photoCredits, layout }: { sceneCredits: number; photoCredits: number; layout: 'list' | 'grid' }) {
-  const items = [
+  const { config } = useSession();
+  const linkVisible = useLinkVideoVisible();
+  const items: { icon: typeof Coins; label: string; sub: string; value: string; free?: boolean }[] = [
     { icon: Clapperboard, label: 'Video AI', sub: '5–8 detik per video', value: `${sceneCredits} kredit` },
+    ...(linkVisible
+      ? [{ icon: Link2, label: 'Video dari link produk', sub: 'foto, video, dan subtitle', value: `${config?.linkVideoCredits ?? 5} kredit` }]
+      : []),
     { icon: ImageIcon, label: 'Foto produk ala studio', sub: 'dari foto produkmu', value: `${photoCredits} kredit` },
     { icon: PenLine, label: 'Naskah & prompt jualan', sub: 'tanpa batas', value: 'Gratis', free: true },
     { icon: RotateCcw, label: 'Generate gagal', sub: 'kredit dikembalikan otomatis', value: 'Balik', free: true },
   ];
   if (layout === 'grid') {
     return (
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${items.length > 4 ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
         {items.map((it) => (
           <div key={it.label} className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
             <span className="grid size-9 place-items-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
@@ -257,6 +264,8 @@ function BalanceCard({ user, sceneCredits, photoCredits }: { user: SessionUser; 
   const c = user.credits;
   const videos = Math.floor(c.video / Math.max(1, sceneCredits));
   const photos = Math.floor(c.image / Math.max(1, photoCredits));
+  const { config } = useSession();
+  const linkVideos = useLinkVideoVisible() ? Math.floor(c.video / (config?.linkVideoCredits ?? 5)) : 0;
   const toPackages = () => document.getElementById('paket')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <section className="grid overflow-hidden rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] md:grid-cols-[1.1fr_1fr]">
@@ -271,7 +280,8 @@ function BalanceCard({ user, sceneCredits, photoCredits }: { user: SessionUser; 
         <div className="mt-2.5 text-[14px] text-[var(--text-secondary)]">
           {c.balance > 0 ? (
             <>
-              Cukup untuk <b className="font-medium text-[var(--text-primary)]">{videos} video AI</b> atau {photos} foto produk
+              Cukup untuk <b className="font-medium text-[var(--text-primary)]">{videos} video AI</b>
+              {linkVideos > 0 && `, ${linkVideos} video dari link,`} atau {photos} foto produk
             </>
           ) : (
             'Kreditmu habis. Tambah kredit untuk lanjut bikin video.'
