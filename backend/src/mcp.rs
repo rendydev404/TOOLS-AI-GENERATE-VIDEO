@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_WAIT_SECS: u64 = 45;
 const MAX_REFS: usize = 5;
-const REF_MAX_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const REF_MAX_BYTES: usize = 4 * 1024 * 1024;
 
 const INSTRUCTIONS: &str = "Video Jualan makes short AI videos for the Indonesian market and charges the user's Video Jualan credits: 1 credit per video, refunded automatically if generation fails.
 
@@ -996,15 +996,32 @@ fn is_public_ip(ip: IpAddr) -> bool {
     }
 }
 
-/// GET ke link publik dengan pengaman SSRF: hanya http(s), IP publik, DNS yang sudah dicek dipakai langsung untuk
-/// koneksi (tidak bisa diganti di tengah jalan), dan pengalihan dicek ulang (maks 3).
+/// Aturan tambahan untuk `guarded_get`.
+pub(crate) struct GetRules {
+    pub user_agent: &'static str,
+    /// Dicek di alamat awal dan setiap pengalihan.
+    pub allow_host: fn(&str) -> bool,
+    pub max_redirects: usize,
+    pub timeout: Duration,
+}
+
 pub(crate) async fn safe_get(raw: &str) -> Result<reqwest::Response, String> {
+    let rules = GetRules { user_agent: "VideoJualan-MCP/1.0", allow_host: |_| true, max_redirects: 3, timeout: Duration::from_secs(120) };
+    guarded_get(raw, &rules).await
+}
+
+/// GET ke link publik dengan pengaman SSRF: hanya http(s), IP publik, DNS yang sudah dicek dipakai langsung untuk
+/// koneksi (tidak bisa diganti di tengah jalan), dan setiap pengalihan dicek ulang.
+pub(crate) async fn guarded_get(raw: &str, rules: &GetRules) -> Result<reqwest::Response, String> {
     let mut url = reqwest::Url::parse(raw.trim()).map_err(|_| "link tidak valid.".to_string())?;
-    for _ in 0..4 {
+    for _ in 0..=rules.max_redirects {
         if !matches!(url.scheme(), "https" | "http") {
             return Err("link harus diawali https://".into());
         }
         let host = url.host_str().ok_or("link tidak valid.")?.to_string();
+        if !(rules.allow_host)(&host) {
+            return Err("alamat tidak diizinkan.".into());
+        }
         let port = url.port_or_known_default().unwrap_or(443);
         let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.trim_matches(['[', ']']), port))
             .await
@@ -1014,14 +1031,19 @@ pub(crate) async fn safe_get(raw: &str) -> Result<reqwest::Response, String> {
             return Err("alamat file tidak diizinkan.".into());
         }
         let client = reqwest::Client::builder()
-            .user_agent("VideoJualan-MCP/1.0")
+            .user_agent(rules.user_agent)
             .redirect(reqwest::redirect::Policy::none())
             .resolve_to_addrs(&host, &addrs)
             .connect_timeout(Duration::from_secs(8))
-            .timeout(Duration::from_secs(120))
+            .timeout(rules.timeout)
             .build()
             .map_err(|_| "gagal menyiapkan unduhan.".to_string())?;
-        let res = client.get(url.clone()).send().await.map_err(|_| "file tidak bisa diunduh.".to_string())?;
+        let res = client
+            .get(url.clone())
+            .header(header::ACCEPT_LANGUAGE, "id-ID,id;q=0.9,en;q=0.8")
+            .header(header::ACCEPT_ENCODING, "identity")
+            .send()
+            .await.map_err(|_| "file tidak bisa diunduh.".to_string())?;
         if res.status().is_redirection() {
             let next = res.headers().get(header::LOCATION).and_then(|v| v.to_str().ok()).ok_or("file tidak bisa diunduh.")?;
             url = url.join(next).map_err(|_| "file tidak bisa diunduh.".to_string())?;
@@ -1040,6 +1062,12 @@ async fn fetch_reference(raw: &str) -> Result<String, String> {
     if raw.starts_with("data:") {
         return Ok(raw.to_string());
     }
+    let (mime, buf) = fetch_image(raw).await?;
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&buf)))
+}
+
+/// Unduh gambar (maks 4 MB) dari link publik → (mime, isi). Jenisnya dicek dari isi file, bukan dari header.
+pub(crate) async fn fetch_image(raw: &str) -> Result<(&'static str, Vec<u8>), String> {
     let mut res = safe_get(raw).await?;
     if res.content_length().is_some_and(|n| n as usize > REF_MAX_BYTES) {
         return Err("gambar terlalu besar (maks 4 MB).".into());
@@ -1052,7 +1080,7 @@ async fn fetch_reference(raw: &str) -> Result<String, String> {
         buf.extend_from_slice(&chunk);
     }
     let mime = nexabot::sniff_image(&buf).ok_or("link bukan file gambar langsung (JPG/PNG/WEBP). Pakai link yang langsung membuka gambarnya.")?;
-    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&buf)))
+    Ok((mime, buf))
 }
 
 // ---------------------------------------------------------------- Tautan tonton/unduh (/v/{token})

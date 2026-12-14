@@ -75,15 +75,20 @@ impl DirectorHandle {
 }
 
 /// Panggil gateway LLM (format OpenAI chat completions). Mengembalikan isi teks jawaban.
-async fn call_llm(state: &AppState, system: &str, user: &str) -> Result<String, String> {
+/// `json_only` = minta jawaban berupa objek JSON (didukung 9Router).
+pub(crate) async fn call_llm(state: &AppState, system: &str, user: &str, temperature: f64, json_only: bool) -> Result<String, String> {
     let llm = state.cfg.llm.clone().ok_or("no_gateway")?;
-    let mut req = state.http.post(&llm.endpoint).timeout(Duration::from_millis(llm.timeout_ms)).json(&json!({
+    let mut body = json!({
         "model": llm.model,
         // 9Router membalas dalam bentuk stream (SSE) bila tidak diminta lain; kita butuh satu JSON utuh.
         "stream": false,
-        "temperature": 0.55,
+        "temperature": temperature,
         "messages": [{ "role": "system", "content": system }, { "role": "user", "content": user }],
-    }));
+    });
+    if json_only {
+        body["response_format"] = json!({ "type": "json_object" });
+    }
+    let mut req = state.http.post(&llm.endpoint).timeout(Duration::from_millis(llm.timeout_ms)).json(&body);
     if !llm.api_key.is_empty() {
         req = req.bearer_auth(&llm.api_key);
     }
@@ -118,7 +123,7 @@ pub async fn enrich(State(state): State<AppState>, CurrentUser(user): CurrentUse
     }
     let system = prepared["system"].as_str().unwrap_or_default();
     let user_prompt = prepared["user"].as_str().unwrap_or_default();
-    let raw = match call_llm(&state, system, user_prompt).await {
+    let raw = match call_llm(&state, system, user_prompt, 0.55, false).await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = %e, "LLM enrich gagal, pakai paket offline");
@@ -143,7 +148,7 @@ pub async fn variation(State(state): State<AppState>, CurrentUser(user): Current
     if state.cfg.llm.is_none() {
         return Ok(Json(json!({ "scene": offline, "source": "offline" })));
     }
-    let raw = match call_llm(&state, prepared["system"].as_str().unwrap_or_default(), prepared["user"].as_str().unwrap_or_default()).await {
+    let raw = match call_llm(&state, prepared["system"].as_str().unwrap_or_default(), prepared["user"].as_str().unwrap_or_default(), 0.55, false).await {
         Ok(r) => r,
         Err(_) => return Ok(Json(json!({ "scene": offline, "source": "offline" }))),
     };

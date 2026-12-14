@@ -51,6 +51,7 @@ jobs:
       - name: Self-test edit video (ffmpeg di image mendukung semua filter)
         run: |
           docker run --rm studioflow:ci /app/ugc-server --selftest-edit
+          docker run --rm studioflow:ci /app/ugc-server --selftest-link
           docker image inspect studioflow:ci --format 'Ukuran image: {{.Size}} byte'
           docker history studioflow:ci --format '{{.Size}}\t{{.CreatedBy}}' | head -12
 
@@ -80,6 +81,23 @@ jobs:
           echo "/masuk -> HTTP $LOGIN_CODE"
           [ "$LOGIN_CODE" = "200" ] || { dump; exit 1; }
           docker rm -f smoke smoke-db
+
+      # Uji API video dari link dengan database & penulis naskah tiruan. Hanya di cabang ci/**, jadi tidak memperlambat deploy.
+      - name: Uji API video dari link produk
+        if: startsWith(github.ref, 'refs/heads/ci/')
+        run: |
+          set -euo pipefail
+          export UJI_EMAIL=uji@contoh.test UJI_PASSWORD="Uji-$(openssl rand -hex 8)"
+          docker network create uji-net
+          docker run -d --name uji-db --network uji-net -e POSTGRES_USER=ugc -e POSTGRES_PASSWORD=ugc -e POSTGRES_DB=ugc postgres:17-alpine
+          for i in $(seq 1 60); do docker exec uji-db pg_isready -h 127.0.0.1 -U ugc -d ugc && break; sleep 1; done
+          docker run -d --name uji --network uji-net -p 8787:8787 --add-host host.docker.internal:host-gateway \
+            -e DATABASE_URL=postgres://ugc:ugc@uji-db:5432/ugc -e APP_URL=http://127.0.0.1:8787 \
+            -e ADMIN_EMAILS="$UJI_EMAIL" -e ADMIN_INITIAL_PASSWORD="$UJI_PASSWORD" \
+            -e AI_BASE_URL=http://host.docker.internal:9999/v1 -e AI_MODEL=uji studioflow:ci
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/api/health >/dev/null && break; sleep 1; done
+          node scripts/uji-link.mjs || { docker logs uji 2>&1 | tail -60; exit 1; }
+          docker rm -f uji uji-db
 
       - name: Push Docker image to GHCR
         if: github.ref == 'refs/heads/main'

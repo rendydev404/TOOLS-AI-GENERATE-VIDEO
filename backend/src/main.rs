@@ -11,6 +11,7 @@ mod error;
 mod files;
 mod generate;
 mod google;
+mod link_video;
 mod mail;
 mod mcp;
 mod member;
@@ -126,6 +127,12 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/generate/image", post(generate::generate_image).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/api/generate/jobs/{engine}/{id}", get(generate::job_status))
         .route("/api/generate/jobs/{engine}/{id}/file", get(generate::job_file))
+        // Video dari link produk
+        .route("/api/link/projects", post(link_video::create))
+        .route("/api/link/projects/{id}", get(link_video::get).patch(link_video::update))
+        .route("/api/link/projects/{id}/photos", post(link_video::add_photo).layer(DefaultBodyLimit::max(link_video::UPLOAD_LIMIT)))
+        .route("/api/link/projects/{id}/photos/{photo}", get(link_video::photo).delete(link_video::delete_photo))
+        .route("/api/link/projects/{id}/script", post(link_video::write_script).put(link_video::save_script))
         // AI agent (ChatGPT, Claude, …) lewat MCP + OAuth 2.1. Pengguna cukup menempel {APP_URL}/mcp.
         .route("/mcp", get(mcp::handle_get).post(mcp::handle_post).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/v/{token}", get(mcp::shared_video))
@@ -153,6 +160,7 @@ async fn cleanup_loop(db: sqlx::PgPool) {
             "DELETE FROM password_resets WHERE expires_at < now() - interval '1 day'",
             "UPDATE orders SET status = 'expired', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day'",
             notify::CLEANUP_QUERY,
+            link_video::CLEANUP_QUERY,
         ]
         .into_iter()
         .chain(oauth::CLEANUP_QUERIES)
@@ -192,6 +200,12 @@ async fn connect_db(url: &str) -> anyhow::Result<sqlx::PgPool> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Dipakai CI: mesin baca link & naskah berjalan di QuickJS, tanpa database.
+    if std::env::args().any(|a| a == "--selftest-link") {
+        let msg = link_video::selftest().await.map_err(|e| anyhow::anyhow!("selftest link gagal: {e}"))?;
+        println!("{msg}");
+        return Ok(());
+    }
     // Dipakai CI: pastikan ffmpeg di image mendukung semua filter edit video, tanpa database.
     if std::env::args().any(|a| a == "--selftest-edit") {
         let wm = async {
@@ -269,6 +283,7 @@ async fn main() -> anyhow::Result<()> {
     }
     // Render edit yang terputus karena restart/deploy: kredit dikembalikan.
     edit::recover(&state).await;
+    link_video::recover(&state.db).await;
     tokio::spawn(async { edit::available().await });
     tokio::spawn(edit::cache_janitor());
     tokio::spawn(cleanup_loop(db));

@@ -3,6 +3,9 @@
 // Hasil: { ok: true, ...data } atau { ok: false, error } (pesan Bahasa Indonesia, aman ditampilkan).
 // Dibundel oleh scripts/build-core.mjs menjadi backend/js/director-core.js (IIFE, global `UgcCore`).
 import { finishEnrich, finishVariation, prepareEnrich, prepareVariation } from './llm-director';
+import { pageNote, readProductPage } from './link/page-reader';
+import { parseProductLink } from './link/product-url';
+import { finalizeScript, prepareScript, reviewScript } from './link/script-writer';
 
 function wrap<T>(fn: () => T): string {
   try {
@@ -37,5 +40,39 @@ export function finishVariationJson(input: string): string {
   return wrap(() => {
     const { scene, bible, answers, offline, raw } = JSON.parse(input);
     return finishVariation(scene, bible, answers, offline, String(raw || ''));
+  });
+}
+
+// ---------------------------------------------------------------- Video dari link produk (backend/src/link_video.rs)
+
+/** { link } -> { url, marketplace } */
+export function parseLinkJson(input: string): string {
+  return wrap(() => parseProductLink(String(JSON.parse(input).link || '')));
+}
+
+/** { html, url } -> data produk + `note` (pesan untuk pengguna bila ada yang tidak terbaca). */
+export function readLinkPageJson(input: string): string {
+  return wrap(() => {
+    const { html, url } = JSON.parse(input);
+    const page = readProductPage(String(html || ''), String(url || ''));
+    return { ...page, note: pageNote(page, String(url || '')) };
+  });
+}
+
+export function prepareLinkScriptJson(input: string): string {
+  return wrap(() => ({ plan: prepareScript(JSON.parse(input)) }));
+}
+
+export function reviewLinkScriptJson(input: string): string {
+  return wrap(() => {
+    const { raw, plan } = JSON.parse(input);
+    return reviewScript(String(raw || ''), plan);
+  });
+}
+
+export function finalizeLinkScriptJson(input: string): string {
+  return wrap(() => {
+    const { candidate, plan } = JSON.parse(input);
+    return { script: finalizeScript(candidate, plan) };
   });
 }
