@@ -1,5 +1,7 @@
 // Cek ucapan video terhadap naskah, SALINAN dari Office AI (src/core/domain/entities/speech-quality.ts) supaya ukuran
-// lolos dan titik potongnya sama. Ubah di sini hanya bila Office AI ikut diubah. Dijalankan di QuickJS.
+// lolosnya sama. Ubah di sini hanya bila Office AI ikut diubah. Dijalankan di QuickJS.
+// Yang berbeda: titik potong (findEnding). Waktu kata dari whisper.cpp bisa berakhir 0,4 detik terlalu cepat, sehingga
+// "sekarang" terpotong di tengah kata (14 Des 2026); di sini akhirnya diambil dari suara aslinya.
 import { mentionsCheap, spokenSentences, type VideoScript } from './video-rules';
 
 const SATUAN = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
@@ -38,6 +40,8 @@ export interface SpeechCheck {
   cutAt: number | null;
   /** Panjang video setelah dipotong. */
   finalSeconds: number;
+  /** Detik suara kalimat penutup benar-benar berhenti. */
+  voiceEnd: number;
   /** Makin kecil makin baik (0 = lolos). */
   score: number;
   /** Semua kata yang terdengar (untuk ditelusuri bila keputusan cek dipertanyakan). */
@@ -62,12 +66,16 @@ function minimumSeconds(targetSeconds: number): number {
 const SHORT_VIDEO_PREFIX = "Video hanya ";
 
 /** Kata terakhir penutup yang selesai sedekat ini dengan ujung video kemungkinan terpotong. */
-const END_GUARD_SECONDS = 0.12;
+const END_GUARD_SECONDS = 0.25;
 /**
  * Sisa waktu setelah kata terakhir. Video SELALU dipotong di sini: di detik-detik diam setelah penutup
  * model video suka menambahkan layar "Subscribe"/end screen ala YouTube (12 Des 2026).
  */
-const TAIL_SECONDS = 0.4;
+const TAIL_SECONDS = 0.5;
+/** Cadangan bila heningnya tidak terukur (suara latar ramai): perkiraan akhir kata meleset sampai ±0,4 dtk. */
+const BLIND_TAIL_SECONDS = 0.9;
+/** Hening yang mulai lebih jauh dari ini setelah perkiraan akhir kata bukan lagi ujung kata itu. */
+const MAX_LATE_SECONDS = 0.8;
 /** Kalimat dianggap terucap bila minimal sekian bagian katanya cocok. */
 const MIN_SENTENCE_COVERAGE = 0.6;
 /**
@@ -266,6 +274,36 @@ function align(script: string[], spoken: string[]): Op[] {
   return ops.reverse();
 }
 
+/** Bagian hening di suara video [mulai, selesai], diukur server (backend/src/speech.rs). */
+export type QuietSpan = [number, number];
+
+/**
+ * Kapan kalimat penutup benar-benar selesai terdengar, dan di mana video dipotong. Kata terakhir dari transkripsi hanya
+ * penunjuk tempat; ujungnya adalah hening pertama setelahnya, jadi suara tidak pernah dipotong di tengah kata.
+ */
+function findEnding(last: Token, next: Token | undefined, sourceSeconds: number, quiet: QuietSpan[]) {
+  const whole = (voiceEnd: number, clipped: boolean) => ({ voiceEnd, cutAt: null, clipped, runsOn: false });
+  const after = (voiceEnd: number, tail: number) =>
+    sourceSeconds - voiceEnd > tail + 0.05
+      ? { voiceEnd, cutAt: voiceEnd + tail, clipped: false, runsOn: false }
+      : whole(voiceEnd, false);
+  const span = quiet.find(([from, to]) => from > last.start + 0.1 && to > last.end - 0.1);
+  const near = span && span[0] - last.end <= MAX_LATE_SECONDS ? span : undefined;
+
+  if (next && !(near && near[0] <= next.start + 0.25)) {
+    // Kata tambahan menempel tanpa jeda: potong di antaranya, dan laporkan supaya videonya diulang.
+    const cutAt = Math.max(last.end, Math.min(last.end + 0.12, (last.end + next.start) / 2));
+    return { voiceEnd: cutAt, cutAt, clipped: false, runsOn: quiet.length > 0 };
+  }
+  if (near) {
+    const [from, to] = near;
+    return next ? after(from, Math.min(TAIL_SECONDS, to - from - 0.04)) : after(from, TAIL_SECONDS);
+  }
+  // Tidak ada hening sampai video habis: kalimatnya kemungkinan belum selesai.
+  if (sourceSeconds - last.end < (quiet.length ? TAIL_SECONDS + 0.1 : END_GUARD_SECONDS)) return whole(sourceSeconds, true);
+  return after(last.end, BLIND_TAIL_SECONDS);
+}
+
 const fmt = (seconds: number) => seconds.toFixed(1).replace(".", ",");
 const quote = (text: string) => `“${text.length > 70 ? `${text.slice(0, 67)}…` : text}”`;
 
@@ -282,6 +320,7 @@ export function checkSpeech(
   targetSeconds: number,
   /** Nama produk: kata merek ("Kahf", "Oil") wajar kurang yakin ditranskripsi, tidak dihitung belibet. */
   productName = "",
+  quiet: QuietSpan[] = [],
 ): SpeechCheck {
   const sentences = spokenSentences(script);
   const issues: string[] = [];
@@ -294,6 +333,7 @@ export function checkSpeech(
       issues: ["Presenter tidak terdengar berbicara."],
       cutAt: null,
       finalSeconds: sourceSeconds,
+      voiceEnd: sourceSeconds,
       score: 50,
       heard: "",
     };
@@ -302,21 +342,19 @@ export function checkSpeech(
   // 1. Penutup & titik potong
   const finalIndex = findFinalLineEnd(tokens, sentences.at(-1) ?? "");
   const lastIndex = finalIndex >= 0 ? finalIndex : tokens.length - 1;
-  const lastEnd = tokens[lastIndex].end;
+  const ending = findEnding(tokens[lastIndex], tokens[lastIndex + 1], sourceSeconds, quiet);
   if (finalIndex < 0) {
     issues.push(`Kalimat penutup tidak terdengar utuh: ${quote(sentences.at(-1) ?? "")}`);
     score += 4;
-  } else if (lastEnd >= sourceSeconds - END_GUARD_SECONDS) {
+  } else if (ending.clipped) {
     issues.push("Kalimat penutup mepet di ujung video (kemungkinan terpotong).");
     score += 4;
   }
-  const after = tokens.slice(lastIndex + 1);
-  const next = after[0];
-  const cutAt = next
-    ? Math.max(lastEnd, Math.min(lastEnd + 0.12, (lastEnd + next.start) / 2))
-    : sourceSeconds - lastEnd > TAIL_SECONDS + 0.05
-      ? lastEnd + TAIL_SECONDS
-      : null;
+  if (ending.runsOn) {
+    issues.push("Presenter menambah kata setelah kalimat penutup.");
+    score += 2;
+  }
+  const { cutAt, voiceEnd } = ending;
   const finalSeconds = cutAt ?? sourceSeconds;
 
   // 2. Cocokkan naskah dengan ucapan sampai penutup
@@ -419,6 +457,7 @@ export function checkSpeech(
     issues,
     cutAt,
     finalSeconds,
+    voiceEnd,
     score: Math.round(score * 10) / 10,
     heard: tokens.map((t) => t.text).join(" "),
   };

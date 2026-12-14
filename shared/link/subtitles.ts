@@ -40,9 +40,10 @@ const key = (text: string) =>
 /**
  * Susun subtitle dari naskah + waktu kata hasil transkripsi video. Teks selalu dari naskah agar ejaan
  * (merek, "keranjang kuning") benar walau transkripsi salah dengar; kata yang tidak terdengar diberi
- * waktu di antara tetangganya. Kata setelah `endSeconds` (video dipotong) dibuang.
+ * waktu di antara tetangganya. Kata setelah `endSeconds` (video dipotong) dibuang. Potongan terakhir bertahan sampai
+ * suaranya benar-benar selesai (`voiceEnd`).
  */
-export function buildSubtitleCues(words: SpokenWord[], script: VideoScript, endSeconds: number): SubtitleCue[] {
+export function buildSubtitleCues(words: SpokenWord[], script: VideoScript, endSeconds: number, voiceEnd = 0): SubtitleCue[] {
   const heard = words.map((w) => ({ key: key(w.word), start: w.start, end: w.end })).filter((w) => w.key);
   const scriptWords: { text: string; key: string; sentenceEnd: boolean; comma: boolean }[] = [];
   for (const sentence of spokenSentences(script)) {
@@ -122,7 +123,8 @@ export function buildSubtitleCues(words: SpokenWord[], script: VideoScript, endS
   // Tahan tiap potongan sebentar, tanpa menabrak potongan berikutnya atau ujung video.
   return cues.map((cue, i) => {
     const limit = i + 1 < cues.length ? cues[i + 1].start : endSeconds;
-    return { ...cue, end: Math.max(cue.end, Math.min(cue.end + HOLD_SECONDS, limit)) };
+    const spoken = i + 1 < cues.length ? cue.end : Math.max(cue.end, voiceEnd);
+    return { ...cue, end: Math.max(cue.end, Math.min(spoken + HOLD_SECONDS, limit)) };
   });
 }
 

@@ -1,7 +1,7 @@
 // Langkah setelah naskah disetujui: rencana foto & video, lalu cek ucapan, titik potong, dan subtitle.
 // Dipanggil server (backend/src/link_render.rs) lewat director-core. Urutannya sama dengan Office AI.
 import { resolveSettings, type LinkSettings } from './script-writer';
-import { checkSpeech } from './speech-check';
+import { checkSpeech, type QuietSpan } from './speech-check';
 import { buildAss, buildSubtitleCues } from './subtitles';
 import { readTranscript, type WhisperJson } from './transcript';
 import { buildVideoPrompt, effectiveDuration, MODEST_IMAGE_RULE, modestScene, type VideoScript } from './video-rules';
@@ -37,35 +37,41 @@ export interface FinishInput {
   transcript: WhisperJson | null;
   /** Awal diam di ujung video (detik); null = berakhir dengan suara. */
   silenceStart: number | null;
+  /** Bagian hening di suaranya, untuk menemukan ujung kalimat penutup. */
+  quiet?: QuietSpan[];
 }
 
 export interface FinishPlan {
   /** Potong di detik ini; null = dipakai utuh. */
   cutAt: number | null;
   seconds: number;
+  /** Detik suara kalimat penutup berhenti (untuk log); null = tidak dicek. */
+  voiceEnd: number | null;
   /** Berkas subtitle ASS; null = tanpa subtitle. */
   ass: string | null;
   quality: { checked: boolean; passed: boolean; silent: boolean; issues: string[]; score: number; heard: string };
 }
 
-export function finishVideo({ script, settings, title, seconds, transcript, silenceStart }: FinishInput): FinishPlan {
+export function finishVideo({ script, settings, title, seconds, transcript, silenceStart, quiet = [] }: FinishInput): FinishPlan {
   if (!transcript) {
     // Transkripsi tidak tersedia: setidaknya buang diam di akhir video.
     const cutAt = silenceStart !== null && seconds - silenceStart > 0.45 ? silenceStart + 0.3 : null;
     return {
       cutAt,
       seconds: cutAt ?? seconds,
+      voiceEnd: null,
       ass: null,
       quality: { checked: false, passed: false, silent: false, issues: [], score: 99, heard: '' },
     };
   }
   const words = readTranscript(transcript);
   const target = effectiveDuration(script, resolveSettings(settings, script.presenter));
-  const check = checkSpeech(words, script, seconds, target, title);
-  const cues = buildSubtitleCues(words, script, check.finalSeconds);
+  const check = checkSpeech(words, script, seconds, target, title, quiet);
+  const cues = buildSubtitleCues(words, script, check.finalSeconds, check.voiceEnd);
   return {
     cutAt: check.cutAt,
     seconds: check.finalSeconds,
+    voiceEnd: check.voiceEnd,
     ass: cues.length ? buildAss(cues) : null,
     quality: { checked: true, passed: check.passed, silent: !check.heard, issues: check.issues, score: check.score, heard: check.heard },
   };

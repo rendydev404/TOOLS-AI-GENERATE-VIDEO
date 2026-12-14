@@ -94,6 +94,37 @@ describe('penyelesaian video', () => {
     expect(r.ass).toContain('SABUN');
   });
 
+  // Perkiraan akhir kata dari pengenal suara bisa 0,3-0,4 detik terlalu cepat: di video koko (14 Des 2026) videonya
+  // dipotong saat presenter masih mengucapkan "sekarang".
+  const guess = 0.3 + all.split(' ').length * 0.32;
+  const finish = (quiet: [number, number][], extra = {}) => finishVideo({ ...base, transcript: speak(all), quiet, ...extra });
+
+  it('dipotong setelah suaranya benar-benar habis, bukan di perkiraan akhir kata', () => {
+    const r = finish([[4, 4.3], [guess + 0.4, 13]]);
+    expect(r.voiceEnd).toBeCloseTo(guess + 0.4);
+    expect(r.cutAt).toBeCloseTo(guess + 0.9);
+    expect(r.quality.passed).toBe(true);
+    const lines = r.ass!.trim().split('\n');
+    const [m, s] = lines[lines.length - 1].split(',')[2].split(':').slice(1).map(Number);
+    expect(m * 60 + s).toBeGreaterThan(guess + 0.4); // subtitle terakhir bertahan sampai suaranya habis
+  });
+
+  it('suara latar ramai, hening tidak terukur: sisanya dibuat lebih panjang', () => {
+    expect(finish([]).cutAt).toBeCloseTo(guess + 0.9);
+  });
+
+  it('suara masih berjalan saat video habis: tidak lolos, dan tidak dipotong lagi', () => {
+    const r = finish([[4, 4.3]], { seconds: guess + 0.35 });
+    expect(r.cutAt).toBeNull();
+    expect(r.quality.issues.join()).toContain('terpotong');
+  });
+
+  it('kalimat tambahan setelah penutup: dipotong di jedanya, sebelum kata berikutnya', () => {
+    const r = finishVideo({ ...base, seconds: 15, transcript: speak(`${all} terima kasih semuanya`), quiet: [[guess - 0.05, guess + 0.25], [14, 15]] });
+    expect(r.cutAt).toBeGreaterThan(guess - 0.05);
+    expect(r.cutAt).toBeLessThan(guess + 0.25);
+  });
+
   it('kalimat penutup hilang: tidak lolos dan masalahnya disebutkan', () => {
     const r = finishVideo({ ...base, transcript: speak(`${script.hook} ${script.voiceover}`) });
     expect(r.quality.passed).toBe(false);

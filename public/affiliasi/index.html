@@ -194,6 +194,35 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 .p4 .capt .btn{margin-top:14px;min-height:46px;font-size:15px;padding:0 20px}
 .p4 .sunting{margin-top:16px;font-size:15px;font-weight:700;color:var(--merah)}
 
+/* modal dan komisi */
+.untung{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);border-radius:36px;overflow:hidden;background:var(--abu)}
+.untung>div{padding:clamp(26px,4vw,52px)}
+.untung .atur{display:grid;gap:34px;align-content:center}
+.untung label{display:block;font-weight:700;font-size:17px}
+.untung .uang{display:flex;align-items:center;gap:10px;margin-top:10px;padding:0 22px;border:1px solid #C9C9C9;border-radius:20px;background:#fff;font-weight:800;font-size:30px;letter-spacing:-.035em}
+.untung .uang:focus-within{border-color:var(--merah);box-shadow:0 0 0 2px var(--merah)}
+.untung .uang span{font-size:18px;letter-spacing:0;color:var(--mut)}
+.untung .uang input{flex:1;height:66px;padding:0;border:0;background:transparent;letter-spacing:inherit;outline:0}
+.untung .cepat{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.untung .cepat button{min-height:44px;padding:0 16px;border:1px solid #C9C9C9;border-radius:999px;background:#fff;font-weight:600;font-size:15px;transition:background .2s,color .2s,border-color .2s}
+.untung .cepat button:hover{border-color:var(--ink)}
+.untung .cepat [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.untung .judul{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.untung .judul output{font-weight:800;font-size:30px;line-height:1.1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.untung [type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:6px 0 0;background:linear-gradient(var(--merah) 0 0) 0 50%/calc(16px + (100% - 32px)*var(--p,.1)) 10px no-repeat,linear-gradient(#D2D2D2 0 0) 0 50%/100% 10px no-repeat;border-radius:22px;cursor:pointer;touch-action:pan-y}
+.untung [type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;border:8px solid #fff;border-radius:50%;background:var(--merah);box-shadow:0 3px 12px rgba(45,0,0,.4)}
+.untung [type=range]::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border:8px solid #fff;border-radius:50%;background:var(--merah);box-shadow:0 3px 12px rgba(45,0,0,.4)}
+.untung .jawab{display:flex;flex-direction:column;justify-content:space-between;gap:38px;background:radial-gradient(120% 90% at 80% 0,#F81414 0,var(--merah) 62%);color:#fff}
+.untung .banding{display:grid;gap:22px;margin:0}
+.untung .banding div{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px 14px}
+.untung dt{font-weight:600;font-size:16.5px;line-height:1.35}.untung dt small{display:block;font-size:14px;font-weight:500;color:#FFE0E0}
+.untung dd{margin:0;font-weight:800;font-size:26px;line-height:1.2;letter-spacing:-.035em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.untung .banding i{grid-column:1/-1;height:16px;border-radius:8px;background:rgba(110,0,0,.4);overflow:hidden}
+.untung .banding i::before{content:'';display:block;height:100%;border-radius:8px;background:#fff;width:calc(var(--w,0)*100%);transition:width .5s cubic-bezier(.16,1,.3,1)}
+.untung .banding div:first-child i::before{background:#FF9C90}
+.untung .balik{font-weight:600;font-size:18px;line-height:1.4}
+.untung .balik b{display:block;font-weight:800;font-size:clamp(42px,4.9vw,66px);line-height:1.04;letter-spacing:-.05em;word-spacing:.08em}
+
 /* harga */
 .paket{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:20px;align-items:center}
 .kartu{display:flex;flex-direction:column;background:#fff;border:1px solid var(--garis);border-radius:32px;padding:34px}
@@ -342,6 +371,7 @@ dialog .x svg{width:18px;height:18px}
   .potret{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:22px}.potret>div{grid-column:1/-1;padding:0}
   .isi,.tanya{grid-template-columns:1fr}.isi h2,.tanya h2{position:static}
   .p2,.p3,.p4{gap:30px}
+  .untung{grid-template-columns:1fr}
   .paket{grid-template-columns:1fr;max-width:540px}
   .langkah button{padding-inline:14px;font-size:16px}
   .detik{font-size:64px}.detik small{font-size:15.5px}
@@ -377,6 +407,7 @@ dialog .x svg{width:18px;height:18px}
   .p4>.vid{width:min(100%,300px);margin-inline:auto;order:-1}
   .p2 .foto{grid-template-columns:repeat(4,1fr);gap:8px}.p2 .foto img{border-radius:14px}
   .detik{font-size:68px}.detik small{font-size:17px}.ukur{padding:22px;border-radius:24px}
+  .untung{border-radius:28px}.untung>div{padding:28px 22px}.untung .atur{gap:28px}.untung .jawab{gap:30px}.untung .uang{font-size:27px}.untung .uang input{height:60px}.untung .cepat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.untung .cepat button{padding:0 4px;font-size:14.5px;white-space:nowrap}
   .kartu{padding:28px;border-radius:28px}.kartu.utama{padding:36px 28px}.kartu.utama .rp{font-size:66px}
   .tutup .wrap{grid-template-columns:1fr;gap:34px}.tutup .wrap>div:first-child{padding-bottom:0}.tutup .tumpuk{justify-content:center}
   .tutup .btn{flex:1 1 100%}
@@ -384,6 +415,7 @@ dialog .x svg{width:18px;height:18px}
   .tj summary{font-size:17.5px;gap:12px;min-height:72px}.tj details p{padding-right:8px}
   dialog{padding:28px 22px 22px;border-radius:28px}dialog h2{font-size:27px}
 }
+@media(max-width:360px){.untung>div{padding:26px 16px}.untung .cepat button{font-size:13px}}
 @media(max-width:350px){.atas .logo svg{display:none}}
 @media(max-width:480px){.atas .wrap{gap:8px}.atas .aksi{gap:2px;flex:none}.atas .logo{font-size:19px;gap:7px}.atas .logo svg{width:30px;height:19px}.atas .btn{font-size:14.5px;padding:0 15px;white-space:nowrap}.atas .btn.garis{border-color:transparent;background:none;padding:0 10px}}
 /* ---------- gerak: hanya untuk yang tidak meminta gerakan dikurangi ----------
@@ -718,6 +750,33 @@ dialog .x svg{width:18px;height:18px}
   </div>
 </section>
 
+<section class="sec" id="modal" style="padding-top:0">
+  <div class="wrap">
+    <div class="kepala"><h2>Modalnya berapa, komisinya berapa?</h2><p>Isi harga produk dan persen komisinya. Langsung kelihatan butuh berapa penjualan biar modal satu videonya balik.</p></div>
+    <div class="untung">
+      <div class="atur">
+        <div>
+          <label for="m-harga">Harga produk</label>
+          <div class="uang"><span aria-hidden="true">Rp</span><input id="m-harga" type="text" inputmode="numeric" autocomplete="off" value="100.000"></div>
+          <div class="cepat" role="group" aria-label="Contoh harga"><button type="button" data-harga="50000">Rp50 ribu</button><button type="button" data-harga="100000">Rp100 ribu</button><button type="button" data-harga="250000">Rp250 ribu</button></div>
+        </div>
+        <div>
+          <div class="judul"><label for="m-persen">Komisi affiliasi</label><output id="m-angka" for="m-persen">10%</output></div>
+          <input id="m-persen" type="range" min="1" max="50" value="10" aria-valuetext="10 persen">
+        </div>
+      </div>
+      <div class="jawab">
+        <dl class="banding">
+          <div><dt>Modal 1 video<small>Hitungan paket Laris</small></dt><dd>± Rp5.000</dd><i id="m-batang1" aria-hidden="true" style="--w:.5"></i></div>
+          <div><dt>Komisi 1 penjualan</dt><dd id="m-dapat">Rp10.000</dd><i id="m-batang2" aria-hidden="true" style="--w:1"></i></div>
+        </dl>
+        <p class="balik" role="status"><span id="m-awal">Modal balik setelah</span> <b id="m-kali">1 penjualan</b></p>
+      </div>
+    </div>
+    <p class="catatan">Ini hitungan, bukan janji penghasilan. Satu video belum tentu menghasilkan penjualan. Persen komisi ditentukan penjual, dan hitungan ini belum dipotong biaya marketplace atau pajak.</p>
+  </div>
+</section>
+
 <section class="sec" id="harga" style="padding-top:0">
   <div class="wrap">
     <div class="kepala"><h2>Beli kredit, jadi video.</h2><p>5 kredit jadi 1 video dari link. Sekali bayar, bukan langganan, berlaku 30 hari. Kalau videonya gagal dibuat, kreditnya balik.</p></div>
@@ -934,7 +993,7 @@ dialog .x svg{width:18px;height:18px}
     const DAFTAR = [
       ['main h2', 'kata'], ['.kepala p, .potret h3, .potret p, .potret .btn, .hasil .bawah, .catatan, .tj details, .tutup p, .tutup .baris, .kaki .wrap > *', 'naik'],
       ['.mampu div', 'baris'], ['.demo', 'utama'], ['.deret li', 'kipas', '.deret'], ['.potret img', 'tirai'],
-      ['.kartu:not(.utama)', 'samping'], ['.kartu.utama', 'utama'], ['.tumpuk img', 'tumbuh', '.tumpuk'],
+      ['.untung', 'utama'], ['.kartu:not(.utama)', 'samping'], ['.kartu.utama', 'utama'], ['.tumpuk img', 'tumbuh', '.tumpuk'],
     ];
     const pemicu = new Map();
     DAFTAR.forEach(([pilih, gerak, bersama]) => semua(pilih).forEach((el) => {
@@ -1143,6 +1202,41 @@ dialog .x svg{width:18px;height:18px}
     jalanAngka($('dtk'), lamaBicara(Object.values(KOLOM).map((k) => k.value.trim()).join(' ')), (n) => { $('dtk').textContent = n.toFixed(1).replace('.', ','); }, 1400, 0);
     gerakkan(isi, [{ width: 0 }, { width: isi.style.width }], 1400);
   });
+
+  // ---------- modal dan komisi ----------
+  const MODAL = 5000; // modal 1 video dari link: paket Laris, 149.000 / 30 video, dibulatkan seperti di kartu harga
+  const rp = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
+  const hargaProduk = $('m-harga'), persen = $('m-persen');
+  const hitungModal = () => {
+    const harga = +hargaProduk.value.replace(/\D/g, ''), p = +persen.value;
+    const dapat = Math.floor(harga * p / 100), kali = dapat ? Math.ceil(MODAL / dapat) : 0, besar = Math.max(MODAL, dapat);
+    $('m-angka').textContent = p + '%';
+    persen.setAttribute('aria-valuetext', p + ' persen');
+    persen.style.setProperty('--p', (p - persen.min) / (persen.max - persen.min));
+    jalanAngka($('m-dapat'), dapat, (n) => { $('m-dapat').textContent = rp(n); }, 450);
+    $('m-batang1').style.setProperty('--w', MODAL / besar);
+    $('m-batang2').style.setProperty('--w', dapat / besar);
+    const teks = kali ? kali.toLocaleString('id-ID') + ' penjualan' : 'Isi harganya dulu';
+    if ($('m-kali').textContent !== teks) {
+      $('m-awal').textContent = kali ? 'Modal balik setelah' : 'Komisinya belum kehitung.';
+      $('m-kali').textContent = teks;
+      gerakkan($('m-kali'), [{ opacity: .3, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], 400);
+    }
+    semua('[data-harga]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.harga === harga));
+  };
+  hargaProduk.addEventListener('input', () => {
+    // titik ribuan ditulis ulang tiap ketikan; kursor tetap di angka yang sama
+    const kanan = hargaProduk.value.slice(hargaProduk.selectionStart).replace(/\D/g, '').length;
+    const angka = hargaProduk.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 8);
+    hargaProduk.value = angka && (+angka).toLocaleString('id-ID');
+    let letak = hargaProduk.value.length;
+    for (let sisa = kanan; sisa > 0 && letak > 0;) if (/\d/.test(hargaProduk.value[--letak])) sisa--;
+    hargaProduk.setSelectionRange(letak, letak);
+    hitungModal();
+  });
+  persen.addEventListener('input', hitungModal);
+  semua('[data-harga]').forEach((b) => b.addEventListener('click', () => { hargaProduk.value = (+b.dataset.harga).toLocaleString('id-ID'); hitungModal(); }));
+  hitungModal();
 
   const langkah = [1, 2, 3, 4].map((i) => $('l' + i));
   // penanda putih yang meluncur di belakang langkah aktif

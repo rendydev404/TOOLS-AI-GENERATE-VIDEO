@@ -452,7 +452,7 @@ async fn finish_in(state: &AppState, row: &Finished, dir: &std::path::Path) -> R
     let heard = speech::listen(&dir.join(clean), dir).await;
     let input = json!({
         "script": row.script, "settings": row.settings, "title": row.title, "seconds": seconds,
-        "transcript": heard.transcript, "silenceStart": heard.silence_start,
+        "transcript": heard.transcript, "silenceStart": heard.silence_start, "quiet": heard.quiet,
     });
     let plan = state.director.call("finishLinkVideoJson", input).await.map_err(|e| e.message)?;
     let mut take = Take { bytes: vec![], seconds: plan["seconds"].as_f64().unwrap_or(seconds), quality: plan["quality"].clone() };
@@ -468,7 +468,7 @@ async fn finish_in(state: &AppState, row: &Finished, dir: &std::path::Path) -> R
     take.bytes = tokio::fs::read(dir.join(file)).await.map_err(|e| e.to_string())?;
     tracing::info!(
         job = row.job_id, attempt = row.attempt, passed = %take.quality["passed"], score = %take.quality["score"], issues = %take.quality["issues"],
-        heard = %take.quality["heard"], seconds = take.seconds, took = t0.elapsed().as_secs(), "video dari link dicek"
+        heard = %take.quality["heard"], source = seconds, voice_end = %plan["voiceEnd"], seconds = take.seconds, took = t0.elapsed().as_secs(), "video dari link dicek"
     );
 
     let checked = take.quality["checked"] == true;
