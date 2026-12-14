@@ -70,7 +70,7 @@ FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
       libx264-164 libass9 libfreetype6 libfontconfig1 libfribidi0 libharfbuzz0b \
     && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 ugc
-COPY --from=whisper --chmod=644 /model.bin /opt/whisper/model.bin
+COPY --from=whisper /model.bin /opt/whisper/model.bin
 COPY --from=whisper /build/bin/whisper-cli /usr/local/bin/
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 RUN for f in drawtext ass xfade chromakey sidechaincompress zoompan lut2 gblur maskedmerge; do ffmpeg -hide_banner -filters 2>/dev/null | grep -qw "$f" || { echo "filter $f tidak ada"; exit 1; }; done
