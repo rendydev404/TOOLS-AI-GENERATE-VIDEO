@@ -119,7 +119,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 .suara[aria-pressed=true]{background:var(--terang);color:#fff}
 
 /* galeri hasil */
-.deret{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+.deret{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:44px 18px}
 .deret .vid{border-radius:24px;box-shadow:0 34px 54px -36px rgba(45,0,0,.6)}
 .deret .suara{right:10px;bottom:10px;width:44px;height:44px}
 .deret figcaption{margin-top:16px;font-size:16px;line-height:1.45;color:var(--mut);text-wrap:pretty}
@@ -686,9 +686,14 @@ dialog .x svg{width:18px;height:18px}
     <ul class="deret">
       <li><figure><div class="vid"><video src="aset/kipas.mp4" poster="aset/kipas.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang kipas mini merah muda"></video></div><figcaption><b>Kipas mini</b>“Bisa dipegang atau diletakkan sebagai kipas meja.”</figcaption></figure></li>
       <li><figure><div class="vid"><video src="aset/sarung.mp4" poster="aset/sarung.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membentangkan sarung tenun biru"></video></div><figcaption><b>Sarung tenun</b>“Bisa jadi pilihan untuk salat atau aktivitas harian.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/kacamata.mp4" poster="aset/kacamata.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memakai dan menunjukkan kacamata"></video></div><figcaption><b>Kacamata retro</b>“Butuh kacamata minus bergaya retro?”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/jam.mp4" poster="aset/jam.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang jam tangan pintar hitam"></video></div><figcaption><b>Jam tangan pintar</b>“Layar AMOLED, desain ramping dan elegan.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/sarung-tangan.mp4" poster="aset/sarung-tangan.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki menunjukkan sarung tangan motor hitam"></video></div><figcaption><b>Sarung tangan motor</b>“Ada fitur tahan air dan layar sentuh untuk ponsel.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/parfum.mp4" poster="aset/parfum.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang botol parfum merah"></video></div><figcaption><b>Parfum</b>“Deskripsinya menyebut wangi mewah dan tahan lama.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/krim.mp4" poster="aset/krim.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membersihkan tas kulit dengan krim perawatan"></video></div><figcaption><b>Krim tas dan sepatu kulit</b>“Krim perawatan multifungsi untuk kulit asli.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/kopi.mp4" poster="aset/kopi.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung menunjukkan kopi sachet"></video></div><figcaption><b>Kopi sachet</b>“Praktis untuk dinikmati.”</figcaption></figure></li>
       <li><figure><div class="vid"><video src="aset/lampu.mp4" poster="aset/lampu.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang lampu RGB untuk foto"></video></div><figcaption><b>Lampu foto RGB</b>“Untuk fotografi desktop, potret, dan luar ruangan.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/diffuser.mp4" poster="aset/diffuser.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang pewangi ruangan"></video></div><figcaption><b>Pewangi ruangan</b>“Punya lima mode semprot, dilengkapi lampu LED.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/jam-pink.mp4" poster="aset/jam-pink.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang jam pintar merah muda"></video></div><figcaption><b>Smartwatch</b>“Balas WhatsApp, kirim catatan suara, dan ada panggilan Bluetooth.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="aset/raket.mp4" poster="aset/raket.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang raket nyamuk listrik"></video></div><figcaption><b>Raket nyamuk</b>“Bentuknya raket, bisa dipakai atau digantung.”</figcaption></figure></li>
     </ul>
     <div class="potret">
       <div><h3>Foto produknya juga jadi.</h3><p>Bisa dipakai buat sampul video atau foto slide.</p><a class="btn hitam" href="#atas" data-fokus>Coba pakai produk lo</a></div>
@@ -936,7 +941,7 @@ dialog .x svg{width:18px;height:18px}
       const p = bersama ? el.closest(bersama) : el;
       pemicu.set(p, [...(pemicu.get(p) || []), el]);
     }));
-    semua('.deret li').forEach((l, i) => l.style.setProperty('--n', innerWidth > 1080 ? i : 2));
+    semua('.deret li').forEach((l, i) => l.style.setProperty('--n', innerWidth > 1080 ? i % 5 : 2));
     semua('.kartu').forEach((k, i) => {
       k.style.setProperty('--x', [90, 0, -90][i] + 'px'); k.style.setProperty('--r', [-4, 0, 4][i] + 'deg');
       k.querySelectorAll('li').forEach((l, n) => l.style.setProperty('--k', n));
