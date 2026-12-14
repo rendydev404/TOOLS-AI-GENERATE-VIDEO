@@ -441,6 +441,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   .gerbong{animation:keliling 34s calc(var(--k)*-34s/6) linear infinite;will-change:transform} /* @keyframes keliling ditulis skrip dari bentuk cincinnya */
   .hero.buka .rel{animation:pudar .7s 1.2s both}
   .hero.buka .tahap{animation:muncul .6s 1.25s var(--pegas) backwards}
+  @media(max-width:1080px){h1 .kata>span,h1 .jadi,.hero.buka :is(.sub,.tab,#isi-link,.poin,.ket){animation:none}} /* HP: isi hero langsung tampil */
   .hero.senyap *,.hero.senyap::before{animation-play-state:paused}
   .cincin rect:not(.denyut){animation:gambar 1.5s .15s cubic-bezier(.6,0,.2,1) backwards}
   .pesan{animation:geleng .45s}
@@ -560,7 +561,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
     <div class="kotak" id="isi-link" role="tabpanel" aria-labelledby="tab-link">
       <form class="batang" id="form-link" novalidate>
         <svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg>
-        <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Link produk affiliasi" aria-describedby="pesan" placeholder="https://www.tiktok.com/view/product/1731373726259840588">
+        <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="Link produk affiliasi" aria-describedby="pesan" placeholder="https://vt.tokopedia.com/t/ZS95quk3RwCxK-YbaXz/">
         <button class="btn pokok" type="submit">Buat video</button>
       </form>
     </div>
@@ -624,8 +625,8 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 
       <div class="panel p1" id="d1" role="tabpanel" aria-labelledby="l1" hidden>
         <h3>Tempel link dari tombol Bagikan</h3>
-        <p>Link pendek juga bisa. Teks promo yang ikut tersalin dibuang sendiri.</p>
-        <div class="palsu"><svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg><span>shop-id.tokopedia.com/view/product/1729603691076618895</span></div>
+        <p>Buka produknya di aplikasi TikTok atau Tokopedia, lalu salin link dari tombol Bagikan. Teks promo yang ikut tersalin dibuang sendiri.</p>
+        <div class="palsu"><svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg><span>https://vt.tokopedia.com/t/ZS95quk3RwCxK-YbaXz/</span></div>
         <button class="btn hitam" type="button" data-ke="2">Baca produknya</button>
       </div>
 
@@ -635,9 +636,9 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
           <h3>Produknya kebaca, cek dulu datanya</h3>
           <dl>
             <div><dt>Nama</dt><dd>CUTOFF Zoul Kemeja Koko Oxford Basic Polos Pria Panjang</dd></div>
-            <div><dt>Harga</dt><dd>Rp179.900, dari Rp279.000</dd></div>
-            <div><dt>Bahan</dt><dd>Soft oxford, potongan slim fit</dd></div>
-            <div><dt>Detail</dt><dd>Tanpa kerah, ada saku depan</dd></div>
+            <div><dt>Deskripsi</dt><dd>Bahan soft oxford, slim fit, tanpa kerah, ada saku depan</dd></div>
+            <div><dt>Presenter</dt><dd>Otomatis, perempuan, atau laki-laki</dd></div>
+            <div><dt>Gaya</dt><dd>Review, produk, atau unboxing</dd></div>
           </dl>
           <button class="btn hitam" type="button" data-ke="3">Tulis naskahnya</button>
         </div>
@@ -764,9 +765,10 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   <div class="wrap tanya">
     <h2>Yang sering ditanya.</h2>
     <div class="tj">
-      <details open><summary>Link dari mana saja yang bisa dipakai?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Link produk TikTok Shop, Tokopedia, dan Shopee, termasuk link pendek dari tombol Bagikan. Untuk Shopee, fotonya lo unggah sendiri karena halamannya belum bisa dibaca otomatis.</p></details>
+      <details open><summary>Link dari mana saja yang bisa dipakai?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Link produk TikTok Shop dan Tokopedia dari tombol Bagikan di aplikasinya. Link yang disalin dari browser sering ditahan TikTok. Link Shopee juga bisa, tapi nama dan foto produknya lo isi sendiri. Kalau ada link yang tidak terbaca, videonya tetap bisa dibuat dari foto.</p></details>
       <details><summary>Video langsung dibuat begitu link ditempel?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Tidak. Prosesnya berhenti setelah naskah jadi. Lo bisa mengubah kalimatnya, minta versi lain, atau setuju. Foto dan video baru dibuat setelah itu.</p></details>
       <details><summary>Berapa lama sampai videonya jadi?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Biasanya hitungan menit setelah naskah disetujui. Saat server AI sedang ramai bisa lebih lama. Halamannya boleh ditutup, prosesnya tetap jalan.</p></details>
+      <details><summary>Videonya disimpan berapa lama?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>72 jam sejak jadi, jadi langsung unduh ke HP. Naskahnya tetap ada, dan membuat videonya lagi memakai 5 kredit.</p></details>
       <details><summary>Produk di video sama dengan aslinya?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>AI meniru foto dari toko, jadi bentuk dan warnanya mengikuti. Hasilnya tetap bisa meleset, terutama tulisan kecil di kemasan. Cek videonya sebelum diunggah.</p></details>
       <details><summary>Orang di videonya asli?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Bukan, orang dan suaranya buatan AI. Nyalakan label “Konten dibuat AI” saat mengunggah, karena TikTok mewajibkannya untuk video yang terlihat nyata.</p></details>
       <details><summary>Link affiliasi gue ikut masuk ke video?<svg class="ikon" aria-hidden="true"><use href="#i-bawah"/></svg></summary><p>Tidak. Link dipakai untuk membaca produknya. Keranjang kuning atau link affiliasi tetap lo pasang sendiri saat mengunggah.</p></details>
@@ -845,6 +847,8 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
     if (!isi.trim()) { pesan('Tempel link produknya dulu.'); $('link').focus(); return; }
     const hasil = bacaLink(isi);
     if (!hasil) { pesan('Link ini belum didukung. Pakai link produk TikTok Shop, Tokopedia, atau Shopee.'); $('link').focus(); return; }
+    // link halaman produk dari browser ditahan TikTok; link dari tombol Bagikan terbaca
+    if (/(tiktok|tokopedia)\.com\/(view\/product|shop\/.*pdp)\/[^?]*$/i.test(hasil)) { pesan('Link dari browser ditahan TikTok. Buka produknya di aplikasi, ketuk Bagikan, lalu tempel link dari sana.'); $('link').focus(); return; }
     pesan('');
     // Yang belum punya akun daftar dulu; yang sudah masuk langsung diteruskan. Linknya disimpan aplikasi (src/lib/pendingVideo.ts).
     location.href = '/daftar?next=' + encodeURIComponent('/buat?link=' + encodeURIComponent(hasil));
@@ -922,7 +926,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   };
   const video = semua('.vid video');
   const lapis = semua('.lapis');
-  const LINK_CONTOH = lapis.find((l) => l.dataset.link).dataset.link;
+  const LINK_CONTOH = $('link').placeholder; // bentuk link dari tombol Bagikan; link dari browser ditahan TikTok
   video.forEach((v) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'suara';
@@ -1009,10 +1013,11 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   };
   const ketik = (teks, selesai) => {
     clearInterval(ketikan); let k = 8;
-    if (!teks) { $('link').placeholder = LINK_CONTOH; selesai && selesai(); return; } // video ini tidak dibuat dari link
+    $('link').placeholder = LINK_CONTOH;
+    if (!teks) { selesai && selesai(); return; } // video ini tidak dibuat dari link
     ketikan = setInterval(() => {
-      k += 2; $('link').placeholder = teks.slice(0, k);
-      if (k < teks.length) return;
+      k += 2; $('link').placeholder = LINK_CONTOH.slice(0, k);
+      if (k < LINK_CONTOH.length) return;
       clearInterval(ketikan);
       gerakkan($('form-link').querySelector('.btn'), [{ scale: 1 }, { scale: .92, offset: .35 }, { scale: 1 }], 420);
       selesai && selesai();
@@ -1021,8 +1026,9 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   lapis.forEach((l, i) => l.querySelector('.maju').addEventListener('click', () => {
     clearTimeout(janji); tunda(9000); ketik(l.dataset.link); maju(i); l.querySelector('.suara').focus({ preventScroll: true });
   }));
-  new IntersectionObserver(([x]) => { terlihat = x.isIntersecting; hero.classList.toggle('senyap', !terlihat); putar(); }, { threshold: .2 }).observe(panggung);
-  $('link').placeholder = LINK_CONTOH;
+  new IntersectionObserver(([x]) => { terlihat = x.isIntersecting; putar(); }, { threshold: .2 }).observe(panggung);
+  // dihentikan hanya saat seluruh hero lewat: di HP panggungnya di bawah layar, judulnya tetap harus muncul
+  new IntersectionObserver(([x]) => hero.classList.toggle('senyap', !x.isIntersecting)).observe(hero);
   if (!diam) {
     // berganti terus; hanya menunggu selama ada suara yang menyala atau kartunya dipilih lewat keyboard
     const sibuk = () => document.hidden || !terlihat || !filmnya[depan].muted || panggung.querySelector(':focus-visible');

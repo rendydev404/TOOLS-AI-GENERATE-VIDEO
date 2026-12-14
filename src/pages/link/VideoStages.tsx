@@ -101,19 +101,29 @@ export function Rendering({ project }: { project: LinkProject }) {
   );
 }
 
-function AiPhotos({ project }: { project: LinkProject }) {
+function AiPhotos({ project, title = 'Foto untuk videonya', download = false }: { project: LinkProject; title?: string; download?: boolean }) {
   if (!project.aiPhotos.length) return null;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[13.5px] font-bold text-[var(--text-primary)]">Foto untuk videonya</span>
+      <span className="text-[13.5px] font-bold text-[var(--text-primary)]">{title}</span>
       <div className="grid grid-cols-2 gap-2.5 sm:max-w-[360px]">
         {project.aiPhotos.map((id, i) => (
-          <img
-            key={id}
-            src={linkPhotoUrl(project.id, id)}
-            alt={`Foto buatan AI ${i + 1}`}
-            className="aspect-[9/16] w-full rounded-xl border border-[var(--border-strong)] object-cover"
-          />
+          <div key={id} className="flex flex-col gap-2">
+            <img
+              src={linkPhotoUrl(project.id, id)}
+              alt={`Foto buatan AI ${i + 1}`}
+              className="aspect-[9/16] w-full rounded-xl border border-[var(--border-strong)] object-cover"
+            />
+            {download && (
+              <a
+                href={linkPhotoUrl(project.id, id)}
+                download={`foto-jualan-${project.id}-${i + 1}.jpg`}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+              >
+                <Download size={15} /> Unduh foto
+              </a>
+            )}
+          </div>
         ))}
       </div>
     </div>
@@ -230,6 +240,7 @@ export function Result({ project, onChange, onEdit }: { project: LinkProject; on
             <p className="whitespace-pre-line break-words text-[13.5px] leading-relaxed text-[var(--text-secondary)]">{caption}</p>
           </div>
         )}
+        <AiPhotos project={project} title="Foto produk buatan AI" download />
         <div className="mt-auto flex flex-col gap-2.5">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <Button variant="secondary" icon={<PenLine size={15} />} disabled={busy} onClick={onEdit}>
