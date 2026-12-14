@@ -644,6 +644,9 @@ pub async fn selftest(d: &crate::director::DirectorHandle, sample: Option<&str>)
         let t0 = std::time::Instant::now();
         let heard = speech::listen(std::path::Path::new(sample), &dir).await;
         let secs = t0.elapsed().as_secs_f64();
+        if let Some(error) = heard.error {
+            return Err(format!("pengenal suara: {error}"));
+        }
         let input = json!({ "script": script, "settings": null, "title": "uji", "seconds": 15.0, "transcript": heard.transcript, "silenceStart": heard.silence_start });
         let text = d.call("finishLinkVideoJson", input).await.map_err(|e| e.message)?["quality"]["heard"].as_str().unwrap_or_default().to_lowercase();
         if !text.contains("keranjang") {

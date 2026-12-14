@@ -16,6 +16,8 @@ pub struct Heard {
     pub transcript: Option<Value>,
     /// Detik mulainya diam di ujung video; None = berakhir dengan suara.
     pub silence_start: Option<f64>,
+    /// Sebab `transcript` kosong (untuk log dan selftest).
+    pub error: Option<String>,
 }
 
 fn setting(key: &str, default: &str) -> String {
@@ -28,17 +30,16 @@ pub async fn listen(video: &Path, dir: &Path) -> Heard {
         Ok(start) => start,
         Err(error) => {
             tracing::warn!(%error, "suara video tidak bisa dibaca");
-            return Heard { transcript: None, silence_start: None };
+            return Heard { transcript: None, silence_start: None, error: Some(error) };
         }
     };
-    let transcript = match transcribe(&wav, dir).await {
-        Ok(v) => Some(v),
+    match transcribe(&wav, dir).await {
+        Ok(v) => Heard { transcript: Some(v), silence_start, error: None },
         Err(error) => {
             tracing::error!(%error, "pengenal suara gagal, ucapan tidak dicek");
-            None
+            Heard { transcript: None, silence_start, error: Some(error) }
         }
-    };
-    Heard { transcript, silence_start }
+    }
 }
 
 async fn extract(video: &Path, wav: &Path) -> Result<Option<f64>, String> {

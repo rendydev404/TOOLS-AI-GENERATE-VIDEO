@@ -541,6 +541,12 @@ function ProjectView({ id }: { id: number }) {
     };
   }, [id, writing, rendering]);
 
+  // Pindah layar (naskah -> proses -> hasil) mulai dari atas lagi.
+  const screen = project && `${project.status === 'video' ? 'photos' : project.status}-${project.video?.state ?? ''}`;
+  useEffect(() => {
+    if (screen) window.scrollTo({ top: 0 });
+  }, [screen]);
+
   // Selesai atau gagal: saldo di halaman ikut diperbarui (kredit bisa saja baru dikembalikan).
   const wasRendering = useRef(false);
   useEffect(() => {
