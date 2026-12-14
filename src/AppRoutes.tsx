@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppProvider } from '@/context/AppContext';
 import { WizardPage } from '@/pages/WizardPage';
+import { BuatPage } from '@/pages/BuatPage';
 import { PageFallback } from '@/components/ui/PageFallback';
 
 const ProjectDetailPage = lazy(() =>
@@ -22,6 +23,7 @@ const BatchPage = lazy(() =>
 const PhotoStudioPage = lazy(() =>
   import('@/pages/PhotoStudioPage').then((m) => ({ default: m.PhotoStudioPage }))
 );
+const LinkVideoPage = lazy(() => import('@/pages/LinkVideoPage').then((m) => ({ default: m.LinkVideoPage })));
 const TextToVideoPage = lazy(() => import('@/pages/TextToVideoPage').then((m) => ({ default: m.TextToVideoPage })));
 const MulaiPage = lazy(() => import('@/pages/MulaiPage').then((m) => ({ default: m.MulaiPage })));
 const GeneratePage = lazy(() =>
@@ -69,7 +71,9 @@ export default function AppRoutes() {
         <Routes>
           <Route path="/mulai" element={<MulaiPage />} />
           <Route path="/teks-video" element={<TextToVideoPage />} />
-          <Route path="/buat" element={<WizardPage key="affiliate" kind="affiliate" />} />
+          <Route path="/buat" element={<BuatPage />} />
+          <Route path="/buat/link" element={<LinkVideoPage />} />
+          <Route path="/buat/link/:id" element={<LinkVideoPage />} />
           <Route path="/bebas" element={<WizardPage key="bebas" kind="bebas" />} />
           <Route path="/foto" element={<PhotoStudioPage />} />
           <Route path="/proyek" element={<ProjectsPage />} />

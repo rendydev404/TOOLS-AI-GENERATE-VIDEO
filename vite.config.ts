@@ -6,7 +6,7 @@ import path from 'node:path';
 // Modul kode alat (penyusun prompt, template, halaman alat). Chunk yang memuat salah satunya diberi awalan
 // "tool-" dan server Rust hanya mengirimnya ke pengguna yang punya akses (pembeli paket / Member Area).
 const TOOL_MODULE =
-  /[\\/](shared[\\/](director|templates|photo-director|llm-director|generate-plan|nexabot)\.ts|shared[\\/](templates|flow-guide)\.json|shared[\\/]link[\\/](script-writer|video-rules)\.ts|src[\\/](AppRoutes\.tsx|context[\\/]AppContext\.tsx|components[\\/]layout[\\/]AppShell\.tsx|lib[\\/](api|generate|storage|photos)\.ts|pages[\\/](Wizard|ProjectDetail|Projects|Templates|LibraryBrand|Batch|PhotoStudio|Settings|Generate)Page\.tsx))$/;
+  /[\\/](shared[\\/](director|templates|photo-director|llm-director|generate-plan|nexabot)\.ts|shared[\\/](templates|flow-guide)\.json|shared[\\/]link[\\/](script-writer|video-rules)\.ts|src[\\/](AppRoutes\.tsx|context[\\/]AppContext\.tsx|components[\\/]layout[\\/]AppShell\.tsx|lib[\\/](api|generate|storage|photos)\.ts|pages[\\/](Wizard|ProjectDetail|Projects|Templates|LibraryBrand|Batch|PhotoStudio|Settings|Generate|Buat|LinkVideo)Page\.tsx))$/;
 
 // LP statis di public/affiliasi. Server Rust menyajikannya sendiri; server dev Vite tidak membuka index.html di dalam
 // folder public, jadi tanpa ini /affiliasi jatuh ke aplikasi React dan dialihkan ke /masuk.
