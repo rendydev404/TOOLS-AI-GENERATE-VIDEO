@@ -5,12 +5,13 @@ import { ImageIcon, ImagePlus, Search } from 'lucide-react';
 import { ProofDialog } from '@/components/ProofDialog';
 import { Button, Chip, CopyButton, Switch, Tag } from '@/components/ui/Primitives';
 import { compressImage } from '@/lib/image';
-import { ApiError, DEFAULT_PACKAGES, useSession } from '@/lib/session';
+import { ApiError, DEFAULT_PACKAGES, useSession, type Package } from '@/lib/session';
 import { PageHeader } from './AdminApp';
 import { Card, Empty, Field, Input, Modal, Pager, Skeleton, StatCard, useDebounced } from './ui';
 import {
   adminApi,
   dateTime,
+  economics,
   num,
   rp,
   rpShort,
@@ -20,6 +21,7 @@ import {
   type AffiliateSettings,
   type AffiliateSummary,
   type Paged,
+  type PricingSettings,
 } from './api';
 
 const TABS = [
@@ -101,6 +103,150 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   );
 }
 
+// ---------------------------------------------------------------- Untung per paket
+
+type Scenario = 'wajar' | 'terburuk';
+
+interface Breakdown {
+  price: number;
+  fee: number;
+  feeLabel: string;
+  ai: number;
+  commission: number;
+  profit: number;
+  margin: number;
+}
+
+/** Rincian satu paket dalam rupiah bulat. Untung = harga − potongan bayar − biaya AI − komisi, jadi barisnya selalu pas dijumlah. */
+function breakdown(pkg: Package, pricing: PricingSettings, ratePct: number, scenario: Scenario): Breakdown {
+  const e = economics(pkg, pricing);
+  const price = pkg.priceIdr;
+  const qris = Math.round(e.feeQris);
+  const va = Math.round(e.feeVa);
+  const useVa = scenario === 'terburuk' && va > qris;
+  const fee = useVa ? va : qris;
+  const ai = Math.round(scenario === 'wajar' ? e.costBlended : Math.max(e.costOmni, e.costPhoto));
+  // Sama persis dengan server: FLOOR(harga × persen / 100), persen 2 desimal.
+  const commission = Math.floor((price * Math.round((ratePct || 0) * 100)) / 10_000);
+  const profit = price - fee - ai - commission;
+  return {
+    price,
+    fee,
+    feeLabel: useVa ? `VA ${rp(va)}` : `QRIS ${pct(pricing.qrisFeePct)}`,
+    ai,
+    commission,
+    profit,
+    margin: price > 0 ? (profit / price) * 100 : 0,
+  };
+}
+
+const money = (n: number) => (n < 0 ? `−${rp(-n)}` : rp(n));
+const marginText = (m: number) => `${m.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`;
+const marginColor = (m: number) => (m >= 55 ? 'var(--success-fg)' : m >= 35 ? 'var(--warning-fg)' : 'var(--danger-fg)');
+
+const SEGMENTS = [
+  { key: 'profit', label: 'Untung kita', color: 'var(--success-fg)' },
+  { key: 'commission', label: 'Komisi', color: 'var(--warning-fg)' },
+  { key: 'ai', label: 'Biaya AI', color: 'var(--accent)' },
+  { key: 'fee', label: 'Potongan bayar', color: 'var(--text-tertiary)' },
+] as const;
+
+function Row({ label, value, minus, strong }: { label: ReactNode; value: number; minus?: boolean; strong?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 ${strong ? 'border-t border-[var(--border-soft)] pt-1.5 text-[13.5px] font-medium text-[var(--text-primary)]' : 'text-[12.5px] text-[var(--text-secondary)]'}`}>
+      <span>{label}</span>
+      <span className={`num shrink-0 ${value < 0 ? 'text-[var(--danger-fg)]' : ''}`}>{minus ? `− ${rp(value)}` : money(value)}</span>
+    </div>
+  );
+}
+
+function PackageProfit({ pkg, b, ratePct, scenario }: { pkg: Package; b: Breakdown; ratePct: number; scenario: Scenario }) {
+  const without = b.profit + b.commission;
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <span className="text-[14px] font-medium text-[var(--text-primary)]">
+          {pkg.name} <span className="num font-normal text-[var(--text-tertiary)]">· {num(pkg.credits)} kredit</span>
+        </span>
+        <span className="num text-[12.5px] font-medium" style={{ color: marginColor(b.margin) }}>
+          margin {marginText(b.margin)}
+        </span>
+      </div>
+      <div className="mb-2.5 flex h-2 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]" aria-hidden>
+        {b.price > 0 &&
+          SEGMENTS.map((s) => {
+            const v = Math.max(0, b[s.key]);
+            return v > 0 ? <div key={s.key} style={{ width: `${(v / b.price) * 100}%`, background: s.color }} /> : null;
+          })}
+      </div>
+      <div className="space-y-1">
+        <Row label="Harga paket" value={b.price} />
+        <Row label={`Potongan bayar (${b.feeLabel})`} value={b.fee} minus />
+        <Row label={`Biaya AI (${scenario === 'wajar' ? 'kredit habis, campuran Omni/Veo' : 'kredit habis, semua Omni'})`} value={b.ai} minus />
+        <Row label={`Komisi affiliate ${pct(ratePct || 0)}`} value={b.commission} minus />
+        <Row label="Untung kita" value={b.profit} strong />
+      </div>
+      <p className="num mt-1 text-right text-[12px] text-[var(--text-tertiary)]">
+        tanpa affiliate {money(without)} · {marginText(b.price > 0 ? (without / b.price) * 100 : 0)}
+      </p>
+    </div>
+  );
+}
+
+/** Untung bersih kita per paket kalau pembelinya datang lewat affiliate. Ikut berubah saat persen komisi diketik. */
+function ProfitCard({ packages, ratePct }: { packages: Package[]; ratePct: number }) {
+  const [pricing, setPricing] = useState<PricingSettings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<Scenario>('wajar');
+  useEffect(() => {
+    let live = true;
+    adminApi.pricing().then(
+      (d) => live && setPricing(d.pricing),
+      (e) => live && setError(message(e, 'Asumsi biaya tidak bisa dimuat.')),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const rows = pricing ? packages.map((p) => ({ p, b: breakdown(p, pricing, ratePct, scenario) })) : [];
+  const loss = rows.some((r) => r.b.profit < 0);
+  return (
+    <Card title="Untung per paket">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Chip label="Wajar (QRIS)" selected={scenario === 'wajar'} onClick={() => setScenario('wajar')} />
+        <Chip label="Terburuk (VA)" selected={scenario === 'terburuk'} onClick={() => setScenario('terburuk')} />
+      </div>
+      {error ? (
+        <ErrorText>{error}</ErrorText>
+      ) : !pricing ? (
+        <div className="space-y-4">
+          <Skeleton className="h-36" />
+          <Skeleton className="h-36" />
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {loss && <ErrorText>Ada paket yang rugi dengan komisi ini. Turunkan komisi atau naikkan harga paket.</ErrorText>}
+          {rows.map(({ p, b }) => (
+            <PackageProfit key={p.id} pkg={p} b={b} ratePct={ratePct} scenario={scenario} />
+          ))}
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-[var(--text-tertiary)]">
+        {SEGMENTS.map((s) => (
+          <span key={s.key} className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
+            {s.label}
+          </span>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-[var(--text-tertiary)]">
+        Biaya AI dari asumsi di halaman Harga, dengan anggapan semua kredit dipakai. Komisi dibulatkan ke bawah, sama seperti saat dicatat. Mengubah komisi tidak mengubah komisi yang sudah
+        tercatat.
+      </p>
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------- Pengaturan
 
 function SettingsTab({ summary, onSaved }: { summary: AffiliateSummary; onSaved: (s: AffiliateSettings) => void }) {
@@ -173,22 +319,7 @@ function SettingsTab({ summary, onSaved }: { summary: AffiliateSummary; onSaved:
           </div>
         </div>
       </Card>
-      <Card title="Komisi per paket">
-        <ul className="divide-y divide-[var(--border-soft)]">
-          {packages.map((p) => {
-            const cut = Math.floor((p.priceIdr * Math.round((f.ratePct || 0) * 100)) / 10_000);
-            return (
-              <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px] first:pt-0">
-                <span className="text-[var(--text-secondary)]">
-                  {p.name} <span className="num text-[var(--text-tertiary)]">{rp(p.priceIdr)}</span>
-                </span>
-                <span className="num font-medium text-[var(--text-primary)]">{rp(cut)}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">Mengubah komisi tidak mengubah komisi yang sudah tercatat. Komisi ikut dikurangkan dari untung di Ringkasan.</p>
-      </Card>
+      <ProfitCard packages={packages} ratePct={f.ratePct} />
     </div>
   );
 }
