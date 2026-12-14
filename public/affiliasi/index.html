@@ -248,10 +248,11 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 
 /* hiasan hero */
 .hero{--r:27deg}
-.hiasan{position:absolute;inset:0;z-index:-1;pointer-events:none}
-.hiasan::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.5) 1.6px,transparent 2px) 0 0/22px 22px;-webkit-mask:radial-gradient(34vw 70% at 0 100%,#000,transparent),radial-gradient(30vw 60% at 100% 0,#000,transparent);mask:radial-gradient(34vw 70% at 0 100%,#000,transparent),radial-gradient(30vw 60% at 100% 0,#000,transparent);opacity:.55}
-.hiasan>*{position:absolute;left:var(--x);top:var(--y);width:var(--u);height:var(--u);rotate:calc(var(--l)*1deg)}
-.hiasan .rantai{overflow:visible;color:#fff;opacity:.3;fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round}
+/* --tepi = lebar ruang kosong di samping isi; --x dan --y = titik tengah tiap hiasan, jadi letaknya ikut tata letak */
+.hiasan{position:absolute;inset:0;z-index:-1;pointer-events:none;container-type:size;--isi:1160px}
+.hiasan::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.5) 1.6px,transparent 2px) 0 0/22px 22px;-webkit-mask:radial-gradient(calc((100cqw - var(--isi))*.62) 62% at 0 100%,#000,transparent),radial-gradient(calc((100cqw - var(--isi))*.9) 52% at 100% 0,#000,transparent);mask:radial-gradient(calc((100cqw - var(--isi))*.62) 62% at 0 100%,#000,transparent),radial-gradient(calc((100cqw - var(--isi))*.9) 52% at 100% 0,#000,transparent);opacity:.55}
+.hiasan>*{--tepi:calc((100cqw - var(--isi))/2);--besar:calc(clamp(44px,var(--tepi)*.34,76px)*var(--u,1));position:absolute;left:calc(var(--x) - var(--besar)/2);top:calc(var(--y) - var(--besar)/2);width:var(--besar);height:var(--besar);rotate:calc(var(--l)*1deg)}
+.hiasan .rantai{--besar:calc(var(--tepi)*.62);overflow:visible;color:#fff;opacity:.3;fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round}
 /* ubin kaca: langkah pembuatan video, mengambang di sisi kosong */
 .ubin{display:grid;place-items:center;border-radius:28%;background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.12));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.42),0 18px 30px -16px rgba(80,0,0,.7);color:#fff}
 .ubin svg{width:50%;height:50%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -326,7 +327,8 @@ dialog .x svg{width:18px;height:18px}
   .panggung{--t:min(100svh - 290px,590px)}
   h1{font-size:80px}.hero .sub{font-size:18px;max-width:490px}.kotak{max-width:570px}
 }
-@media(min-width:1081px) and (max-width:1439px){.hiasan>:nth-child(2),.hiasan>:nth-child(3){display:none}}
+@media(min-width:1081px) and (max-width:1359px){.hiasan>:not(:nth-child(4)),.hiasan::before{display:none}}
+@media(min-width:1700px) and (min-height:840px){.hiasan{--isi:1320px}}
 @media(max-width:1080px){
   .atas nav{display:none}.atas .aksi{margin-left:auto}
   .hero{--r:18deg}.hiasan>*{display:none}
@@ -528,12 +530,12 @@ dialog .x svg{width:18px;height:18px}
 <section class="hero buka">
   <!-- hiasan latar: potongan rantai dan tanda putar, mengambang pelan -->
   <div class="hiasan" aria-hidden="true">
-    <svg class="rantai" style="--x:-3.5%;--y:68%;--u:200px;--l:24;--w:15s"><use href="#i-rantai"/></svg>
-    <span class="ubin" style="--x:3.2%;--y:13%;--u:68px;--l:-14;--w:11s"><svg><use href="#i-main"/></svg></span>
-    <span class="ubin" style="--x:5.8%;--y:45%;--u:48px;--l:12;--w:8s"><svg><use href="#i-link"/></svg></span>
-    <span class="ubin" style="--x:46.5%;--y:6%;--u:58px;--l:14;--w:13s"><svg><use href="#i-foto"/></svg></span>
-    <span class="ubin" style="--x:46%;--y:86%;--u:46px;--l:-12;--w:10s"><svg><use href="#i-naskah"/></svg></span>
-    <span class="ubin" style="--x:94.5%;--y:6%;--u:54px;--l:10;--w:9s"><svg><use href="#i-main"/></svg></span>
+    <svg class="rantai" style="--x:calc(var(--tepi)*.46);--y:80%;--l:24;--w:15s"><use href="#i-rantai"/></svg>
+    <span class="ubin" style="--x:calc(var(--tepi)*.46);--y:15%;--u:1;--l:-10;--w:11s"><svg><use href="#i-main"/></svg></span>
+    <span class="ubin" style="--x:calc(var(--tepi)*.46);--y:48%;--u:0.8;--l:10;--w:8s"><svg><use href="#i-link"/></svg></span>
+    <span class="ubin" style="--x:47.5%;--y:15%;--u:0.9;--l:10;--w:13s"><svg><use href="#i-foto"/></svg></span>
+    <span class="ubin" style="--x:calc(100% - var(--tepi)*.3);--y:15%;--u:0.9;--l:10;--w:9s"><svg><use href="#i-main"/></svg></span>
+    <span class="ubin" style="--x:calc(100% - var(--tepi)*.3);--y:69%;--u:0.8;--l:-10;--w:10s"><svg><use href="#i-naskah"/></svg></span>
   </div>
   <div class="wrap">
     <div class="ajak">
