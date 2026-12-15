@@ -1,9 +1,9 @@
-// Ekspor: timeline dikirim ke server (1 kredit), dirender di latar belakang, lalu hasilnya bisa ditonton & diunduh.
+// Ekspor: timeline dikirim ke server (gratis, tanpa kredit), dirender di latar belakang, lalu hasilnya bisa ditonton & diunduh.
 // Hasil juga muncul di Proyek Saya selama 72 jam, jadi dialog boleh ditutup saat render berjalan.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Download, Loader2, X } from 'lucide-react';
-import { ApiError, useCreditUpdater, useSession } from '@/lib/session';
+import { ApiError, useCreditUpdater } from '@/lib/session';
 import { videoUrl } from '@/lib/videos';
 import { renderStatus, startRender } from '@/lib/editor/api';
 import { dims, formatTime, toSpec, totalDuration, type Draft } from '@/lib/editor/model';
@@ -11,12 +11,10 @@ import { dims, formatTime, toSpec, totalDuration, type Draft } from '@/lib/edito
 type Step = { s: 'setup' } | { s: 'rendering'; videoId: string; text: string } | { s: 'done'; id: number } | { s: 'error'; msg: string; noCredits?: boolean };
 
 export function ExportDialog({ draft, onResolution, onClose }: { draft: Draft; onResolution: (r: 720 | 1080) => void; onClose: () => void }) {
-  const { user } = useSession();
   const updateCredits = useCreditUpdater();
   const [step, setStep] = useState<Step>({ s: 'setup' });
   const [sending, setSending] = useState(false);
   const alive = useRef(true);
-  const balance = user?.credits.video ?? 0;
   const total = totalDuration(draft);
   const [w, h] = dims(draft.aspect, draft.resolution);
 
@@ -43,7 +41,7 @@ export function ExportDialog({ draft, onResolution, onClose }: { draft: Draft; o
         const st = await renderStatus(videoId, ctrl.signal);
         if (!alive.current) return;
         if (st.state === 'done' && st.id) setStep({ s: 'done', id: st.id });
-        else if (st.state === 'failed') setStep({ s: 'error', msg: st.error || 'Render gagal. Kredit dikembalikan.' });
+        else if (st.state === 'failed') setStep({ s: 'error', msg: st.error || 'Render gagal. Coba lagi.' });
         else {
           setStep((cur) => (cur.s === 'rendering' ? { ...cur, text: st.progress || cur.text } : cur));
           timer = window.setTimeout(poll, 2000);
@@ -68,7 +66,7 @@ export function ExportDialog({ draft, onResolution, onClose }: { draft: Draft; o
       setStep({ s: 'rendering', videoId: r.videoId, text: 'Menunggu giliran render…' });
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
-      setStep({ s: 'error', msg: err?.message ?? 'Ekspor gagal. Coba lagi.', noCredits: err?.code === 'no_credits' });
+      setStep({ s: 'error', msg: err?.message ?? 'Ekspor gagal. Coba lagi.', noCredits: err?.code === 'no_credits' || err?.code === 'no_access' });
     } finally {
       setSending(false);
     }
@@ -108,22 +106,16 @@ export function ExportDialog({ draft, onResolution, onClose }: { draft: Draft; o
             <div className="rounded-2xl bg-white/[0.05] px-4 py-3 text-[13.5px] leading-relaxed text-white/75">
               Durasi <b className="font-medium text-white">{formatTime(total)}</b> · {w}×{h} · {draft.aspect}
               <br />
-              Biaya <b className="font-medium text-white">1 kredit</b> · saldo kamu {balance} kredit. Kalau gagal, kredit dikembalikan.
+              Ekspor <b className="font-medium text-white">gratis</b>, tidak memotong kredit.
             </div>
-            {balance < 1 ? (
-              <Link to="/kredit" className="flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-medium text-black hover:bg-white/85">
-                Beli kredit dulu
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => void start()}
-                className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-medium text-black hover:bg-white/85 disabled:opacity-60"
-              >
-                {sending && <Loader2 size={17} className="animate-spin" />} Ekspor sekarang
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => void start()}
+              className="flex h-12 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-medium text-black hover:bg-white/85 disabled:opacity-60"
+            >
+              {sending && <Loader2 size={17} className="animate-spin" />} Ekspor sekarang
+            </button>
           </div>
         )}
 
@@ -173,7 +165,7 @@ export function ExportDialog({ draft, onResolution, onClose }: { draft: Draft; o
             </div>
             {step.noCredits ? (
               <Link to="/kredit" className="flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-medium text-black">
-                Beli kredit
+                Lihat paket
               </Link>
             ) : (
               <button type="button" onClick={() => setStep({ s: 'setup' })} className="flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-medium text-black hover:bg-white/85">

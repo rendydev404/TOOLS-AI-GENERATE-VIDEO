@@ -224,7 +224,7 @@ export function McpPage() {
                 )}
               </div>
               <p className="text-[12.5px] text-[var(--text-tertiary)]">
-                Setiap video memakai 1 kredit dari saldo yang sama dengan aplikasi ini, dan dikembalikan otomatis bila gagal.
+                Setiap video memakai 1 kredit dari saldo yang sama dengan aplikasi ini, dan dikembalikan otomatis bila gagal. Edit video gratis.
               </p>
             </div>
             <Steps items={steps[target]} />

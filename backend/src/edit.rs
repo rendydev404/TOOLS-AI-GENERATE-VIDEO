@@ -1,6 +1,6 @@
 //! Mesin editing video: dipakai AI agent (MCP) dan editor di dashboard (editor.rs). Timeline JSON (klip, transisi,
 //! teks, subtitle, musik, logo, ukuran) dirakit dengan ffmpeg di latar belakang, lalu hasilnya disimpan seperti video
-//! lain (job_files 72 jam + tautan /v/…). Biaya 1 kredit per hasil, dikembalikan bila gagal.
+//! lain (job_files 72 jam + tautan /v/…). Gratis (tanpa kredit), dibatasi EDIT_DAILY_LIMIT render per hari per pengguna.
 //!
 //! Render satu per satu (semaphore) dan ffmpeg dibatasi 2 thread supaya VPS tetap ringan.
 use crate::auth::User;
@@ -20,7 +20,10 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::Semaphore;
 
-pub const EDIT_CREDITS: i32 = 1;
+/// Edit video gratis: tidak memotong kredit (dashboard maupun MCP). Yang membatasi pemakaian server: EDIT_DAILY_LIMIT,
+/// limiter per menit, jatah job aktif, dan antrean render.
+pub const EDIT_CREDITS: i32 = 0;
+pub const EDIT_DAILY_LIMIT: i64 = 60;
 pub const MAX_TOTAL_SECS: f64 = 120.0;
 const MAX_CLIPS: usize = 30;
 const MAX_TEXTS: usize = 80;
@@ -2305,7 +2308,7 @@ pub struct Started {
     pub credits_left: i64,
 }
 
-/// Validasi, potong 1 kredit, catat job, lalu render di latar belakang.
+/// Validasi, cek batas harian, catat job (gratis), lalu render di latar belakang.
 pub async fn start(state: &AppState, user: &User, spec: EditSpec) -> Result<Started, AppError> {
     if !available().await {
         return Err(AppError::unavailable("Fitur edit video belum tersedia di server ini."));
@@ -2322,6 +2325,18 @@ pub async fn start(state: &AppState, user: &User, spec: EditSpec) -> Result<Star
     }
     if QUEUED.load(std::sync::atomic::Ordering::Relaxed) >= MAX_QUEUE {
         return Err(AppError::too_many("Antrean render sedang penuh. Coba lagi beberapa menit lagi."));
+    }
+    // Pakai index gen_jobs_user_idx (user_id, created_at).
+    let today: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM gen_jobs WHERE user_id = $1 AND purpose = 'edit' AND created_at > now() - interval '24 hours'",
+    )
+    .bind(user.id)
+    .fetch_one(&state.db)
+    .await?;
+    if today >= EDIT_DAILY_LIMIT {
+        return Err(AppError::too_many(format!(
+            "Batas {EDIT_DAILY_LIMIT} ekspor per 24 jam sudah tercapai. Coba lagi besok."
+        )));
     }
     let title = spec.title.clone().unwrap_or_else(|| "Edit video".into());
     let title: String = title.chars().take(200).collect();
@@ -2411,7 +2426,7 @@ async fn render_in(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec,
         Ok(s) => s.map_err(|_| "ffmpeg berhenti tiba-tiba.".to_string())?,
         Err(_) => {
             let _ = child.kill().await;
-            return Err("Render terlalu lama (lebih dari 15 menit). Kredit dikembalikan.".into());
+            return Err("Render terlalu lama (lebih dari 15 menit). Silakan coba lagi.".into());
         }
     };
     let _ = progress_task.await;
@@ -2419,7 +2434,7 @@ async fn render_in(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec,
     if !status.success() {
         let tail: String = err_text.lines().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" | ");
         tracing::warn!(job = job_id, stderr = %tail, "ffmpeg gagal");
-        return Err("Render gagal. Periksa timeline (durasi, waktu teks, sumber) lalu coba lagi. Kredit dikembalikan.".into());
+        return Err("Render gagal. Periksa timeline (durasi, waktu teks, sumber) lalu coba lagi.".into());
     }
     tracing::info!(job = job_id, total_secs = total, bench = %bench_summary(&err_text), "render edit selesai");
     let bytes = tokio::fs::read(dir.join("out.mp4")).await.map_err(|_| "hasil render tidak ditemukan.".to_string())?;
@@ -2483,7 +2498,7 @@ pub async fn recover(state: &AppState) {
         }
     };
     for (id, user_id) in rows {
-        if let Err(err) = generate::fail_and_refund(state, id, user_id, "Server dimulai ulang saat render. Kredit dikembalikan, silakan ulangi.").await {
+        if let Err(err) = generate::fail_and_refund(state, id, user_id, "Server dimulai ulang saat render. Silakan ulangi.").await {
             tracing::warn!(job = id, error = %err, "kembalikan kredit edit terputus gagal");
         }
     }

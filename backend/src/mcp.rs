@@ -26,7 +26,7 @@ const MAX_WAIT_SECS: u64 = 45;
 const MAX_REFS: usize = 5;
 pub(crate) const REF_MAX_BYTES: usize = 4 * 1024 * 1024;
 
-const INSTRUCTIONS: &str = "Video Jualan makes short AI videos for the Indonesian market and charges the user's Video Jualan credits: 1 credit per video, refunded automatically if generation fails.
+const INSTRUCTIONS: &str = "Video Jualan makes short AI videos for the Indonesian market and charges the user's Video Jualan credits: 1 credit per video, refunded automatically if generation fails. Editing with edit_video is free.
 
 Two kinds of video:
 - Affiliate: UGC-style promo videos that sell a product, service or app.
@@ -54,7 +54,7 @@ character and place in each prompt so they stay consistent, then join the scenes
 Editing (like a video editor, done on the server; there is no editing screen for the user, you are the editor):
 - edit_video renders a timeline: join and trim clips, transitions, speed, colour filters, zoom, image and solid-colour clips, \
 text and TikTok-style subtitles, music or voice-over from links, logo/watermark, resize to 9:16/16:9/1:1/4:5, fade in/out. \
-Costs 1 credit per render (refunded if it fails). Sources are video_ids from buat_video, daftar_video or earlier edits \
+Editing is free (no credits), up to 60 renders per 24 hours. Sources are video_ids from buat_video, daftar_video or earlier edits \
 (edit-...), or public https links.
 - Before editing, use info_video to get exact durations, so trims and text times fit.
 - After cek_video says done, call lihat_frame on the result at a few times to check text placement and the look; if \
@@ -189,7 +189,7 @@ edit result (text placement, logo, colours) or to choose where to cut.",
 }
 
 const EDIT_VIDEO_DESC: &str = "Edit and render a new video from a timeline (server-side video editor, like CapCut/Premiere). \
-Costs 1 Video Jualan credit per render (refunded if it fails). Returns video_id edit-… right away; rendering takes about \
+Free: costs no Video Jualan credits (limit 60 renders per 24 hours). Returns video_id edit-… right away; rendering takes about \
 20 s to 3 min, then call cek_video. Max 120 s output.
 
 Timeline model: clips play one after another. Each clip's `transition` blends it in from the previous clip (that overlap \
@@ -571,7 +571,7 @@ async fn cek_saldo(state: &AppState, user: &User) -> ToolResult {
     let enabled = state.cfg.generate_enabled();
     let videos_left = balance.video / i64::from(SCENE_CREDITS);
     let mut text = format!(
-        "Akun: {}\nSisa kredit: {} (bisa dipakai untuk apa saja: 1 kredit per video, 1 kredit per edit)",
+        "Akun: {}\nSisa kredit: {} (1 kredit per video, edit video gratis)",
         user.email, balance.total
     );
     text.push_str(&format!("\nVideo sedang diproses: {}/{}", active, state.cfg.max_active_jobs));
@@ -897,11 +897,9 @@ async fn edit_video(state: &AppState, user: &User, args: &Value) -> ToolResult {
     let started = edit::start(state, user, spec).await.map_err(|e| explain(state, e))?;
     Ok(tool_ok(
         format!(
-            "Video sedang diedit. video_id: {}\n{} kredit terpakai, sisa {} kredit.\n\
+            "Video sedang diedit (gratis, tanpa kredit). video_id: {}\n\
              Panggil cek_video dengan video_id ini dan wait_seconds=45 sampai selesai, lalu lihat_frame untuk memeriksa hasilnya.",
-            started.video_id,
-            edit::EDIT_CREDITS,
-            started.credits_left
+            started.video_id
         ),
         json!({ "videoId": started.video_id, "state": "processing", "creditCost": edit::EDIT_CREDITS, "creditsLeft": started.credits_left }),
     ))

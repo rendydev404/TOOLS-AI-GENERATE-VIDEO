@@ -435,6 +435,108 @@ const AI_EDITS = [
   ['📐', 'Semua ukuran', '9:16 · 1:1 · 4:5 · 16:9'],
 ] as const;
 
+/** Section editor video: setelah video jadi, langsung diedit di aplikasi (mockup ringan dari HTML, bukan screenshot). */
+function EditorSection({ ctaTo }: { ctaTo: string }) {
+  const clips = ['ugc-hijab-ngobrol-kamera', 'ugc-hijab-demo-aplikasi', 'ugc-hijab-mencatat'];
+  return (
+    <section className="ul-band ul-tint" id="editor">
+      <div className="ul-wrap">
+        <div className="ul-ed-head">
+          <span className="ul-ed-new">
+            <i /> BARU · Editor video gratis
+          </span>
+          <h2>
+            Video jadi? <em>Langsung edit di sini.</em>
+          </h2>
+          <p className="ul-lead">
+            Nggak perlu unduh dulu lalu buka aplikasi edit lain. Klik <b>Edit</b> di video yang baru jadi, editor ala CapCut langsung
+            terbuka: gabung adegan, kasih teks harga, musik, stiker, transisi, lalu ekspor. <b>Bisa dari HP maupun laptop.</b>
+          </p>
+        </div>
+
+        <div className="ul-ed-mock" aria-hidden="true">
+          <div className="ul-ed-top">
+            <span className="back">←</span>
+            <span className="name">Iklan hijab · draf</span>
+            <span className="ratio">9:16</span>
+            <span className="exp">Ekspor</span>
+          </div>
+          <div className="ul-ed-body">
+            <div className="ul-ed-rail">
+              {['Media', 'Audio', 'Teks', 'Stiker', 'Efek', 'Filter'].map((t, i) => (
+                <span key={t} className={i === 2 ? 'on' : ''}>
+                  <i />
+                  {t}
+                </span>
+              ))}
+            </div>
+            <div className="ul-ed-stage">
+              <div className="ul-ed-frame">
+                <img src={lp(`${clips[0]}.webp`)} alt="" loading="lazy" decoding="async" width={360} height={560} />
+                <img className="stk" src={`${BASE}stickers/sale.png`} alt="" loading="lazy" decoding="async" width={120} height={120} />
+                <span className="txt">Cuma Rp49.000</span>
+              </div>
+            </div>
+            <div className="ul-ed-insp">
+              <b>Edit teks</b>
+              <span className="field">Cuma Rp49.000</span>
+              <small>Gaya</small>
+              <div className="sw">
+                <span />
+                <span className="on" />
+                <span />
+              </div>
+              <small>Animasi</small>
+              <div className="chips">
+                <span className="on">Pop</span>
+                <span>Naik</span>
+                <span>Pudar</span>
+              </div>
+            </div>
+          </div>
+          <div className="ul-ed-tl">
+            <span className="ph">
+              <i />
+            </span>
+            <div className="row clips">
+              {clips.map((c) => (
+                <span key={c} style={{ backgroundImage: `url(${lp(`${c}.webp`)})` }} />
+              ))}
+            </div>
+            <div className="row">
+              <span className="bar text">T Cuma Rp49.000</span>
+              <span className="bar stk">SALE</span>
+            </div>
+            <div className="row">
+              <span className="bar music">♪ musik-latar.mp3</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="ul-ed-foot">
+          <div className="ul-ed-flow">
+            <span>
+              <b>1</b> Video jadi
+            </span>
+            <span>
+              <b>2</b> Klik Edit
+            </span>
+            <span>
+              <b>3</b> Ekspor &amp; unduh
+            </span>
+          </div>
+          <p>
+            <b>Edit dan ekspor gratis</b>, nggak motong kredit. Draf tersimpan otomatis, jadi bisa dilanjut kapan saja.
+          </p>
+          <Link to={ctaTo} className="ul-btn">
+            Coba editornya
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Section "AI Agent / MCP": Video Jualan bisa dipakai & diedit langsung dari Claude, ChatGPT, Gemini. */
 function AiAgentSection({ ctaTo }: { ctaTo: string }) {
   return (
@@ -556,7 +658,7 @@ function AiAgentSection({ ctaTo }: { ctaTo: string }) {
             Hubungkan ke AI-mu sekarang
           </Link>
           <p>
-            Pakai kredit yang sama: 1 kredit per video, 1 kredit per edit. Gagal? Kredit balik otomatis.
+            Pakai kredit yang sama: 1 kredit per video, edit video gratis. Gagal? Kredit balik otomatis.
           </p>
         </div>
       </div>
@@ -611,7 +713,11 @@ export function LandingPage() {
     ['Cocok buat affiliate fashion?', 'Cocok. Ada format Outfit Check (mirror selfie, putar badan, detail bahan) dan Try-On Haul (2–4 produk dicoba bergantian). Produknya dipakai di badan, bukan cuma dipegang.'],
     ['Drama AI itu seperti apa?', 'Video cerita pendek beberapa adegan. Drama iklan: ada masalah, konflik, lalu produkmu jadi solusinya. Drama cerita: konflik, twist, dan cliffhanger yang bisa dilanjut ke Part 2, 3, dan seterusnya dengan tokoh yang sama.'],
     ['Text to video itu apa?', 'Kamu cukup mengetik ide video (misalnya pemandangan, B-roll produk, atau adegan drama), lalu videonya langsung dibuat tanpa perlu foto. Durasi 5–15 detik, tegak atau mendatar, 1 kredit per video.'],
-    ['Bisa dari HP?', 'Bisa. Semua jalan di browser HP maupun laptop, termasuk bikin videonya.'],
+    [
+      'Bisa edit videonya sendiri?',
+      'Bisa, langsung di aplikasi ini. Klik Edit di video yang sudah jadi, editor ala CapCut terbuka: potong & gabung adegan, teks, musik, efek suara, stiker jualan, transisi, filter, kecepatan, sampai green screen. Kamu juga bisa unggah video atau foto sendiri. Edit dan ekspornya gratis, tidak memotong kredit, dan draf tersimpan otomatis.',
+    ],
+    ['Bisa dari HP?', 'Bisa. Semua jalan di browser HP maupun laptop, termasuk bikin dan ngedit videonya.'],
     [
       '1 paket dapat berapa video?',
       `Dihitung dari video iklan 20 detik (${SCENES_PER_AD} adegan, ${SCENES_PER_AD} kredit). ${packages
@@ -627,7 +733,7 @@ export function LandingPage() {
     ],
     [
       'Apa itu MCP? Perlu bayar AI-nya?',
-      'MCP (Model Context Protocol) itu "colokan" resmi yang bikin AI bisa memakai aplikasi lain. Konektor kustom di Claude bisa dipakai di paket gratis; di ChatGPT butuh paket berbayar; di Gemini sedang diluncurkan bertahap. Biaya video tetap dari kredit Video Jualan: 1 kredit per video, 1 kredit per edit.',
+      'MCP (Model Context Protocol) itu "colokan" resmi yang bikin AI bisa memakai aplikasi lain. Konektor kustom di Claude bisa dipakai di paket gratis; di ChatGPT butuh paket berbayar; di Gemini sedang diluncurkan bertahap. Biaya video tetap dari kredit Video Jualan: 1 kredit per video, edit video gratis.',
     ],
     ['Aman buat akun saya?', 'Platform seperti TikTok meminta konten AI ditandai. Nyalakan label konten AI saat upload dan hindari klaim berlebihan, supaya akun dan komisi kamu aman.'],
   ];
@@ -645,6 +751,7 @@ export function LandingPage() {
           </Link>
           <nav className="ul-nav" aria-label="Menu">
             <a href="#fitur" className="hide-sm">Fitur</a>
+            <a href="#editor" className="hide-sm">Editor</a>
             <a href="#ai-agent" className="hide-sm">AI Agent</a>
             <a href="#harga" className="hide-sm">Harga</a>
             <a href={WA} target="_blank" rel="noreferrer" className="hide-sm">Tanya dulu</a>
@@ -686,6 +793,9 @@ export function LandingPage() {
             <ul className="ul-trust">
               <li className="ai">
                 <a href="#ai-agent">Bisa lewat ChatGPT, Claude &amp; Gemini</a>
+              </li>
+              <li className="ai ed">
+                <a href="#editor">Edit video gratis di sini</a>
               </li>
               <li>Video iklan &amp; review</li>
               <li>Video fashion</li>
@@ -838,6 +948,8 @@ export function LandingPage() {
         </div>
       </section>
 
+      <EditorSection ctaTo={user ? '/edit' : '/daftar'} />
+
       <AiAgentSection ctaTo={user ? '/fitur-mcp' : '/daftar'} />
 
       <section className="ul-band ul-tint">
@@ -890,6 +1002,7 @@ export function LandingPage() {
                 ['Konten fashion', 'Ganti baju, rekam, edit transisi', 'Outfit check & try-on haul otomatis'],
                 ['Konten drama / cerita', 'Butuh pemain, lokasi, sutradara', 'Drama AI beberapa adegan, tokoh tetap sama'],
                 ['Ide jadi video', 'Cari footage stok atau syuting B-roll', 'Text to video: ketik, langsung jadi'],
+                ['Edit video', 'Unduh, buka aplikasi edit, upload lagi', 'Editor bawaan gratis: teks, musik, stiker, transisi'],
                 ['Aplikasi', 'Pindah-pindah 3–4 aplikasi AI, salin prompt', 'Semua di satu tempat, tanpa Google Flow'],
                 ['Biaya per video', 'Bisa ratusan ribu per video kreator', `Mulai ±${formatRupiah(Math.round(bestPerAd / 100) * 100)} per video iklan`],
               ].map(([a, b, c]) => (
@@ -952,6 +1065,7 @@ export function LandingPage() {
                     <li>Naskah & hook 3 detik tanpa batas</li>
                     <li>10 avatar siap pakai atau wajahmu sendiri</li>
                     <li>Bebas tukar jadi foto produk ala studio</li>
+                    <li>Editor video bawaan, gratis</li>
                     <li>Gagal dibuat? Kredit balik otomatis</li>
                   </ul>
                   <button type="button" className={`ul-btn ${p.highlight ? '' : 'ghost'}`} onClick={buy}>
@@ -993,7 +1107,7 @@ export function LandingPage() {
       <section className="ul-band ul-final">
         <div className="ul-wrap">
           <h2>Mulai bikin video hari ini</h2>
-          <p className="ul-lead">Iklan, affiliate, drama, atau text to video. Biarkan tool yang kerja, video pertama bisa jadi dalam beberapa menit.</p>
+          <p className="ul-lead">Iklan, affiliate, drama, atau text to video. Biarkan tool yang kerja, lalu rapikan sendiri di editornya. Video pertama bisa jadi dalam beberapa menit.</p>
           <button type="button" className="ul-btn" onClick={buy}>
             Pilih paket video
           </button>

@@ -1,6 +1,6 @@
 // Editor video ala aplikasi edit di HP: pratinjau di atas, timeline dengan garis putar di tengah, alat di bawah.
 // Di layar lebar tata letaknya seperti editor desktop (panel kiri, pratinjau tengah, pengaturan kanan).
-// Semua perubahan langsung terlihat di browser (gratis); server baru merender saat Ekspor (1 kredit).
+// Semua perubahan langsung terlihat di browser (gratis); server baru merender saat Ekspor (gratis, tanpa kredit).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
