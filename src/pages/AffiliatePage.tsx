@@ -2,10 +2,11 @@
 // Tidak memuat kode alat, jadi bisa dibuka pengguna yang belum membeli paket. Aturan komisi diatur admin di /admin/affiliate.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ImageIcon, Landmark, MessageCircle, Pencil } from 'lucide-react';
+import { ArrowLeft, ImageIcon, MessageCircle, Pencil } from 'lucide-react';
 import { pct } from '@/components/AffiliateBanner';
 import { NotificationBell } from '@/components/NotificationBell';
 import { ProofDialog } from '@/components/ProofDialog';
+import { BankLogo, BankPicker } from '@/components/BankPicker';
 import { Button, CopyButton, Notice, Tag } from '@/components/ui/Primitives';
 import { StudioFlowLogo } from '@/components/ui/StudioFlowLogos';
 import { apiFetch, ApiError, DEFAULT_PACKAGES, formatDate, formatRupiah, useSession } from '@/lib/session';
@@ -32,8 +33,6 @@ interface Dashboard {
   pageSize: number;
   payouts: { id: number; amountIdr: number; status: 'requested' | 'paid' | 'rejected'; bank: string; note: string; createdAt: string; processedAt: string | null }[];
 }
-
-const BANKS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'Permata', 'SeaBank', 'Bank Jago', 'DANA', 'GoPay', 'OVO', 'ShopeePay'];
 
 const commissionOf = (price: number, rate: number) => Math.floor((price * Math.round(rate * 100)) / 10_000);
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -148,15 +147,13 @@ function BankForm({ initial, onSaved, onCancel }: { initial: NonNullable<Dashboa
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-[13px] text-[var(--text-secondary)]">
-          <span className="mb-1.5 block">Bank / e-wallet</span>
-          <input list="daftar-bank" required maxLength={30} placeholder="BCA" value={f.bankName} onChange={set('bankName')} className={inputClass} />
-          <datalist id="daftar-bank">
-            {BANKS.map((b) => (
-              <option key={b} value={b} />
-            ))}
-          </datalist>
-        </label>
+        {/* div, bukan label: klik opsi di dalam label akan memicu tombol dropdown lagi. */}
+        <div className="block text-[13px] text-[var(--text-secondary)]">
+          <span id="label-bank" className="mb-1.5 block">
+            Bank / e-wallet
+          </span>
+          <BankPicker labelId="label-bank" value={f.bankName} onChange={(bankName) => setF((cur) => ({ ...cur, bankName }))} inputClass={inputClass} />
+        </div>
         <label className="block text-[13px] text-[var(--text-secondary)]">
           <span className="mb-1.5 block">Nomor rekening / HP</span>
           <input required inputMode="numeric" maxLength={30} placeholder="1234567890" value={f.bankAccount} onChange={set('bankAccount')} className={inputClass} />
@@ -247,7 +244,7 @@ function Balance({ data, reload }: { data: Dashboard; reload: () => Promise<void
       <div className="mt-5 border-t border-[var(--border-soft)] pt-4">
         {hasBank && !editing ? (
           <div className="flex items-center gap-3">
-            <Landmark size={18} className="shrink-0 text-[var(--text-tertiary)]" />
+            <BankLogo name={aff.bankName} />
             <div className="min-w-0 flex-1 text-[14px]">
               <div className="truncate text-[var(--text-primary)]">
                 {aff.bankName} <span className="tnum">{aff.bankAccount}</span>
