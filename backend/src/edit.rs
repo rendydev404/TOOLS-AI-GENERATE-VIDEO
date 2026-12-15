@@ -1,6 +1,6 @@
-//! Editing video untuk AI agent (lewat MCP saja, tanpa tampilan di aplikasi). AI mengirim timeline JSON (klip,
-//! transisi, teks, subtitle, musik, logo, ukuran), server merakitnya dengan ffmpeg di latar belakang, lalu hasilnya
-//! disimpan seperti video lain (job_files 72 jam + tautan /v/…). Biaya 1 kredit per hasil, dikembalikan bila gagal.
+//! Mesin editing video: dipakai AI agent (MCP) dan editor di dashboard (editor.rs). Timeline JSON (klip, transisi,
+//! teks, subtitle, musik, logo, ukuran) dirakit dengan ffmpeg di latar belakang, lalu hasilnya disimpan seperti video
+//! lain (job_files 72 jam + tautan /v/…). Biaya 1 kredit per hasil, dikembalikan bila gagal.
 //!
 //! Render satu per satu (semaphore) dan ffmpeg dibatasi 2 thread supaya VPS tetap ringan.
 use crate::auth::User;
@@ -122,6 +122,42 @@ pub fn parse_ref(raw: &str) -> Option<VideoRef<'_>> {
     Engine::parse(engine).map(|e| VideoRef::Gen(e, id))
 }
 
+/// File unggahan editor ("upload-<hex>"): musik, foto, atau video dari perangkat pengguna. Disimpan di disk per akun.
+pub fn parse_upload(raw: &str) -> Option<&str> {
+    let id = raw.trim().strip_prefix("upload-")?;
+    ((16..=32).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())).then_some(id)
+}
+
+/// Folder file unggahan editor. Dibersihkan `cache_janitor` (48 jam sejak terakhir dipakai, total maks 2 GB).
+pub fn uploads_dir() -> PathBuf {
+    std::env::temp_dir().join("vj-edit-uploads")
+}
+pub const UPLOAD_TTL: Duration = Duration::from_secs(48 * 3600);
+const UPLOADS_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Aset bawaan: "sticker:<id>" (PNG di STICKER_DIR) dan "sfx:<id>" (MP3 di SFX_DIR).
+pub fn parse_asset(raw: &str) -> Option<(&'static str, &str)> {
+    let raw = raw.trim();
+    let (kind, id) = if let Some(id) = raw.strip_prefix("sticker:") {
+        ("sticker", id)
+    } else if let Some(id) = raw.strip_prefix("sfx:") {
+        ("sfx", id)
+    } else {
+        return None;
+    };
+    ((1..=40).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')).then_some((kind, id))
+}
+
+pub fn asset_path(kind: &str, id: &str) -> PathBuf {
+    let (key, default, ext) = if kind == "sticker" { ("STICKER_DIR", "assets/stickers", "png") } else { ("SFX_DIR", "assets/sfx", "mp3") };
+    PathBuf::from(std::env::var(key).ok().filter(|s| !s.is_empty()).unwrap_or_else(|| default.into())).join(format!("{id}.{ext}"))
+}
+
+/// Path unggahan milik akun ini (nama file memuat id akun, jadi akun lain tidak bisa memakainya).
+pub fn upload_path(user_id: i64, id: &str) -> PathBuf {
+    uploads_dir().join(format!("u{user_id}-{id}"))
+}
+
 // ---------------------------------------------------------------- Timeline
 
 fn d_aspect() -> String {
@@ -229,7 +265,77 @@ pub struct EditSpec {
     pub fade_out: f64,
     #[serde(default)]
     pub title: Option<String>,
+    /// Latar saat video tidak memenuhi layar (fit contain / diperkecil / digeser): "color" atau "blur".
+    #[serde(default = "d_color")]
+    pub canvas: String,
+    /// Efek video pada rentang waktu (getar, kilat, buram, hitam putih, glitch, …).
+    #[serde(default)]
+    pub effects: Vec<Effect>,
 }
+
+fn d_color() -> String {
+    "color".into()
+}
+
+/// Efek video di atas klip & layer, di bawah teks.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Effect {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub start: f64,
+    pub end: f64,
+}
+
+pub const EFFECTS: [&str; 12] = ["shake", "zoom_pulse", "flash", "blur", "bw", "sepia", "glitch", "vignette", "invert", "letterbox", "grain", "warm"];
+
+/// Posisi/ukuran/putaran klip di dalam bingkai. scale 1 = pas (sesuai fit); x/y = geser (% lebar/tinggi video).
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct Transform {
+    pub scale: Option<f64>,
+    pub x: f64,
+    pub y: f64,
+    pub rotate: f64,
+}
+
+/// Titik kunci transform (detik sejak klip mulai).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct TKey {
+    pub time: f64,
+    #[serde(default = "d_one")]
+    pub scale: f64,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default)]
+    pub rotate: f64,
+}
+
+/// Potong tepi sumber (% dari lebar/tinggi asli).
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct Crop {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
+/// Animasi masuk/keluar klip.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ClipAnim {
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default = "d_half")]
+    pub duration: f64,
+}
+
+pub const CLIP_ANIMS: [&str; 8] = ["fade", "zoom_in", "zoom_out", "slide_left", "slide_right", "slide_up", "slide_down", "spin"];
+pub const VOICES: [&str; 5] = ["none", "chipmunk", "deep", "echo", "radio"];
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -257,6 +363,28 @@ pub struct Clip {
     pub flip: String,
     #[serde(default)]
     pub keyframes: Vec<Keyframe>,
+    #[serde(default)]
+    pub crop: Option<Crop>,
+    #[serde(default)]
+    pub transform: Option<Transform>,
+    #[serde(default)]
+    pub transform_keyframes: Vec<TKey>,
+    #[serde(default)]
+    pub anim_in: Option<ClipAnim>,
+    #[serde(default)]
+    pub anim_out: Option<ClipAnim>,
+    /// Bekukan satu frame dari video (detik trim_start) selama `duration`.
+    #[serde(default)]
+    pub freeze: bool,
+    /// Putar mundur.
+    #[serde(default)]
+    pub reverse: bool,
+    /// Kurangi bising suara klip.
+    #[serde(default)]
+    pub denoise: bool,
+    /// Pengubah suara: none, chipmunk, deep, echo, radio.
+    #[serde(default = "d_none")]
+    pub voice: String,
 }
 
 /// Titik kunci kamera dalam klip: waktu (detik sejak klip mulai), zoom (1 = utuh), pusat x/y (% bingkai).
@@ -305,6 +433,13 @@ pub struct Layer {
     pub flip: String,
     #[serde(default)]
     pub chroma_key: Option<ChromaKey>,
+    /// Putaran (derajat).
+    #[serde(default)]
+    pub rotate: f64,
+    #[serde(default)]
+    pub fade_in: f64,
+    #[serde(default)]
+    pub fade_out: f64,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -335,6 +470,40 @@ pub struct Filters {
     pub saturation: Option<f64>,
     pub grayscale: bool,
     pub blur: f64,
+    /// Rona warna (derajat, -180..180).
+    pub hue: f64,
+    /// Suhu warna (-1 dingin .. 1 hangat).
+    pub temperature: f64,
+    /// Nuansa sepia/vintage (0..1).
+    pub sepia: f64,
+    /// Ketajaman (0..1).
+    pub sharpen: f64,
+    /// Vinyet / gelap di tepi (0..1).
+    pub vignette: f64,
+}
+
+impl Filters {
+    /// Matriks warna 3x3 (baris R, G, B) untuk suhu & sepia. Rumus yang sama dipakai pratinjau di browser.
+    pub fn matrix(&self) -> Option<[f64; 9]> {
+        if self.temperature.abs() < 1e-6 && self.sepia.abs() < 1e-6 {
+            return None;
+        }
+        const SEPIA: [f64; 9] = [0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131];
+        const ID: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        let s = self.sepia.clamp(0.0, 1.0);
+        let mut m = [0.0; 9];
+        for i in 0..9 {
+            m[i] = ID[i] + (SEPIA[i] - ID[i]) * s;
+        }
+        let t = self.temperature.clamp(-1.0, 1.0);
+        let gains = [1.0 + 0.16 * t, 1.0 + 0.04 * t, 1.0 - 0.18 * t];
+        for row in 0..3 {
+            for col in 0..3 {
+                m[row * 3 + col] *= gains[row];
+            }
+        }
+        Some(m)
+    }
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -365,7 +534,37 @@ pub struct TextItem {
     pub bold: bool,
     #[serde(default = "d_fade")]
     pub animation: String,
+    /// Animasi keluar. Kosong = pudar bila `animation` bukan none.
+    #[serde(default)]
+    pub animation_out: Option<String>,
+    /// Jenis huruf (lihat FONTS). Kosong = Montserrat.
+    #[serde(default)]
+    pub font: Option<String>,
+    /// Tebal garis tepi (pengali, 1 = bawaan).
+    #[serde(default = "d_one")]
+    pub outline_width: f64,
+    /// Bayangan. Kosong = otomatis (ada bila tanpa garis & tanpa kotak).
+    #[serde(default)]
+    pub shadow: Option<bool>,
 }
+
+/// Pilihan huruf: id → file di FONT_DIR.
+pub const FONTS: [(&str, &str); 13] = [
+    ("montserrat", "Montserrat-800.ttf"),
+    ("montserrat-regular", "Montserrat-500.ttf"),
+    ("poppins", "Poppins-ExtraBold.ttf"),
+    ("bebas", "BebasNeue-Regular.ttf"),
+    ("anton", "Anton-Regular.ttf"),
+    ("bangers", "Bangers-Regular.ttf"),
+    ("luckiest", "LuckiestGuy-Regular.ttf"),
+    ("righteous", "Righteous-Regular.ttf"),
+    ("abril", "AbrilFatface-Regular.ttf"),
+    ("marker", "PermanentMarker-Regular.ttf"),
+    ("pacifico", "Pacifico-Regular.ttf"),
+    ("lobster", "Lobster-Regular.ttf"),
+    ("courgette", "Courgette-Regular.ttf"),
+];
+pub const TEXT_ANIMS: [&str; 7] = ["none", "fade", "slide_up", "slide_down", "slide_left", "slide_right", "pop"];
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -443,6 +642,10 @@ pub struct AudioTrack {
     pub duck: bool,
     #[serde(default = "d_medium")]
     pub duck_amount: String,
+    #[serde(default)]
+    pub denoise: bool,
+    #[serde(default = "d_none")]
+    pub voice: String,
 }
 
 /// "#RGB", "#RRGGBB" atau "#RRGGBBAA" → (warna ffmpeg "0xRRGGBB", alpha 0..1).
@@ -477,7 +680,7 @@ fn is_url(s: &str) -> bool {
 
 fn check_source(s: &str, what: &str, allow_color: bool) -> Result<(), String> {
     let s = s.trim();
-    if parse_ref(s).is_some() || is_url(s) {
+    if parse_ref(s).is_some() || parse_upload(s).is_some() || parse_asset(s).is_some() || is_url(s) {
         return Ok(());
     }
     if allow_color && s.strip_prefix("color:").and_then(parse_color).is_some() {
@@ -536,8 +739,40 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
             }
             range(t.duration, 0.1, 2.0, &format!("{w}.transition.duration"))?;
         }
-        if c.keyframes.len() > 12 {
+        if c.keyframes.len() > 12 || c.transform_keyframes.len() > 12 {
             return Err(format!("{w}.keyframes maksimal 12."));
+        }
+        if let Some(cr) = &c.crop {
+            for (v, n) in [(cr.left, "left"), (cr.top, "top"), (cr.right, "right"), (cr.bottom, "bottom")] {
+                range(v, 0.0, 45.0, &format!("{w}.crop.{n}"))?;
+            }
+        }
+        let check_tf = |sc: f64, x: f64, y: f64, r: f64, what: &str| -> Result<(), String> {
+            range(sc, 0.1, 5.0, &format!("{what}.scale"))?;
+            range(x, -150.0, 150.0, &format!("{what}.x"))?;
+            range(y, -150.0, 150.0, &format!("{what}.y"))?;
+            range(r, -720.0, 720.0, &format!("{what}.rotate"))
+        };
+        if let Some(t) = &c.transform {
+            check_tf(t.scale.unwrap_or(1.0), t.x, t.y, t.rotate, &format!("{w}.transform"))?;
+        }
+        for (k, kf) in c.transform_keyframes.iter().enumerate() {
+            range(kf.time, 0.0, 120.0, &format!("{w}.transform_keyframes[{k}].time"))?;
+            check_tf(kf.scale, kf.x, kf.y, kf.rotate, &format!("{w}.transform_keyframes[{k}]"))?;
+        }
+        for (a, n) in [(&c.anim_in, "anim_in"), (&c.anim_out, "anim_out")] {
+            if let Some(a) = a {
+                if !CLIP_ANIMS.contains(&a.kind.as_str()) {
+                    return Err(format!("{w}.{n}.type harus salah satu: {}.", CLIP_ANIMS.join(", ")));
+                }
+                range(a.duration, 0.1, 3.0, &format!("{w}.{n}.duration"))?;
+            }
+        }
+        if !VOICES.contains(&c.voice.as_str()) {
+            return Err(format!("{w}.voice harus salah satu: {}.", VOICES.join(", ")));
+        }
+        if c.reverse && c.freeze {
+            return Err(format!("{w}: reverse dan freeze tidak bisa bersamaan."));
         }
         for (k, kf) in c.keyframes.iter().enumerate() {
             range(kf.time, 0.0, 120.0, &format!("{w}.keyframes[{k}].time"))?;
@@ -550,6 +785,11 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
             range(f.contrast.unwrap_or(1.0), 0.0, 3.0, &format!("{w}.filters.contrast"))?;
             range(f.saturation.unwrap_or(1.0), 0.0, 3.0, &format!("{w}.filters.saturation"))?;
             range(f.blur, 0.0, 20.0, &format!("{w}.filters.blur"))?;
+            range(f.hue, -180.0, 180.0, &format!("{w}.filters.hue"))?;
+            range(f.temperature, -1.0, 1.0, &format!("{w}.filters.temperature"))?;
+            range(f.sepia, 0.0, 1.0, &format!("{w}.filters.sepia"))?;
+            range(f.sharpen, 0.0, 1.0, &format!("{w}.filters.sharpen"))?;
+            range(f.vignette, 0.0, 1.0, &format!("{w}.filters.vignette"))?;
         }
     }
     let sub_count = spec.subtitles.as_ref().map(|s| s.items.len()).unwrap_or(0);
@@ -575,9 +815,13 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
             parse_color(b).ok_or(format!("{w}.background harus seperti #000000."))?;
         }
         range(t.background_opacity, 0.0, 1.0, &format!("{w}.background_opacity"))?;
-        if !matches!(t.animation.as_str(), "none" | "fade" | "slide_up" | "pop") {
-            return Err(format!("{w}.animation harus none, fade, slide_up, atau pop."));
+        if !TEXT_ANIMS.contains(&t.animation.as_str()) || t.animation_out.as_deref().is_some_and(|a| !TEXT_ANIMS.contains(&a)) {
+            return Err(format!("{w}.animation harus salah satu: {}.", TEXT_ANIMS.join(", ")));
         }
+        if t.font.as_deref().is_some_and(|f| !FONTS.iter().any(|(id, _)| *id == f)) {
+            return Err(format!("{w}.font tidak dikenal. Pilihan: {}.", FONTS.iter().map(|f| f.0).collect::<Vec<_>>().join(", ")));
+        }
+        range(t.outline_width, 0.0, 4.0, &format!("{w}.outline_width"))?;
     }
     if let Some(s) = &spec.subtitles {
         if !matches!(s.style.as_str(), "tiktok" | "box" | "clean" | "karaoke" | "word") {
@@ -608,7 +852,7 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
     }
     for (i, o) in spec.overlays.iter().enumerate() {
         let w = format!("overlays[{i}]");
-        if !is_url(o.source.trim()) {
+        if !is_url(o.source.trim()) && parse_upload(&o.source).is_none() && parse_asset(&o.source).is_none() {
             return Err(format!("{w}.source harus link gambar (PNG/JPG/WEBP)."));
         }
         if !matches!(o.position.as_str(), "top_left" | "top_right" | "bottom_left" | "bottom_right" | "center" | "top" | "bottom") {
@@ -656,6 +900,9 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
         if !matches!(l.flip.as_str(), "none" | "horizontal" | "vertical") {
             return Err(format!("{w}.flip harus none, horizontal, atau vertical."));
         }
+        range(l.rotate, -360.0, 360.0, &format!("{w}.rotate"))?;
+        range(l.fade_in, 0.0, 5.0, &format!("{w}.fade_in"))?;
+        range(l.fade_out, 0.0, 5.0, &format!("{w}.fade_out"))?;
         if let Some(k) = &l.chroma_key {
             parse_color(&k.color).ok_or(format!("{w}.chroma_key.color harus seperti #00FF00."))?;
             range(k.similarity, 0.01, 0.6, &format!("{w}.chroma_key.similarity"))?;
@@ -681,9 +928,29 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
         if !matches!(a.duck_amount.as_str(), "light" | "medium" | "strong") {
             return Err(format!("{w}.duck_amount harus light, medium, atau strong."));
         }
+        if !VOICES.contains(&a.voice.as_str()) {
+            return Err(format!("{w}.voice harus salah satu: {}.", VOICES.join(", ")));
+        }
     }
     range(spec.fade_in, 0.0, 5.0, "fade_in")?;
     range(spec.fade_out, 0.0, 5.0, "fade_out")?;
+    if !matches!(spec.canvas.as_str(), "color" | "blur") {
+        return Err("canvas harus color atau blur.".into());
+    }
+    if spec.effects.len() > 12 {
+        return Err("Maksimal 12 efek.".into());
+    }
+    for (i, e) in spec.effects.iter().enumerate() {
+        if !EFFECTS.contains(&e.kind.as_str()) {
+            return Err(format!("effects[{i}].type harus salah satu: {}.", EFFECTS.join(", ")));
+        }
+        if !(e.start.is_finite() && e.end.is_finite() && e.start >= 0.0 && e.end > e.start + 0.1 && e.end <= MAX_TOTAL_SECS) {
+            return Err(format!("effects[{i}]: start/end tidak valid."));
+        }
+    }
+    if spec.clips.iter().filter(|c| c.reverse).count() > 4 {
+        return Err("Maksimal 4 klip diputar mundur.".into());
+    }
     Ok(())
 }
 
@@ -765,6 +1032,18 @@ fn touch(path: &Path) {
 /// Path file lokal untuk sumber: video milik pengguna (video_id, kepemilikan selalu dicek) atau link publik (aman dari SSRF).
 async fn source_file(state: &AppState, user_id: i64, source: &str) -> Result<PathBuf, String> {
     let source = source.trim();
+    if let Some((kind, id)) = parse_asset(source) {
+        let path = asset_path(kind, id);
+        return if path.is_file() { Ok(path) } else { Err(format!("{source} tidak ada.")) };
+    }
+    if let Some(id) = parse_upload(source) {
+        let path = upload_path(user_id, id);
+        if !tokio::fs::try_exists(&path).await.unwrap_or(false) {
+            return Err("file unggahan sudah tidak ada di server (lewat 48 jam). Unggah ulang filenya.".into());
+        }
+        touch(&path);
+        return Ok(path);
+    }
     let dir = cache_dir();
     tokio::fs::create_dir_all(&dir).await.map_err(|_| "gagal menyiapkan cache.".to_string())?;
     if let Some(r) = parse_ref(source) {
@@ -821,32 +1100,38 @@ async fn source_file(state: &AppState, user_id: i64, source: &str) -> Result<Pat
     Ok(path)
 }
 
-/// Tiap 10 menit: buang bahan yang tidak dipakai 30 menit, dan yang paling lama bila cache melebihi 1 GB.
+/// Tiap 10 menit: buang bahan cache yang tidak dipakai 30 menit (unggahan editor: 48 jam), lalu yang paling lama
+/// bila folder melebihi batasnya.
 pub async fn cache_janitor() {
     let mut tick = tokio::time::interval(Duration::from_secs(600));
     loop {
         tick.tick().await;
-        let Ok(rd) = std::fs::read_dir(cache_dir()) else { continue };
-        let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
-        for e in rd.flatten() {
-            let Ok(m) = e.metadata() else { continue };
-            let modified = m.modified().unwrap_or(std::time::UNIX_EPOCH);
-            let stale = modified.elapsed().map(|a| a > CACHE_TTL).unwrap_or(true);
-            if stale {
-                let _ = std::fs::remove_file(e.path());
-            } else {
-                files.push((modified, m.len(), e.path()));
-            }
+        sweep(&cache_dir(), CACHE_TTL, CACHE_MAX_BYTES);
+        sweep(&uploads_dir(), UPLOAD_TTL, UPLOADS_MAX_BYTES);
+    }
+}
+
+fn sweep(dir: &Path, ttl: Duration, max_bytes: u64) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
+    for e in rd.flatten() {
+        let Ok(m) = e.metadata() else { continue };
+        let modified = m.modified().unwrap_or(std::time::UNIX_EPOCH);
+        let stale = modified.elapsed().map(|a| a > ttl).unwrap_or(true);
+        if stale {
+            let _ = std::fs::remove_file(e.path());
+        } else {
+            files.push((modified, m.len(), e.path()));
         }
-        let mut total: u64 = files.iter().map(|f| f.1).sum();
-        files.sort_by_key(|f| f.0);
-        for (_, len, path) in files {
-            if total <= CACHE_MAX_BYTES {
-                break;
-            }
-            if std::fs::remove_file(&path).is_ok() {
-                total -= len;
-            }
+    }
+    let mut total: u64 = files.iter().map(|f| f.1).sum();
+    files.sort_by_key(|f| f.0);
+    for (_, len, path) in files {
+        if total <= max_bytes {
+            break;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            total -= len;
         }
     }
 }
@@ -1035,6 +1320,164 @@ Style: S,Montserrat Thin,{},{primary},{secondary},&H00000000,&H80000000,-1,0,0,0
     doc
 }
 
+/// Filter warna sebelum diskala (urutan sama dengan pratinjau di browser).
+fn color_filters(f: &Filters) -> Vec<String> {
+    let mut out = Vec::new();
+    let (cn, sa) = (f.contrast.unwrap_or(1.0), f.saturation.unwrap_or(1.0));
+    if f.brightness.abs() > 1e-6 || (cn - 1.0).abs() > 1e-6 || (sa - 1.0).abs() > 1e-6 {
+        out.push(format!("eq=brightness={}:contrast={}:saturation={}", n(f.brightness), n(cn), n(sa)));
+    }
+    if f.hue.abs() > 0.5 {
+        out.push(format!("hue=h={}", n(f.hue)));
+    }
+    if let Some(m) = f.matrix() {
+        out.push(format!(
+            "colorchannelmixer=rr={}:rg={}:rb={}:gr={}:gg={}:gb={}:br={}:bg={}:bb={}",
+            n(m[0]),
+            n(m[1]),
+            n(m[2]),
+            n(m[3]),
+            n(m[4]),
+            n(m[5]),
+            n(m[6]),
+            n(m[7]),
+            n(m[8])
+        ));
+    }
+    if f.grayscale {
+        out.push("hue=s=0".into());
+    }
+    if f.blur > 0.0 {
+        out.push(format!("boxblur={}", n(f.blur.round().max(1.0))));
+    }
+    if f.sharpen > 0.01 {
+        out.push(format!("unsharp=5:5:{}", n(0.3 + 1.2 * f.sharpen)));
+    }
+    out
+}
+
+fn vignette_filter(f: &Filters) -> Option<String> {
+    (f.vignette > 0.01).then(|| format!("vignette=angle={}", n(0.25 + 0.75 * f.vignette.min(1.0))))
+}
+
+pub enum EffectPlan {
+    /// Filter yang mendukung `enable` (diberi batas waktu satu per satu).
+    Inline(Vec<String>),
+    /// Filter tanpa `enable` (crop/scale): dijalankan di cabang lalu ditumpuk hanya pada rentang efek.
+    Branch(String),
+}
+
+/// Filter satu efek video. `s0` = detik mulai efek (untuk ekspresi waktu).
+pub fn effect_filters(kind: &str, w: u32, h: u32, s0: &str) -> EffectPlan {
+    let one = |f: &str| EffectPlan::Inline(vec![f.to_string()]);
+    match kind {
+        "shake" => EffectPlan::Branch(format!(
+            "crop=w=iw*0.92:h=ih*0.92:x='iw*0.04+iw*0.03*sin(t*41)':y='ih*0.04+ih*0.025*cos(t*37)',scale={w}:{h}:flags={SWS}"
+        )),
+        "zoom_pulse" => EffectPlan::Branch(format!(
+            "scale=w='trunc({w}*(1.08+0.06*sin((t-{s0})*9))/2)*2':h='trunc({h}*(1.08+0.06*sin((t-{s0})*9))/2)*2':eval=frame:flags={SWS},crop={w}:{h}"
+        )),
+        "flash" => one(&format!("eq=brightness='0.6*max(0,1-mod(t-{s0},0.5)/0.2)':eval=frame")),
+        "blur" => one("boxblur=12:2"),
+        "bw" => one("hue=s=0"),
+        "sepia" => one("colorchannelmixer=rr=0.393:rg=0.769:rb=0.189:gr=0.349:gg=0.686:gb=0.168:br=0.272:bg=0.534:bb=0.131"),
+        "glitch" => one("rgbashift=rh=-14:bh=14:gv=4"),
+        "vignette" => one("vignette=angle=PI/3"),
+        "invert" => one("negate"),
+        "letterbox" => EffectPlan::Inline(vec![
+            "drawbox=x=0:y=0:w=iw:h=ih*0.12:color=black:t=fill".into(),
+            "drawbox=x=0:y=ih*0.88:w=iw:h=ih*0.12:color=black:t=fill".into(),
+        ]),
+        "grain" => one("noise=alls=22:allf=t"),
+        _ => one("colorchannelmixer=rr=1.15:gg=1.03:bb=0.82"),
+    }
+}
+
+/// Kurangi bising & pengubah suara (setelah aformat 44100 Hz).
+fn audio_fx(denoise: bool, voice: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if denoise {
+        out.push("afftdn=nr=14:nf=-35".into());
+    }
+    match voice {
+        "chipmunk" => out.extend(["asetrate=59535".to_string(), "aresample=44100".into(), "atempo=0.7407".into()]),
+        "deep" => out.extend(["asetrate=34398".to_string(), "aresample=44100".into(), "atempo=1.2821".into()]),
+        "echo" => out.push("aecho=0.8:0.7:110:0.35".into()),
+        "radio" => out.extend(["highpass=f=450".to_string(), "lowpass=f=3200".into(), "volume=1.6".into()]),
+        _ => {}
+    }
+    out
+}
+
+/// Ekspresi gerak klip (waktu `t` = detik sejak klip mulai): ukuran, geser (% bingkai), putaran (derajat).
+pub struct Motion {
+    pub scale: String,
+    pub x: String,
+    pub y: String,
+    pub rotate: String,
+    pub rotates: bool,
+    pub dynamic: bool,
+    pub fade_in: Option<f64>,
+    pub fade_out: Option<f64>,
+}
+
+pub fn clip_motion(c: &Clip, d: f64) -> Motion {
+    let tf = c.transform.clone().unwrap_or_default();
+    let mut kf = c.transform_keyframes.clone();
+    kf.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let pw = |f: &dyn Fn(&TKey) -> f64| piecewise(&kf.iter().map(|k| (k.time.min(d), f(k))).collect::<Vec<_>>(), "t");
+    let (mut s, mut x, mut y, mut r) = if kf.is_empty() {
+        (n(tf.scale.unwrap_or(1.0)), n(tf.x), n(tf.y), n(tf.rotate))
+    } else {
+        (pw(&|k| k.scale), pw(&|k| k.x), pw(&|k| k.y), pw(&|k| k.rotate))
+    };
+    let mut dynamic = kf.len() > 1;
+    let mut rotates = if kf.is_empty() { tf.rotate.abs() > 0.01 } else { kf.iter().any(|k| k.rotate.abs() > 0.01) };
+    let (mut fade_in, mut fade_out) = (None, None);
+    if let Some(a) = &c.anim_in {
+        let dd = a.duration.min(d / 2.0).max(0.05);
+        // Perlambatan di ujung: e naik 0→1 cepat lalu melambat.
+        let e = format!("(1-pow(1-min(1,t/{}),2))", n(dd));
+        match a.kind.as_str() {
+            "fade" => fade_in = Some(dd),
+            "zoom_in" => s = format!("({s})*(0.6+0.4*{e})"),
+            "zoom_out" => s = format!("({s})*(1.4-0.4*{e})"),
+            "slide_left" => x = format!("({x})+100*(1-{e})"),
+            "slide_right" => x = format!("({x})-100*(1-{e})"),
+            "slide_up" => y = format!("({y})+100*(1-{e})"),
+            "slide_down" => y = format!("({y})-100*(1-{e})"),
+            "spin" => {
+                r = format!("({r})-360*(1-{e})");
+                rotates = true;
+                s = format!("({s})*(0.5+0.5*{e})");
+            }
+            _ => {}
+        }
+        dynamic |= a.kind != "fade";
+    }
+    if let Some(a) = &c.anim_out {
+        let dd = a.duration.min(d / 2.0).max(0.05);
+        let q = format!("pow(max(0,(t-{})/{}),2)", n(d - dd), n(dd));
+        match a.kind.as_str() {
+            "fade" => fade_out = Some(dd),
+            "zoom_in" => s = format!("({s})*(1+0.5*{q})"),
+            "zoom_out" => s = format!("({s})*(1-0.6*{q})"),
+            "slide_left" => x = format!("({x})-100*{q}"),
+            "slide_right" => x = format!("({x})+100*{q}"),
+            "slide_up" => y = format!("({y})-100*{q}"),
+            "slide_down" => y = format!("({y})+100*{q}"),
+            "spin" => {
+                r = format!("({r})+360*{q}");
+                rotates = true;
+                s = format!("({s})*(1-0.5*{q})");
+            }
+            _ => {}
+        }
+        dynamic |= a.kind != "fade";
+    }
+    Motion { scale: s, x, y, rotate: r, rotates, dynamic, fade_in, fade_out }
+}
+
 struct Resolved {
     file: Option<PathBuf>,
     info: MediaInfo,
@@ -1044,6 +1487,8 @@ pub struct Plan {
     pub args: Vec<String>,
     pub total: f64,
     pub text_files: Vec<(String, String)>,
+    /// Font pilihan pengguna (nama file di FONT_DIR) yang perlu disalin ke folder kerja.
+    pub font_files: Vec<String>,
 }
 
 /// Susun argumen ffmpeg (tanpa nama program) dari timeline + info bahan. Semua path relatif ke folder kerja.
@@ -1067,9 +1512,10 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         let mut chain: Vec<String> = Vec::new();
         let d: f64;
         let mut audio_from: Option<usize> = None;
+        // Gambar atau frame beku: satu frame diskala/difilter sekali lalu diulang (bukan didekode 30x per detik).
         let mut image = false;
         let v_label: String;
-        if let Some((col, _)) = color {
+        if let Some((col, _)) = &color {
             d = c.duration.unwrap_or(3.0);
             v_label = format!("cl{i}");
             fg.push(format!("color=c={col}:s={w}x{h}:r={FPS}:d={}[{v_label}]", n(d)));
@@ -1081,10 +1527,17 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
             }
             if r.info.is_image {
                 d = c.duration.unwrap_or(3.0);
-                // Satu frame saja: diskala/difilter sekali, lalu diulang dengan filter loop (bukan didekode 30x per detik).
                 let k = add_input(vec!["-threads".into(), DEC_THREADS.into(), "-i".into(), file], &mut inputs);
                 v_label = format!("{k}:v");
                 image = true;
+            } else if c.freeze {
+                d = c.duration.unwrap_or(2.0);
+                let dur = r.info.duration.unwrap_or(0.0);
+                let at = c.trim_start.min((dur - 0.05).max(0.0));
+                let k = add_input(vec!["-threads".into(), DEC_THREADS.into(), "-ss".into(), n(at), "-i".into(), file], &mut inputs);
+                v_label = format!("{k}:v");
+                image = true;
+                chain.push("trim=end_frame=1,setpts=PTS-STARTPTS".into());
             } else {
                 let dur = r.info.duration.ok_or_else(|| format!("clips[{i}]: durasi video tidak terbaca."))?;
                 let te = c.trim_end.unwrap_or(dur).min(dur);
@@ -1110,54 +1563,118 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         if d < 0.3 {
             return Err(format!("clips[{i}]: terlalu pendek setelah dipotong (minimal 0.3 detik)."));
         }
+        if let Some(cr) = c.crop.as_ref().filter(|cr| cr.left + cr.top + cr.right + cr.bottom > 0.01) {
+            chain.push(format!(
+                "crop=trunc(iw*{}/2)*2:trunc(ih*{}/2)*2:iw*{}:ih*{}",
+                n((100.0 - cr.left - cr.right) / 100.0),
+                n((100.0 - cr.top - cr.bottom) / 100.0),
+                n(cr.left / 100.0),
+                n(cr.top / 100.0)
+            ));
+        }
         match c.flip.as_str() {
             "horizontal" => chain.push("hflip".into()),
             "vertical" => chain.push("vflip".into()),
             _ => {}
         }
-        if c.fit == "contain" {
-            chain.push(format!("scale={w}:{h}:force_original_aspect_ratio=decrease:flags={SWS},pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={bg}"));
-        } else {
-            chain.push(format!("scale={w}:{h}:force_original_aspect_ratio=increase:flags={SWS},crop={w}:{h}"));
-        }
         if let Some(f) = &c.filters {
-            let (cn, sa) = (f.contrast.unwrap_or(1.0), f.saturation.unwrap_or(1.0));
-            if f.brightness.abs() > 1e-6 || (cn - 1.0).abs() > 1e-6 || (sa - 1.0).abs() > 1e-6 {
-                chain.push(format!("eq=brightness={}:contrast={}:saturation={}", n(f.brightness), n(cn), n(sa)));
-            }
-            if f.grayscale {
-                chain.push("hue=s=0".into());
-            }
-            if f.blur > 0.0 {
-                chain.push(format!("boxblur={}", n(f.blur.round().max(1.0))));
-            }
+            chain.extend(color_filters(f));
         }
+        let vignette = c.filters.as_ref().and_then(vignette_filter);
         let frames = (d * FPS as f64).ceil().max(1.0);
-        if !c.keyframes.is_empty() {
-            // Gerak kamera bebas: zoom & pusat bingkai diinterpolasi di antara titik kunci (waktu = frame keluaran / FPS).
-            let mut kf = c.keyframes.clone();
-            kf.sort_by(|a, b| a.time.total_cmp(&b.time));
-            let t = format!("(on/{FPS})");
-            let z = piecewise(&kf.iter().map(|k| (k.time.min(d), k.zoom)).collect::<Vec<_>>(), &t);
-            let cx = piecewise(&kf.iter().map(|k| (k.time.min(d), k.x)).collect::<Vec<_>>(), &t);
-            let cy = piecewise(&kf.iter().map(|k| (k.time.min(d), k.y)).collect::<Vec<_>>(), &t);
-            let per = if image { n(frames + 1.0) } else { "1".into() };
-            chain.push(format!(
-                "zoompan=z='max(1,{z})':x='max(0,min(iw-iw/zoom,({cx})*iw/100-iw/zoom/2))':y='max(0,min(ih-ih/zoom,({cy})*ih/100-ih/zoom/2))':d={per}:s={w}x{h}:fps={FPS}"
+        let compose = color.is_none()
+            && (c.transform.is_some()
+                || !c.transform_keyframes.is_empty()
+                || c.anim_in.is_some()
+                || c.anim_out.is_some()
+                || (spec.canvas == "blur" && c.fit == "contain"));
+        if compose {
+            // Klip ditaruh di atas latar (warna / video yang diburamkan) dengan posisi, ukuran, putaran & animasi.
+            let fit = if c.fit == "contain" { "decrease" } else { "increase" };
+            chain.push(format!("scale={w}:{h}:force_original_aspect_ratio={fit}:flags={SWS},scale=trunc(iw/2)*2:trunc(ih/2)*2:flags={SWS}"));
+            if let Some(v) = &vignette {
+                chain.push(v.clone());
+            }
+            if image {
+                chain.push(format!("loop=loop={}:size=1:start=0,setpts=N/{FPS}/TB", n(frames + 1.0)));
+            }
+            let base = format!("cb{i}");
+            fg.push(format!("[{v_label}]{}[{base}]", chain.join(",")));
+            let fg_in = if spec.canvas == "blur" {
+                let even = |v: u32| ((v / 8).max(2) / 2 * 2).max(2);
+                fg.push(format!("[{base}]split[cf{i}][cs{i}]"));
+                fg.push(format!(
+                    "[cs{i}]scale={w}:{h}:force_original_aspect_ratio=increase:flags={SWS},crop={w}:{h},scale={}:{}:flags={SWS},boxblur=6:2,scale={w}:{h}:flags={SWS},setsar=1,fps={FPS},format=yuv420p,tpad=stop_mode=clone:stop_duration=1,trim=duration={}[cg{i}]",
+                    even(w),
+                    even(h),
+                    n(d)
+                ));
+                format!("cf{i}")
+            } else {
+                fg.push(format!("color=c={bg}:s={w}x{h}:r={FPS}:d={}[cg{i}]", n(d)));
+                base
+            };
+            let m = clip_motion(c, d);
+            let mut dyn_chain: Vec<String> = vec!["format=rgba".into()];
+            if m.rotates {
+                dyn_chain.push(format!("rotate=a='({})*PI/180':ow='hypot(iw,ih)':oh='hypot(iw,ih)':c=black@0", m.rotate));
+            }
+            if m.dynamic {
+                dyn_chain.push(format!("scale=w='max(2,trunc(iw*({s})/2)*2)':h='max(2,trunc(ih*({s})/2)*2)':eval=frame:flags={SWS}", s = m.scale));
+            } else if m.scale != "1" {
+                dyn_chain.push(format!("scale=trunc(iw*{s}/2)*2:trunc(ih*{s}/2)*2:flags={SWS}", s = m.scale));
+            }
+            if let Some(fi) = m.fade_in {
+                dyn_chain.push(format!("fade=t=in:st=0:d={}:alpha=1", n(fi)));
+            }
+            if let Some(fo) = m.fade_out {
+                dyn_chain.push(format!("fade=t=out:st={}:d={}:alpha=1", n((d - fo).max(0.0)), n(fo)));
+            }
+            fg.push(format!("[{fg_in}]{}[cd{i}]", dyn_chain.join(",")));
+            fg.push(format!(
+                "[cg{i}][cd{i}]overlay=x='(W-w)/2+({})*W/100':y='(H-h)/2+({})*H/100':eval={}:eof_action=pass,fps={FPS},format=yuv420p,setsar=1,tpad=stop_mode=clone:stop_duration=1,trim=duration={},settb=AVTB[v{i}]",
+                m.x,
+                m.y,
+                if m.dynamic { "frame" } else { "init" },
+                n(d)
             ));
-        } else if c.zoom != "none" {
-            // Gambar: zoompan membuat semua frame dari 1 frame masukan (d = jumlah frame). Video: 1 frame keluar per frame masuk.
-            let z = if c.zoom == "in" { format!("1+0.15*on/{}", n(frames)) } else { format!("1.15-0.15*on/{}", n(frames)) };
-            let per = if image { n(frames + 1.0) } else { "1".into() };
-            chain.push(format!("zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={per}:s={w}x{h}:fps={FPS}"));
-        } else if image {
-            chain.push(format!("loop=loop={}:size=1:start=0,setpts=N/{FPS}/TB", n(frames + 1.0)));
+        } else {
+            if color.is_none() {
+                if c.fit == "contain" {
+                    chain.push(format!("scale={w}:{h}:force_original_aspect_ratio=decrease:flags={SWS},pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={bg}"));
+                } else {
+                    chain.push(format!("scale={w}:{h}:force_original_aspect_ratio=increase:flags={SWS},crop={w}:{h}"));
+                }
+            }
+            if let Some(v) = vignette {
+                chain.push(v);
+            }
+            if !c.keyframes.is_empty() {
+                // Gerak kamera bebas: zoom & pusat bingkai diinterpolasi di antara titik kunci (waktu = frame keluaran / FPS).
+                let mut kf = c.keyframes.clone();
+                kf.sort_by(|a, b| a.time.total_cmp(&b.time));
+                let t = format!("(on/{FPS})");
+                let z = piecewise(&kf.iter().map(|k| (k.time.min(d), k.zoom)).collect::<Vec<_>>(), &t);
+                let cx = piecewise(&kf.iter().map(|k| (k.time.min(d), k.x)).collect::<Vec<_>>(), &t);
+                let cy = piecewise(&kf.iter().map(|k| (k.time.min(d), k.y)).collect::<Vec<_>>(), &t);
+                let per = if image { n(frames + 1.0) } else { "1".into() };
+                chain.push(format!(
+                    "zoompan=z='max(1,{z})':x='max(0,min(iw-iw/zoom,({cx})*iw/100-iw/zoom/2))':y='max(0,min(ih-ih/zoom,({cy})*ih/100-ih/zoom/2))':d={per}:s={w}x{h}:fps={FPS}"
+                ));
+            } else if c.zoom != "none" {
+                // Gambar: zoompan membuat semua frame dari 1 frame masukan (d = jumlah frame). Video: 1 frame keluar per frame masuk.
+                let z = if c.zoom == "in" { format!("1+0.15*on/{}", n(frames)) } else { format!("1.15-0.15*on/{}", n(frames)) };
+                let per = if image { n(frames + 1.0) } else { "1".into() };
+                chain.push(format!("zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={per}:s={w}x{h}:fps={FPS}"));
+            } else if image {
+                chain.push(format!("loop=loop={}:size=1:start=0,setpts=N/{FPS}/TB", n(frames + 1.0)));
+            }
+            chain.push(format!("fps={FPS},format=yuv420p,setsar=1"));
+            // Tanpa setpts di ujung (klip sudah mulai dari 0): di ffmpeg 7.x setpts selalu membuat frame rate "tidak
+            // diketahui", sedangkan xfade butuh frame rate tetap. tpad/trim/settb meneruskan frame rate dari fps di atas.
+            chain.push(format!("tpad=stop_mode=clone:stop_duration=1,trim=duration={},settb=AVTB", n(d)));
+            fg.push(format!("[{v_label}]{}[v{i}]", chain.join(",")));
         }
-        chain.push(format!("fps={FPS},format=yuv420p,setsar=1"));
-        // Tanpa setpts di ujung (klip sudah mulai dari 0): di ffmpeg 7.x setpts selalu membuat frame rate "tidak
-        // diketahui", sedangkan xfade butuh frame rate tetap. tpad/trim/settb meneruskan frame rate dari fps di atas.
-        chain.push(format!("tpad=stop_mode=clone:stop_duration=1,trim=duration={},settb=AVTB", n(d)));
-        fg.push(format!("[{v_label}]{}[v{i}]", chain.join(",")));
         match audio_from {
             Some(k) => {
                 let mut a = vec!["asetpts=PTS-STARTPTS".to_string()];
@@ -1169,6 +1686,7 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
                     a.push(format!("volume={}", n(c.volume)));
                 }
                 a.push("aformat=sample_rates=44100:channel_layouts=stereo".into());
+                a.extend(audio_fx(c.denoise, &c.voice));
                 a.push(format!("apad,atrim=duration={},asetpts=PTS-STARTPTS", n(d)));
                 fg.push(format!("[{k}:a]{}[a{i}]", a.join(",")));
             }
@@ -1274,8 +1792,18 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         if l.opacity < 0.999 {
             chain.push(format!("format=rgba,colorchannelmixer=aa={}", n(l.opacity)));
         }
+        if l.rotate.abs() > 0.01 {
+            chain.push(format!("format=rgba,rotate=a={a}:ow=rotw({a}):oh=roth({a}):c=black@0", a = n(l.rotate.to_radians())));
+        }
         if r.info.is_image {
             chain.push(format!("loop=loop={}:size=1:start=0,setpts=N/{FPS}/TB", n((len * FPS as f64).ceil() + 1.0)));
+        }
+        if l.fade_in > 0.0 {
+            chain.push(format!("format=rgba,fade=t=in:st=0:d={}:alpha=1", n(l.fade_in.min(len / 2.0))));
+        }
+        if l.fade_out > 0.0 {
+            let fo = l.fade_out.min(len / 2.0);
+            chain.push(format!("format=rgba,fade=t=out:st={}:d={}:alpha=1", n(len - fo), n(fo)));
         }
         chain.push(format!("trim=duration={},setpts=PTS-STARTPTS+{}/TB", n(len), n(l.start)));
         fg.push(format!("[{m}:v]{}[ly{k}]", chain.join(",")));
@@ -1331,6 +1859,30 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         cv = format!("vo{k}");
     }
 
+    // 3b. Efek video pada rentang waktu (di bawah teks). Filter yang mendukung `enable` langsung dibatasi waktunya
+    // (tanpa memecah aliran, supaya frame tidak menumpuk di memori); getar & zoom memakai cabang yang berjalan seiring.
+    for (k, e) in spec.effects.iter().enumerate() {
+        if e.start >= total - 0.05 {
+            continue;
+        }
+        let (s0, e0) = (n(e.start), n(e.end.min(total)));
+        match effect_filters(&e.kind, w, h, &s0) {
+            EffectPlan::Inline(list) => {
+                let chain: Vec<String> = list
+                    .into_iter()
+                    .map(|f| format!("{f}{}enable='between(t,{s0},{e0})'", if f.contains('=') { ":" } else { "=" }))
+                    .collect();
+                fg.push(format!("[{cv}]{}[ex{k}]", chain.join(",")));
+            }
+            EffectPlan::Branch(f) => {
+                fg.push(format!("[{cv}]split[em{k}][es{k}]"));
+                fg.push(format!("[es{k}]{f}[ef{k}]"));
+                fg.push(format!("[em{k}][ef{k}]overlay=eof_action=pass:enable='between(t,{s0},{e0})'[ex{k}]"));
+            }
+        }
+        cv = format!("ex{k}");
+    }
+
     // 4. Teks & subtitle (satu drawtext per baris supaya rata tengah).
     let mut text_files: Vec<(String, String)> = Vec::new();
     let mut items: Vec<TextItem> = spec.texts.clone();
@@ -1357,10 +1909,15 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
                 outline_color: "#000000".into(),
                 bold: true,
                 animation: if s.style == "tiktok" { "pop".into() } else { "none".into() },
+                animation_out: None,
+                font: None,
+                outline_width: 1.0,
+                shadow: None,
             });
         }
     }
     let mut dt = 0usize;
+    let mut font_files: Vec<String> = Vec::new();
     for t in &items {
         if t.start >= total {
             continue;
@@ -1379,33 +1936,73 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         };
         let (col, col_a) = parse_color(&t.color).unwrap_or(("0xFFFFFF".into(), 1.0));
         let (oc, _) = parse_color(&t.outline_color).unwrap_or(("0x000000".into(), 1.0));
-        let font = if t.bold { "fb.ttf" } else { "fr.ttf" };
-        let (s0, e0) = (n(t.start), n(end));
-        let fade = 0.25f64.min((end - t.start) / 3.0);
-        let alpha = match t.animation.as_str() {
-            "none" => String::new(),
-            _ => format!(
-                ":alpha='if(lt(t,{s0}+{f}),(t-{s0})/{f},if(gt(t,{e0}-{f}),({e0}-t)/{f},1))*{a}'",
-                f = n(fade),
-                a = n(col_a)
-            ),
+        let font = match t.font.as_deref().and_then(|f| FONTS.iter().find(|(id, _)| *id == f)) {
+            Some((_, file)) => {
+                if !font_files.iter().any(|x| x == file) {
+                    font_files.push(file.to_string());
+                }
+                *file
+            }
+            None if t.bold => "fb.ttf",
+            None => "fr.ttf",
         };
+        let (s0, e0) = (n(t.start), n(end));
+        let f = n(0.25f64.min((end - t.start) / 3.0));
+        let a_in = t.animation.as_str();
+        let a_out = t.animation_out.as_deref().unwrap_or(if a_in == "none" { "none" } else { "fade" });
+        let alpha_in = if a_in == "none" { None } else { Some(format!("min(1,(t-{s0})/{f})")) };
+        let alpha_out = if a_out == "none" { None } else { Some(format!("min(1,({e0}-t)/{f})")) };
+        let alpha = match (alpha_in, alpha_out) {
+            (None, None) if col_a >= 0.999 => String::new(),
+            (None, None) => format!(":alpha={}", n(col_a)),
+            (i, o) => format!(":alpha='max(0,min({},{}))*{}'", i.unwrap_or_else(|| "1".into()), o.unwrap_or_else(|| "1".into()), n(col_a)),
+        };
+        // Gerak masuk (pin: 1→0 dalam 0,3 dtk) & keluar (pout: 0→1 di 0,3 dtk terakhir).
+        let pin = format!("max(0,1-(t-{s0})/0.3)");
+        let pout = format!("max(0,1-({e0}-t)/0.3)");
+        let mut dy: Vec<String> = Vec::new();
+        let mut dx: Vec<String> = Vec::new();
+        let mut k: Vec<String> = Vec::new();
+        let (sh, sw) = (n(fs * 1.2), n(w as f64 * 0.15));
+        match a_in {
+            "slide_up" => dy.push(format!("{sh}*{pin}")),
+            "slide_down" => dy.push(format!("-{sh}*{pin}")),
+            "slide_left" => dx.push(format!("{sw}*{pin}")),
+            "slide_right" => dx.push(format!("-{sw}*{pin}")),
+            "pop" => k.push(format!("(1-0.5*{pin}*{pin})")),
+            _ => {}
+        }
+        match a_out {
+            "slide_up" => dy.push(format!("-{sh}*{pout}")),
+            "slide_down" => dy.push(format!("{sh}*{pout}")),
+            "slide_left" => dx.push(format!("-{sw}*{pout}")),
+            "slide_right" => dx.push(format!("{sw}*{pout}")),
+            "pop" => k.push(format!("(1-0.5*{pout}*{pout})")),
+            _ => {}
+        }
+        let kexpr = (!k.is_empty()).then(|| k.join("*"));
+        let cyb = base_y + block / 2.0;
         for (li, line) in lines.iter().enumerate() {
             let file = format!("t{dt}.txt");
             text_files.push((file.clone(), line.clone()));
             dt += 1;
             let y0 = base_y + li as f64 * line_h;
-            let y = match t.animation.as_str() {
-                "slide_up" => format!("'{}+{}*max(0,1-(t-{s0})/0.3)'", n(y0), n(fs * 1.2)),
-                _ => n(y0),
+            let mut yparts = match &kexpr {
+                Some(ke) => vec![format!("{}+({})*({})", n(cyb), n(y0 - cyb), ke), format!("{}*(1-({ke}))/2", n(fs))],
+                None => vec![n(y0)],
             };
-            let x = match t.x {
-                Some(x) => format!("'w*{}-text_w/2'", n(x / 100.0)),
-                None => "'(w-text_w)/2'".into(),
+            yparts.extend(dy.iter().cloned());
+            let y = if yparts.len() == 1 { yparts[0].clone() } else { format!("'{}'", yparts.join("+")) };
+            let cx = match t.x {
+                Some(x) => format!("w*{}", n(x / 100.0)),
+                None => "w/2".into(),
             };
-            let size = match t.animation.as_str() {
-                "pop" => n(fs),
-                _ => n(fs),
+            let mut xparts = vec![format!("{cx}-text_w/2")];
+            xparts.extend(dx.iter().cloned());
+            let x = format!("'{}'", xparts.join("+"));
+            let size = match &kexpr {
+                Some(ke) => format!("'{}*{ke}'", n(fs)),
+                None => n(fs),
             };
             let mut f = format!(
                 "drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize={size}:fontcolor={col}:x={x}:y={y}:enable='between(t,{s0},{e0})'{alpha}"
@@ -1414,10 +2011,13 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
                 let (bc, _) = parse_color(b).unwrap_or(("0x000000".into(), 1.0));
                 f.push_str(&format!(":box=1:boxcolor={bc}@{}:boxborderw={}", n(t.background_opacity), n((fs * 0.28).round())));
             }
-            if t.outline {
-                f.push_str(&format!(":borderw={}:bordercolor={oc}", n((fs * 0.09).round().max(2.0))));
-            } else if t.background.is_none() {
-                f.push_str(":shadowx=2:shadowy=2:shadowcolor=0x000000@0.6");
+            if t.outline && t.outline_width > 0.01 {
+                f.push_str(&format!(":borderw={}:bordercolor={oc}", n((fs * 0.09 * t.outline_width).round().max(1.0))));
+            }
+            let shadow = t.shadow.unwrap_or(!t.outline && t.background.is_none());
+            if shadow {
+                let o = n((fs * 0.05).round().max(2.0));
+                f.push_str(&format!(":shadowx={o}:shadowy={o}:shadowcolor=0x000000@0.6"));
             }
             let label = format!("vt{dt}");
             fg.push(format!("[{cv}]{f}[{label}]"));
@@ -1492,6 +2092,7 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
             ch.push(format!("afade=t=out:st={}:d={}", n(len - fo), n(fo)));
         }
         ch.push("aformat=sample_rates=44100:channel_layouts=stereo".into());
+        ch.extend(audio_fx(a.denoise, &a.voice));
         let ms = (a.start * 1000.0).round() as i64;
         if ms > 0 {
             ch.push(format!("adelay={ms}|{ms}"));
@@ -1584,7 +2185,84 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         "-nostats".into(),
         "out.mp4".into(),
     ]);
-    Ok(Plan { args, total, text_files })
+    Ok(Plan { args, total, text_files, font_files })
+}
+
+/// Klip yang diputar mundur dibalik dulu per potongan 1 detik: filter `reverse` menyimpan semua frame di RAM, jadi
+/// membalik klip utuh bisa butuh ratusan MB. Potongan dibalik satu per satu lalu disambung dengan urutan terbalik.
+async fn prepare_reversed(spec: &mut EditSpec, res: &mut HashMap<String, Resolved>, dir: &Path) -> Result<(), String> {
+    for i in 0..spec.clips.len() {
+        if !spec.clips[i].reverse {
+            continue;
+        }
+        let c = spec.clips[i].clone();
+        spec.clips[i].reverse = false;
+        let Some(r) = res.get(c.source.trim()) else { continue };
+        if r.info.is_image || c.freeze || c.source.starts_with("color:") {
+            continue;
+        }
+        let file = r.file.clone().ok_or("bahan tidak ditemukan")?;
+        let has_audio = r.info.has_audio;
+        let dur = r.info.duration.ok_or_else(|| format!("clips[{i}]: durasi video tidak terbaca."))?;
+        let te = c.trim_end.unwrap_or(dur).min(dur);
+        let span = te - c.trim_start;
+        if span < 0.2 {
+            return Err(format!("clips[{i}]: terlalu pendek untuk diputar mundur."));
+        }
+        if span > 30.0 {
+            return Err(format!("clips[{i}]: klip mundur maksimal 30 detik. Potong dulu klipnya."));
+        }
+        let mut segs: Vec<PathBuf> = Vec::new();
+        let mut st = c.trim_start;
+        let mut k = 0;
+        while te - st > 0.04 {
+            let len = (te - st).min(1.0);
+            let out = dir.join(format!("rv{i}_{k}.mp4"));
+            let mut cmd = ffmpeg_cmd();
+            cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-threads", "1", "-ss", &n(st), "-t", &n(len), "-i"]).arg(&file);
+            cmd.args(["-vf", "reverse", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p", "-threads", "2"]);
+            if has_audio {
+                cmd.args(["-af", "areverse", "-c:a", "aac", "-b:a", "160k"]);
+            } else {
+                cmd.arg("-an");
+            }
+            let o = cmd.arg(&out).current_dir(dir).stdin(Stdio::null()).kill_on_drop(true).output().await.map_err(|_| "ffmpeg tidak bisa dijalankan.".to_string())?;
+            if !o.status.success() {
+                return Err(format!("clips[{i}]: gagal membalik video."));
+            }
+            segs.push(out);
+            st += len;
+            k += 1;
+        }
+        let joined = dir.join(format!("rv{i}.mp4"));
+        let mut cmd = ffmpeg_cmd();
+        cmd.args(["-hide_banner", "-loglevel", "error", "-y"]);
+        for seg in segs.iter().rev() {
+            cmd.args(["-threads", "1", "-i"]).arg(seg);
+        }
+        let pads: String = (0..segs.len()).map(|j| if has_audio { format!("[{j}:v][{j}:a]") } else { format!("[{j}:v]") }).collect();
+        let filter = format!("{pads}concat=n={}:v=1:a={}", segs.len(), if has_audio { 1 } else { 0 });
+        cmd.args(["-filter_complex", &filter, "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-threads", "2"]);
+        if has_audio {
+            cmd.args(["-c:a", "aac", "-b:a", "160k"]);
+        }
+        let o = cmd.arg(&joined).current_dir(dir).stdin(Stdio::null()).kill_on_drop(true).output().await.map_err(|_| "ffmpeg tidak bisa dijalankan.".to_string())?;
+        for seg in &segs {
+            let _ = tokio::fs::remove_file(seg).await;
+        }
+        if !o.status.success() {
+            return Err(format!("clips[{i}]: gagal menyambung video mundur."));
+        }
+        let info = probe(&joined).await?;
+        let key = format!("__rev{i}");
+        let got = info.duration.unwrap_or(span);
+        res.insert(key.clone(), Resolved { file: Some(joined), info });
+        let clip = &mut spec.clips[i];
+        clip.source = key;
+        clip.trim_start = 0.0;
+        clip.trim_end = Some(got.min(span));
+    }
+    Ok(())
 }
 
 /// Font untuk subtitle ASS di subfolder sendiri: libass mencoba memuat SEMUA file di `fontsdir` sebagai font.
@@ -1622,6 +2300,7 @@ fn sources(spec: &EditSpec) -> Vec<String> {
 }
 
 pub struct Started {
+    pub job_id: i64,
     pub video_id: String,
     pub credits_left: i64,
 }
@@ -1672,7 +2351,7 @@ pub async fn start(state: &AppState, user: &User, spec: EditSpec) -> Result<Star
             }
         }
     });
-    Ok(Started { video_id: format!("edit-{upstream}"), credits_left: balance.video })
+    Ok(Started { job_id, video_id: format!("edit-{upstream}"), credits_left: balance.video })
 }
 
 async fn run(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec) -> Result<f64, String> {
@@ -1694,13 +2373,18 @@ async fn render_in(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec,
         res.insert(src, Resolved { file: Some(path), info });
     }
     progress().lock().unwrap_or_else(|e| e.into_inner()).insert(job_id, 5);
-    let plan = build_plan(spec, &res)?;
+    let mut spec = spec.clone();
+    prepare_reversed(&mut spec, &mut res, dir).await?;
+    let plan = build_plan(&spec, &res)?;
     for (file, text) in &plan.text_files {
         tokio::fs::write(dir.join(file), text).await.map_err(|_| "gagal menyiapkan teks.".to_string())?;
     }
     let fonts = font_dir();
     for (src, dst) in [("Montserrat-800.ttf", "fb.ttf"), ("Montserrat-500.ttf", "fr.ttf")] {
         tokio::fs::copy(fonts.join(src), dir.join(dst)).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;
+    }
+    for f in &plan.font_files {
+        tokio::fs::copy(fonts.join(f), dir.join(f)).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;
     }
     copy_ass_fonts(dir).await?;
     let mut cmd = ffmpeg_cmd();
@@ -1772,7 +2456,7 @@ pub async fn status(state: &AppState, user_id: i64, upstream: &str) -> Result<Va
     let Some((job_id, st, error, params)) = row else { return Err(AppError::not_found("Video tidak ditemukan.")) };
     let p = params.unwrap_or(Value::Null);
     Ok(match st.as_str() {
-        "done" => json!({ "state": "done", "width": p["width"], "height": p["height"], "durationS": p["durationS"] }),
+        "done" => json!({ "state": "done", "id": job_id, "width": p["width"], "height": p["height"], "durationS": p["durationS"] }),
         "failed" => json!({ "state": "failed", "error": error.unwrap_or_else(|| "Edit gagal.".into()), "retryable": true }),
         _ => {
             let pct = progress().lock().unwrap_or_else(|e| e.into_inner()).get(&job_id).copied();
@@ -1910,39 +2594,86 @@ pub async fn selftest() -> Result<String, String> {
             "fade_in": 0.3, "fade_out": 0.3
         }))
         .map_err(|e| e.to_string())?;
+        // Timeline kedua: fitur editor dashboard (transform & keyframe, animasi, latar blur, beku, mundur, filter warna,
+        // efek, stiker, font, efek suara, pengubah suara).
+        let spec2: EditSpec = serde_json::from_value(json!({
+            "aspect_ratio": "9:16", "resolution": 720, "canvas": "blur",
+            "clips": [
+                { "source": "https://t/v", "trim_start": 0, "trim_end": 2, "fit": "contain", "crop": { "left": 5, "right": 5 },
+                  "filters": { "hue": 20, "temperature": 0.5, "sepia": 0.3, "sharpen": 0.5, "vignette": 0.6, "contrast": 1.1 },
+                  "transform_keyframes": [{ "time": 0, "scale": 0.8, "rotate": -8 }, { "time": 1.8, "scale": 1.2, "x": 10, "rotate": 8 }],
+                  "anim_in": { "type": "zoom_in", "duration": 0.5 }, "denoise": true, "voice": "chipmunk" },
+                { "source": "https://t/v", "trim_start": 1, "trim_end": 3, "reverse": true, "transform": { "scale": 0.7, "x": -10, "y": 5, "rotate": 12 },
+                  "anim_out": { "type": "slide_left", "duration": 0.4 }, "voice": "echo", "transition": { "type": "fade", "duration": 0.3 } },
+                { "source": "https://t/v", "trim_start": 2.5, "duration": 1.2, "freeze": true, "anim_in": { "type": "spin", "duration": 0.6 } },
+                { "source": "https://t/i", "duration": 1.5, "anim_in": { "type": "fade", "duration": 0.4 }, "anim_out": { "type": "zoom_out", "duration": 0.4 } }
+            ],
+            "texts": [
+                { "text": "Font Poppins pop", "start": 0, "end": 2.5, "x": 50, "y": 25, "size": 8, "font": "poppins", "animation": "pop", "animation_out": "slide_down", "outline_width": 1.6 },
+                { "text": "Bangers geser", "start": 1, "end": 4, "x": 40, "y": 60, "size": 9, "font": "bangers", "animation": "slide_left", "outline": false, "shadow": true },
+                { "text": "Lobster", "start": 3, "end": 6, "x": 50, "y": 80, "size": 7, "font": "lobster", "animation": "slide_right", "animation_out": "pop", "background": "#E60000", "outline": false }
+            ],
+            "layers": [
+                { "source": "sticker:sale", "x": 75, "y": 20, "width": 30, "start": 0.3, "end": 3, "rotate": 15, "fade_in": 0.3, "fade_out": 0.3 }
+            ],
+            "effects": [
+                { "type": "shake", "start": 0.2, "end": 0.8 }, { "type": "zoom_pulse", "start": 0.9, "end": 1.4 }, { "type": "flash", "start": 1.5, "end": 1.9 },
+                { "type": "glitch", "start": 2, "end": 2.4 }, { "type": "invert", "start": 2.5, "end": 2.7 }, { "type": "letterbox", "start": 2.8, "end": 3.5 },
+                { "type": "grain", "start": 3.6, "end": 4 }, { "type": "vignette", "start": 4, "end": 4.4 }, { "type": "sepia", "start": 4.5, "end": 4.8 },
+                { "type": "bw", "start": 4.8, "end": 5 }, { "type": "blur", "start": 5, "end": 5.2 }, { "type": "warm", "start": 5.2, "end": 5.5 }
+            ],
+            "audio": [{ "source": "sfx:ding", "start": 0.5 }, { "source": "https://t/a", "start": 2, "denoise": true, "voice": "radio" }, { "source": "https://t/a", "start": 3, "voice": "deep" }]
+        }))
+        .map_err(|e| e.to_string())?;
         // Untuk pengukuran: timeline lain dari file JSON (sumber tetap https://t/v, https://t/i, https://t/a).
-        let spec: EditSpec = match std::env::var("EDIT_SELFTEST_SPEC").ok().filter(|p| !p.is_empty()) {
-            Some(path) => serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?,
-            None => spec,
+        let specs: Vec<EditSpec> = match std::env::var("EDIT_SELFTEST_SPEC").ok().filter(|p| !p.is_empty()) {
+            Some(path) => vec![serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?],
+            None => vec![spec, spec2],
         };
-        validate(&spec)?;
-        let mut res = HashMap::new();
-        for (src, file) in [("https://t/v", "src0.mp4"), ("https://t/i", "src1.png"), ("https://t/a", "src2.wav"), ("https://t/g", "src3.mp4")] {
-            let info = probe(&dir.join(file)).await?;
-            res.insert(src.to_string(), Resolved { file: Some(PathBuf::from(file)), info });
+        let mut report = Vec::new();
+        for (no, spec) in specs.into_iter().enumerate() {
+            validate(&spec)?;
+            let mut spec = spec;
+            let mut res = HashMap::new();
+            for (src, file) in [("https://t/v", "src0.mp4"), ("https://t/i", "src1.png"), ("https://t/a", "src2.wav"), ("https://t/g", "src3.mp4")] {
+                let info = probe(&dir.join(file)).await?;
+                res.insert(src.to_string(), Resolved { file: Some(PathBuf::from(file)), info });
+            }
+            for src in ["sticker:sale", "sfx:ding"] {
+                let (kind, id) = parse_asset(src).ok_or("aset")?;
+                let path = std::fs::canonicalize(asset_path(kind, id)).map_err(|e| format!("{src}: {e}"))?;
+                let info = probe(&path).await?;
+                res.insert(src.to_string(), Resolved { file: Some(path), info });
+            }
+            prepare_reversed(&mut spec, &mut res, &dir).await?;
+            let plan = build_plan(&spec, &res)?;
+            for (file, text) in &plan.text_files {
+                tokio::fs::write(dir.join(file), text).await.map_err(|e| e.to_string())?;
+            }
+            for (src, dst) in [("Montserrat-800.ttf", "fb.ttf"), ("Montserrat-500.ttf", "fr.ttf")] {
+                tokio::fs::copy(font_dir().join(src), dir.join(dst)).await.map_err(|e| format!("font {src}: {e}"))?;
+            }
+            for f in &plan.font_files {
+                tokio::fs::copy(font_dir().join(f), dir.join(f)).await.map_err(|e| format!("font {f}: {e}"))?;
+            }
+            copy_ass_fonts(&dir).await?;
+            let args: Vec<&str> = plan.args.iter().map(String::as_str).filter(|a| *a != "-progress" && *a != "pipe:1").collect();
+            let t0 = std::time::Instant::now();
+            let bench = ff(&args, &dir).await.map_err(|e| format!("timeline {}: {e}", no + 1))?;
+            let wall = t0.elapsed().as_secs_f64();
+            let info = probe(&dir.join("out.mp4")).await?;
+            let dur = info.duration.unwrap_or(0.0);
+            if (dur - plan.total).abs() > 0.3 || info.width != Some(720) || info.height != Some(1280) || !info.has_audio {
+                return Err(format!("hasil tidak sesuai: {dur} dtk (harus {}), {:?}x{:?}, audio {}", plan.total, info.width, info.height, info.has_audio));
+            }
+            if let Some(keep) = std::env::var("EDIT_SELFTEST_KEEP").ok().filter(|p| !p.is_empty()) {
+                let keep = if no == 0 { keep } else { keep.replace(".mp4", &format!("-{}.mp4", no + 1)) };
+                tokio::fs::copy(dir.join("out.mp4"), keep).await.map_err(|e| e.to_string())?;
+            }
+            let size = tokio::fs::metadata(dir.join("out.mp4")).await.map(|m| m.len()).unwrap_or(0);
+            report.push(format!("render uji {} OK: {:.2} dtk, 720x1280, dengan audio, {} KB | waktu {:.2} dtk | {bench}", no + 1, dur, size / 1024, wall));
         }
-        let plan = build_plan(&spec, &res)?;
-        for (file, text) in &plan.text_files {
-            tokio::fs::write(dir.join(file), text).await.map_err(|e| e.to_string())?;
-        }
-        for (src, dst) in [("Montserrat-800.ttf", "fb.ttf"), ("Montserrat-500.ttf", "fr.ttf")] {
-            tokio::fs::copy(font_dir().join(src), dir.join(dst)).await.map_err(|e| format!("font {src}: {e}"))?;
-        }
-        copy_ass_fonts(&dir).await?;
-        let args: Vec<&str> = plan.args.iter().map(String::as_str).filter(|a| *a != "-progress" && *a != "pipe:1").collect();
-        let t0 = std::time::Instant::now();
-        let bench = ff(&args, &dir).await?;
-        let wall = t0.elapsed().as_secs_f64();
-        let info = probe(&dir.join("out.mp4")).await?;
-        let dur = info.duration.unwrap_or(0.0);
-        if (dur - plan.total).abs() > 0.3 || info.width != Some(720) || info.height != Some(1280) || !info.has_audio {
-            return Err(format!("hasil tidak sesuai: {dur} dtk (harus {}), {:?}x{:?}, audio {}", plan.total, info.width, info.height, info.has_audio));
-        }
-        if let Some(keep) = std::env::var("EDIT_SELFTEST_KEEP").ok().filter(|p| !p.is_empty()) {
-            tokio::fs::copy(dir.join("out.mp4"), keep).await.map_err(|e| e.to_string())?;
-        }
-        let size = tokio::fs::metadata(dir.join("out.mp4")).await.map(|m| m.len()).unwrap_or(0);
-        Ok(format!("render uji OK: {:.2} dtk, 720x1280, dengan audio, {} KB | waktu {:.2} dtk | {bench}", dur, size / 1024, wall))
+        Ok(report.join("\n"))
     }
     .await;
     let _ = tokio::fs::remove_dir_all(&dir).await;
@@ -2011,6 +2742,9 @@ mod tests {
         assert!(validate(&ok).is_ok());
         let bad = spec(json!({ "clips": [{ "source": "omni-1a2b3c4d5e6f", "transition": { "type": "fade" } }] }));
         assert!(validate(&bad).is_err());
+        assert!(validate(&spec(json!({ "clips": [{ "source": "upload-0123456789abcdef" }] }))).is_ok());
+        assert!(validate(&spec(json!({ "clips": [{ "source": "upload-../../etc/passwd" }] }))).is_err());
+        assert!(validate(&spec(json!({ "clips": [{ "source": "upload-0123456789ABCDEF" }] }))).is_err());
         let bad = spec(json!({ "clips": [{ "source": "file:///etc/passwd" }] }));
         assert!(validate(&bad).is_err());
         let bad = spec(json!({ "clips": [{ "source": "omni-1a2b3c4d5e6f", "speed": 9 }] }));

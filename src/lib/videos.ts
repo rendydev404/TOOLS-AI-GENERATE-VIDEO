@@ -4,6 +4,8 @@ import { API_BASE } from '@/lib/session';
 export interface SavedVideo {
   id: number;
   kind: 'video' | 'edit';
+  /** Rujukan untuk editor ("omni-…", "veo-…", "edit-…"). */
+  ref: string | null;
   state: 'processing' | 'done' | 'failed';
   title: string | null;
   prompt: string | null;

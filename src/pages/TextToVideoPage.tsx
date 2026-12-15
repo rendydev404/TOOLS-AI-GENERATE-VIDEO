@@ -2,7 +2,7 @@
 // (keterangan di localStorage, file video di IndexedDB). Job yang belum selesai dilanjutkan bila halaman dimuat ulang.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Loader2, Sparkles, Trash2, Type } from 'lucide-react';
+import { Download, Loader2, Scissors, Sparkles, Trash2, Type } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button, Chip, SegmentedControl, Tag } from '@/components/ui/Primitives';
 import { useApp } from '@/context/AppContext';
@@ -39,6 +39,8 @@ interface HistoryItem {
   aspect: VideoAspect;
   durationS: number;
   createdAt: string;
+  /** Rujukan untuk editor ("omni-…"). Video lama sebelum fitur editor tidak punya. */
+  ref?: string;
 }
 
 interface Pending extends HistoryItem {
@@ -92,6 +94,15 @@ function HistoryCard({ item, onDelete }: { item: HistoryItem; onDelete: () => vo
           {item.aspect} · {item.durationS} dtk
         </span>
         <div className="flex gap-1.5">
+          {url && item.ref && (
+            <Link
+              to={`/edit?src=${encodeURIComponent(item.ref)}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+            >
+              <Scissors size={13} />
+              Edit
+            </Link>
+          )}
           {url && (
             <a
               href={url}
@@ -143,13 +154,14 @@ export function TextToVideoPage() {
         if (s.state === 'failed') throw new GenerateError(s.error || 'Video gagal dibuat. Kredit dikembalikan.');
         const blob = await downloadVideoBlob(job.engine, job.jobId, ctrl.signal);
         await saveMedia(mediaKey(OWNER, job.id), blob);
-        const { engine: _e, jobId: _j, ...item } = job;
+        const { engine: _e, jobId: _j, ...rest } = job;
+        const item: HistoryItem = { ...rest, ref: `${job.engine}-${job.jobId}` };
         setHistory((h) => {
           const next = [item, ...h.filter((x) => x.id !== item.id)].slice(0, 30);
           writeJson(HISTORY_KEY, next);
           return next;
         });
-        pushToast('Video jadi! Sudah tersimpan di bawah.', 'success');
+        pushToast('Video jadi! Tambah teks atau musik lewat tombol Edit.', 'success');
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
         pushToast(e instanceof Error ? e.message : 'Video gagal dibuat.', 'danger');

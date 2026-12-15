@@ -1,7 +1,8 @@
 // Riwayat video akun di halaman Proyek Saya. Daftar hanya memuat gambar kecil (±15 KB); videonya baru diunduh saat
 // dibuka. Selama ada video yang sedang dibuat, halaman pertama disegarkan tiap 5 detik (berhenti saat tab tersembunyi).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Clock, Download, Film, Loader2, Play, RotateCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, Clock, Download, Film, Loader2, Play, RotateCw, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/Primitives';
 import { CustomModal } from '@/components/ui/CustomControls';
 import { fetchVideos, timeLeft, videoThumbUrl, videoTitle, videoUrl, type SavedVideo } from '@/lib/videos';
@@ -149,14 +150,26 @@ function VideoCard({ v, onOpen }: { v: SavedVideo; onOpen: () => void }) {
               <Clock size={12} className="shrink-0" />
               <span>Sisa {timeLeft(v.expiresAt)}</span>
             </span>
-            <a
-              href={videoUrl(v.id)}
-              download={`video-jualan-${v.id}.mp4`}
-              aria-label={`Unduh ${title}`}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
-            >
-              <Download size={15} />
-            </a>
+            <span className="flex shrink-0 gap-1.5">
+              {v.ref && (
+                <Link
+                  to={`/edit?src=${encodeURIComponent(v.ref)}`}
+                  aria-label={`Edit ${title}`}
+                  title="Edit video"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+                >
+                  <Scissors size={15} />
+                </Link>
+              )}
+              <a
+                href={videoUrl(v.id)}
+                download={`video-jualan-${v.id}.mp4`}
+                aria-label={`Unduh ${title}`}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+              >
+                <Download size={15} />
+              </a>
+            </span>
           </div>
         )}
       </div>
@@ -237,6 +250,15 @@ export function VideoHistory({ state, search, onCreate }: { state: VideoHistoryS
         maxWidth={open && open.width > open.height ? 'max-w-2xl' : 'max-w-md'}
         footer={
           open && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {open.ref && (
+                <Link
+                  to={`/edit?src=${encodeURIComponent(open.ref)}`}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--border-strong)] px-5 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+                >
+                  <Scissors size={16} /> Edit video
+                </Link>
+              )}
             <a
               href={videoUrl(open.id)}
               download={`video-jualan-${open.id}.mp4`}
@@ -244,6 +266,7 @@ export function VideoHistory({ state, search, onCreate }: { state: VideoHistoryS
             >
               <Download size={16} /> Unduh video
             </a>
+            </div>
           )
         }
       >

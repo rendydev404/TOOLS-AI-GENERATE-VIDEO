@@ -7,6 +7,7 @@ import {
   FolderPlus,
   MoreHorizontal,
   Plus,
+  Scissors,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -14,6 +15,7 @@ import { GENRES } from '@shared/genres';
 import type { Project, ProjectStatus } from '@shared/types';
 import { AppShell } from '@/components/layout/AppShell';
 import { useVideoHistory, VideoHistory } from '@/components/VideoHistory';
+import { DraftStrip } from '@/components/editor/DraftStrip';
 import { Button, ProgressBar, SegmentedControl, StatusBadge, Tag } from '@/components/ui/Primitives';
 import { ConfirmModal, CustomModal, CustomSearchBar } from '@/components/ui/CustomControls';
 
@@ -65,9 +67,14 @@ export function ProjectsPage() {
   return (
     <AppShell
       actions={
-        <Button size="sm" icon={<Plus size={15} strokeWidth={2} />} onClick={() => navigate('/mulai')}>
-          Buat Video Baru
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" icon={<Scissors size={15} strokeWidth={2} />} onClick={() => navigate('/edit')}>
+            Editor Video
+          </Button>
+          <Button size="sm" icon={<Plus size={15} strokeWidth={2} />} onClick={() => navigate('/mulai')}>
+            Buat Video Baru
+          </Button>
+        </div>
       }
     >
       <div
@@ -104,6 +111,7 @@ export function ProjectsPage() {
           />
         </div>
 
+        {view === 'video' && <DraftStrip />}
         {view === 'video' && <VideoHistory state={history} search={search} onCreate={() => navigate('/mulai')} />}
 
         {view === 'naskah' && (

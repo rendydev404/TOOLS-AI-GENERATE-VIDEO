@@ -7,6 +7,7 @@ mod config;
 mod credits;
 mod director;
 mod edit;
+mod editor;
 mod error;
 mod files;
 mod generate;
@@ -137,6 +138,11 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/link/projects/{id}/script", post(link_video::write_script).put(link_video::save_script))
         .route("/api/link/projects/{id}/video", post(link_render::approve))
         .route("/api/link/projects/{id}/photo-choice", post(link_render::choose_photos))
+        // Editor video di dashboard (pratinjau di browser, render di server saat ekspor).
+        .route("/api/edit/render", post(editor::render).layer(DefaultBodyLimit::max(512 * 1024)))
+        .route("/api/edit/jobs/{id}", get(editor::job_status))
+        .route("/api/edit/uploads", post(editor::upload).layer(DefaultBodyLimit::max(editor::MAX_UPLOAD_BYTES + 64 * 1024)))
+        .route("/api/edit/uploads/{id}", get(editor::upload_file))
         // AI agent (ChatGPT, Claude, …) lewat MCP + OAuth 2.1. Pengguna cukup menempel {APP_URL}/mcp.
         .route("/mcp", get(mcp::handle_get).post(mcp::handle_post).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/v/{token}", get(mcp::shared_video))

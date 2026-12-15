@@ -31,6 +31,7 @@ pub struct ListQuery {
 struct Row {
     id: i64,
     engine: String,
+    upstream_id: Option<String>,
     state: String,
     prompt: Option<String>,
     params: Option<Value>,
@@ -48,7 +49,7 @@ pub async fn list(State(state): State<AppState>, CurrentUser(user): CurrentUser,
     // Rentang created_at membuat pencarian berhenti di indeks gen_jobs_user_idx (video disimpan paling lambat ±20 menit
     // setelah dibuat). Prompt dipotong di database supaya kiriman tetap kecil.
     let mut rows: Vec<Row> = sqlx::query_as(
-        "SELECT j.id, j.engine, j.state, left(j.prompt, 1000) AS prompt, j.params, j.error, j.created_at, \
+        "SELECT j.id, j.engine, j.upstream_id, j.state, left(j.prompt, 1000) AS prompt, j.params, j.error, j.created_at, \
                 j.finished_at IS NOT NULL AS finished, r.snapgen_ref IS NOT NULL AS snapgen_running, \
                 r.submitting_at IS NOT NULL AS submitting, f.expires_at, f.size \
          FROM gen_jobs j \
@@ -86,6 +87,9 @@ pub async fn list(State(state): State<AppState>, CurrentUser(user): CurrentUser,
             json!({
                 "id": r.id,
                 "kind": if r.engine == "edit" { "edit" } else { "video" },
+                // Rujukan untuk editor & MCP ("omni-…", "veo-…", "edit-…").
+                "ref": r.upstream_id.as_deref().filter(|u| crate::nexabot::valid_job_id(u) && matches!(r.engine.as_str(), "omni" | "veo" | "edit"))
+                    .map(|u| format!("{}-{u}", r.engine)),
                 "state": st,
                 "title": params["title"].as_str(),
                 "prompt": r.prompt,

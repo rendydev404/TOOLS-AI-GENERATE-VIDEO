@@ -29,6 +29,7 @@ const MulaiPage = lazy(() => import('@/pages/MulaiPage').then((m) => ({ default:
 const GeneratePage = lazy(() =>
   import('@/pages/GeneratePage').then((m) => ({ default: m.GeneratePage }))
 );
+const EditorPage = lazy(() => import('@/pages/EditorPage').then((m) => ({ default: m.EditorPage })));
 const McpPage = lazy(() => import('@/pages/McpPage').then((m) => ({ default: m.McpPage })));
 const SettingsPage = lazy(() =>
   import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
@@ -82,6 +83,7 @@ export default function AppRoutes() {
           <Route path="/template" element={<TemplatesPage />} />
           <Route path="/pustaka" element={<LibraryBrandPage />} />
           <Route path="/massal" element={<BatchPage />} />
+          <Route path="/edit/:draftId?" element={<EditorPage />} />
           <Route path="/fitur-mcp" element={<McpPage />} />
           <Route path="/pengaturan" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

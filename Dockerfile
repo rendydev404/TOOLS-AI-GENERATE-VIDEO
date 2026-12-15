@@ -47,7 +47,7 @@ RUN ./configure --prefix=/opt/ffmpeg \
       --enable-encoder=libx264,aac,mjpeg,png,pcm_s16le,rawvideo \
       --enable-parser=h264,hevc,vp8,vp9,mpeg4video,aac,aac_latm,mpegaudio,opus,vorbis,flac,png,mjpeg,webp,gif \
       --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb \
-      --enable-filter=format,aformat,null,anull,scale,crop,pad,hflip,vflip,eq,hue,boxblur,zoompan,loop,setpts,asetpts,fps,setsar,tpad,trim,atrim,settb,xfade,concat,acrossfade,overlay,colorchannelmixer,drawtext,ass,chromakey,fade,afade,anullsrc,color,atempo,volume,apad,adelay,amix,alimiter,asplit,sidechaincompress,aresample,testsrc2,sine,drawbox,split,lut2,gblur,maskedmerge \
+      --enable-filter=format,aformat,null,anull,scale,crop,pad,hflip,vflip,eq,hue,boxblur,zoompan,loop,setpts,asetpts,fps,setsar,tpad,trim,atrim,settb,xfade,concat,acrossfade,overlay,colorchannelmixer,drawtext,ass,chromakey,fade,afade,anullsrc,color,atempo,volume,apad,adelay,amix,alimiter,asplit,sidechaincompress,aresample,testsrc2,sine,drawbox,split,lut2,gblur,maskedmerge,rotate,unsharp,vignette,reverse,areverse,afftdn,asetrate,aecho,highpass,lowpass,negate,lut,rgbashift,noise \
     && make -j"$(nproc)" && make install && strip /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe
 
 # 4) Pengenal suara whisper.cpp + model "small" (±190 MB): mengecek ucapan dan menempatkan subtitle video dari link
@@ -78,7 +78,10 @@ WORKDIR /app
 COPY --from=server /app/backend/target/release/ugc-server /app/ugc-server
 COPY --from=web /app/dist/client /app/dist/client
 COPY backend/assets/fonts /app/assets/fonts
-ENV PORT=8787 STATIC_DIR=/app/dist/client FONT_DIR=/app/assets/fonts RUST_LOG=ugc_server=info,tower_http=warn
+# Stiker & efek suara bawaan editor video (dibuat sendiri, bebas lisensi).
+COPY backend/assets/stickers /app/assets/stickers
+COPY backend/assets/sfx /app/assets/sfx
+ENV PORT=8787 STATIC_DIR=/app/dist/client FONT_DIR=/app/assets/fonts STICKER_DIR=/app/assets/stickers SFX_DIR=/app/assets/sfx RUST_LOG=ugc_server=info,tower_http=warn
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -fsS http://127.0.0.1:8787/api/health || exit 1

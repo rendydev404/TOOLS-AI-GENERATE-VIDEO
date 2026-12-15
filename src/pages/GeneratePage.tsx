@@ -14,6 +14,7 @@ import {
   Loader2,
   Play,
   RotateCcw,
+  Scissors,
   Square,
   Video,
 } from 'lucide-react';
@@ -58,6 +59,23 @@ function readPending(projectId: string): PendingJobs {
 function writePending(projectId: string, jobs: PendingJobs) {
   if (Object.keys(jobs).length) localStorage.setItem(jobsKey(projectId), JSON.stringify(jobs));
   else localStorage.removeItem(jobsKey(projectId));
+}
+
+/** Rujukan video adegan yang sudah jadi ("omni-…"), untuk dibuka di editor. Tetap ada setelah job selesai. */
+const refsKey = (projectId: string) => `ugc_gen_refs_${projectId}`;
+function readRefs(projectId: string): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(refsKey(projectId)) || '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function writeRef(projectId: string, taskId: string, ref: string) {
+  try {
+    localStorage.setItem(refsKey(projectId), JSON.stringify({ ...readRefs(projectId), [taskId]: ref }));
+  } catch {
+    /* penyimpanan penuh */
+  }
 }
 
 function taskCost(t: GenerationTask): number {
@@ -172,6 +190,7 @@ export function GeneratePage() {
         const pending = readPending(project!.id);
         pending[taskId] = { engine: job.engine, jobId: job.jobId };
         writePending(project!.id, pending);
+        writeRef(project!.id, taskId, `${job.engine}-${job.jobId}`);
       },
       onCredits: updateCredits,
     }),
@@ -282,6 +301,9 @@ export function GeneratePage() {
   const remainingCost = allTasks.filter((t) => states[t.id] !== 'done').reduce((s, t) => s + taskCost(t), 0);
   const doneScenes = plan.scenes.filter((s) => states[s.id] === 'done').length;
   const running = Object.values(states).some((s) => s === 'running');
+  const sceneRefs = readRefs(project.id);
+  const editRefs = plan.scenes.filter((s) => states[s.id] === 'done' && sceneRefs[s.id]).map((s) => sceneRefs[s.id]);
+  const editLink = editRefs.length ? `/edit?src=${editRefs.map(encodeURIComponent).join(',')}` : '';
 
   const stopAll = () => {
     setAutoRun(false);
@@ -365,6 +387,14 @@ export function GeneratePage() {
                   {v.state === 'done' ? 'Ulangi (1 kredit)' : v.state === 'failed' ? 'Coba lagi' : 'Generate (1 kredit)'}
                 </Button>
               )}
+              {v.url && sceneRefs[t.id] && (
+                <Link
+                  to={`/edit?src=${encodeURIComponent(sceneRefs[t.id])}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+                >
+                  <Scissors size={14} /> Edit
+                </Link>
+              )}
               {v.url && (
                 <a
                   href={v.url}
@@ -426,6 +456,25 @@ export function GeneratePage() {
           )}
         </div>
 
+        {editLink && !running && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 text-[15px] font-medium text-[var(--text-primary)]">
+                <Scissors size={16} /> {doneScenes === plan.scenes.length ? 'Semua adegan selesai! Gabungkan jadi satu video' : 'Gabungkan adegan yang sudah jadi'}
+              </div>
+              <p className="text-[13.5px] text-[var(--text-secondary)]">
+                Buka editor: urutkan & potong adegan, tambah teks harga, musik, lalu ekspor jadi satu video siap posting.
+              </p>
+            </div>
+            <Link
+              to={editLink}
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 text-[14px] font-medium text-[var(--text-on-brand)] hover:bg-[var(--brand-hover)]"
+            >
+              <Scissors size={16} /> Edit & gabungkan ({editRefs.length})
+            </Link>
+          </div>
+        )}
+
         {creditBlock && (
           <Notice
             kind="warning"
@@ -460,7 +509,7 @@ export function GeneratePage() {
         </section>
 
         <p className="text-[12.5px] leading-relaxed text-[var(--text-tertiary)]">
-          Hasil disimpan di browser ini. Unduh videonya lalu gabungkan di CapCut atau editor favoritmu. Kalau generate gagal, kreditnya dikembalikan otomatis.
+          Hasil disimpan di browser ini dan di Proyek Saya selama 72 jam. Gabungkan langsung di editor, atau unduh videonya. Kalau generate gagal, kreditnya dikembalikan otomatis.
         </p>
       </div>
     </AppShell>

@@ -201,3 +201,43 @@
   border-color: rgba(218, 220, 224, 0.6) !important;
   color: var(--text-primary);
 }
+
+/* Penggeser di editor video: jalur tipis, kenop putih (gaya aplikasi edit di HP). */
+.vj-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+.vj-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.vj-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.vj-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.vj-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.vj-range:focus-visible {
+  outline: 2px solid #a8c7fa;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
