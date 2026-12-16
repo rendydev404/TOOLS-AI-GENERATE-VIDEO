@@ -3,8 +3,8 @@ import { ChevronDown, PlayCircle } from 'lucide-react';
 
 // Video yang sama dengan di landing page (public/lp), satu salinan untuk keduanya. preload="none": tidak ada byte
 // video yang diunduh sebelum tombol putar diklik, hanya poster ±34 KB.
-const VIDEO_SRC = `${import.meta.env.BASE_URL}lp/tutorial-1-menit.mp4`;
-const POSTER_SRC = `${import.meta.env.BASE_URL}lp/tutorial-1-menit-poster.webp`;
+const VIDEO_SRC = `${import.meta.env.BASE_URL}lp/tutorial-lengkap.mp4`;
+const POSTER_SRC = `${import.meta.env.BASE_URL}lp/tutorial-lengkap-poster.webp`;
 const HIDE_KEY = 'ugc.tutorialHidden';
 
 function readHidden(): boolean {
@@ -15,7 +15,7 @@ function readHidden(): boolean {
   }
 }
 
-/** Kartu "Bingung cara pakainya?" dengan video tutorial 1 menit. Bisa diciutkan; pilihannya diingat. */
+/** Kartu "Bingung cara pakainya?" dengan video tutorial lengkap (±2 menit). Bisa diciutkan; pilihannya diingat. */
 export function TutorialVideoCard() {
   const [hidden, setHidden] = useState(readHidden);
 
@@ -38,8 +38,8 @@ export function TutorialVideoCard() {
           </h2>
           <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
             {hidden
-              ? 'Tonton tutorial 1 menit dari isi nama produk sampai iklan jadi.'
-              : 'Tonton dulu 1 menit ini: isi data produk, pilih gaya dan avatar, klik Generate, videonya jadi dan siap diunduh.'}
+              ? 'Tonton tutorial 2 menit: dari isi nama produk, edit, sampai pakai lewat ChatGPT atau Claude.'
+              : 'Tonton dulu 2 menit ini: isi data produk, pilih gaya dan avatar, Generate, edit gratis di editor, lalu bonus bikin video langsung dari ChatGPT atau Claude.'}
           </p>
         </div>
         <button
@@ -72,7 +72,7 @@ export function TutorialVideoCard() {
             playsInline
             preload="none"
             className="block aspect-video w-full"
-            aria-label="Tutorial 1 menit membuat iklan UGC langsung di aplikasi ini"
+            aria-label="Tutorial 2 menit membuat, mengedit, dan memakai Video Jualan lewat ChatGPT atau Claude"
           />
         </div>
       )}

@@ -975,10 +975,10 @@ export function LandingPage() {
           </div>
           <div className="ul-tut">
             <div>
-              <h3>Tonton prosesnya, 1 menit</h3>
-              <p className="ul-lead">Dari isi data produk sampai video iklan 20 detik jadi dan siap diunduh.</p>
+              <h3>Tonton prosesnya, 2 menit</h3>
+              <p className="ul-lead">Dari isi data produk, generate, edit gratis di editor, sampai bikin video langsung dari ChatGPT atau Claude.</p>
             </div>
-            <video src={lp('tutorial-1-menit.mp4')} poster={lp('tutorial-1-menit-poster.webp')} controls playsInline preload="none" />
+            <video src={lp('tutorial-lengkap.mp4')} poster={lp('tutorial-lengkap-poster.webp')} controls playsInline preload="none" />
           </div>
         </div>
       </section>
