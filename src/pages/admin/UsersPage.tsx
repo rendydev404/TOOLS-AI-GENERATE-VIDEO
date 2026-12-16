@@ -1,5 +1,6 @@
 // Kelola pengguna: cari & saring, tambah, ubah, atur kredit, ban/unban, hapus. Detail di laci samping.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Ban, ChevronRight, Coins, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { Button, Chip, Switch, Tag } from '@/components/ui/Primitives';
 import { ApiError } from '@/lib/session';
@@ -48,14 +49,42 @@ function StatusTags({ u }: { u: AdminUserRow }) {
   );
 }
 
+/** Menu aksi per baris. Dirender lewat portal (ke elemen .adm) dengan posisi fixed supaya tidak terpotong
+ *  kartu tabel (overflow-hidden); kalau ruang di bawah tidak cukup, menu membuka ke atas. */
 function RowMenu({ u, onAction }: { u: AdminUserRow; onAction: (d: Dialog) => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return setPos(null);
+    const b = btnRef.current?.getBoundingClientRect();
+    const h = menuRef.current?.offsetHeight ?? 0;
+    if (!b) return;
+    const below = b.bottom + 4;
+    const top = below + h > innerHeight - 8 && b.top - 4 - h >= 8 ? b.top - 4 - h : below;
+    setPos({ top, right: innerWidth - b.right });
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const close = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!btnRef.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false);
+    };
+    const shut = () => setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     addEventListener('mousedown', close);
-    return () => removeEventListener('mousedown', close);
+    addEventListener('scroll', shut, true);
+    addEventListener('resize', shut);
+    addEventListener('keydown', esc);
+    return () => {
+      removeEventListener('mousedown', close);
+      removeEventListener('scroll', shut, true);
+      removeEventListener('resize', shut);
+      removeEventListener('keydown', esc);
+    };
   }, [open]);
   const item = (label: string, icon: React.ReactNode, d: Dialog, danger = false) => (
     <button
@@ -72,18 +101,35 @@ function RowMenu({ u, onAction }: { u: AdminUserRow; onAction: (d: Dialog) => vo
     </button>
   );
   return (
-    <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
-      <button type="button" aria-label="Aksi" onClick={() => setOpen((v) => !v)} className="grid size-8 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--state-hover)]">
+    <div onClick={(e) => e.stopPropagation()}>
+      <button
+        ref={btnRef}
+        type="button"
+        aria-label="Aksi"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`grid size-8 place-items-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--state-hover)] ${open ? 'bg-[var(--state-hover)]' : ''}`}
+      >
         <MoreHorizontal size={17} />
       </button>
-      {open && (
-        <div className="absolute right-0 top-9 z-20 w-48 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-1 shadow-[0_12px_32px_rgba(0,0,0,.12)]">
-          {item('Ubah data', <Pencil size={15} />, { kind: 'edit', user: u })}
-          {item('Atur kredit', <Coins size={15} />, { kind: 'credits', user: u })}
-          {u.bannedAt ? item('Aktifkan lagi', <RotateCcw size={15} />, { kind: 'ban', user: u }) : item('Ban akun', <Ban size={15} />, { kind: 'ban', user: u }, true)}
-          {item('Hapus', <Trash2 size={15} />, { kind: 'delete', user: u }, true)}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            onClick={(e) => e.stopPropagation()}
+            style={pos ? { top: pos.top, right: pos.right } : { top: 0, right: 0, visibility: 'hidden' }}
+            className="fixed z-50 w-48 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-1 shadow-[0_12px_32px_rgba(0,0,0,.12)]"
+          >
+            {item('Ubah data', <Pencil size={15} />, { kind: 'edit', user: u })}
+            {item('Atur kredit', <Coins size={15} />, { kind: 'credits', user: u })}
+            {u.bannedAt ? item('Aktifkan lagi', <RotateCcw size={15} />, { kind: 'ban', user: u }) : item('Ban akun', <Ban size={15} />, { kind: 'ban', user: u }, true)}
+            {item('Hapus', <Trash2 size={15} />, { kind: 'delete', user: u }, true)}
+          </div>,
+          // Tetap di dalam .adm supaya token tema admin (terang/gelap) ikut berlaku.
+          btnRef.current?.closest('.adm') ?? document.body,
+        )}
     </div>
   );
 }
