@@ -747,13 +747,13 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   <div class="wrap">
     <div class="kepala"><h2>Beli kredit, jadi video.</h2><p>5 kredit jadi 1 video dari link. Sekali bayar, bukan langganan, berlaku 30 hari. Kalau videonya gagal dibuat, kreditnya balik.</p></div>
     <div class="paket">
-      <div class="kartu"><h3>Coba</h3><p>Buat lihat hasilnya dulu.</p><div class="rp"><small>Rp</small>79.000</div><div class="dapat"><b>60 kredit</b><span>jadi 12 video</span></div><p class="per">Sekitar Rp6.600 per video</p>
+      <div class="kartu"><h3>Coba</h3><p>Buat lihat hasilnya dulu.</p><div class="rp"><small>Rp</small>25.000</div><div class="dapat"><b>20 kredit</b><span>jadi 4 video</span></div><p class="per">Sekitar Rp6.300 per video</p>
         <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Naskah, foto, dan video</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Teks di layar dan caption</li></ul>
         <a class="btn garis" href="/daftar?next=%2Fkredit">Pilih Coba</a></div>
-      <div class="kartu utama"><h3>Laris</h3><p>Buat yang rutin unggah.</p><div class="rp"><small>Rp</small>149.000</div><div class="dapat"><b>150 kredit</b><span>jadi 30 video</span></div><p class="per">Sekitar Rp5.000 per video</p>
-        <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 1 video sehari</li></ul>
+      <div class="kartu utama"><h3>Laris</h3><p>Buat yang rutin unggah.</p><div class="rp"><small>Rp</small>99.000</div><div class="dapat"><b>100 kredit</b><span>jadi 20 video</span></div><p class="per">Sekitar Rp5.000 per video</p>
+        <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 5 video seminggu</li></ul>
         <a class="btn pokok" href="/daftar?next=%2Fkredit">Pilih Laris</a></div>
-      <div class="kartu"><h3>Juragan</h3><p>Buat yang pegang banyak akun.</p><div class="rp"><small>Rp</small>299.000</div><div class="dapat"><b>350 kredit</b><span>jadi 70 video</span></div><p class="per">Sekitar Rp4.300 per video</p>
+      <div class="kartu"><h3>Juragan</h3><p>Buat yang pegang banyak akun.</p><div class="rp"><small>Rp</small>249.000</div><div class="dapat"><b>300 kredit</b><span>jadi 60 video</span></div><p class="per">Sekitar Rp4.200 per video</p>
         <ul><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Semua yang ada di Coba</li><li><svg class="ikon" aria-hidden="true"><use href="#i-cek"/></svg>Cukup buat 2 video sehari</li></ul>
         <a class="btn garis" href="/daftar?next=%2Fkredit">Pilih Juragan</a></div>
     </div>
@@ -1100,7 +1100,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   });
 
   // ---------- modal dan komisi ----------
-  const MODAL = 5000; // modal 1 video dari link: paket Laris, 149.000 / 30 video, dibulatkan seperti di kartu harga
+  const MODAL = 5000; // modal 1 video dari link: paket Laris, 99.000 / 20 video = 4.950, dibulatkan seperti di kartu harga
   const rp = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
   const hargaProduk = $('m-harga'), persen = $('m-persen');
   const hitungModal = () => {

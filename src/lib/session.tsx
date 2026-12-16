@@ -59,9 +59,9 @@ export const DEFAULT_PAYMENT_METHODS: PaymentMethod[] = [
 
 /** Cadangan bila server belum terjangkau (mis. saat landing page dibuka dari cache). */
 export const DEFAULT_PACKAGES: Package[] = [
-  { id: 'coba', name: 'Coba', credits: 60, priceIdr: 79000, days: 30, highlight: false, tagline: 'Cocok untuk mencoba' },
-  { id: 'laris', name: 'Laris', credits: 150, priceIdr: 149000, days: 30, highlight: true, tagline: 'Paling banyak dipilih' },
-  { id: 'juragan', name: 'Juragan', credits: 350, priceIdr: 299000, days: 30, highlight: false, tagline: 'Untuk jualan rutin tiap hari' },
+  { id: 'coba', name: 'Coba', credits: 20, priceIdr: 25000, days: 30, highlight: false, tagline: 'Cocok untuk mencoba' },
+  { id: 'laris', name: 'Laris', credits: 100, priceIdr: 99000, days: 30, highlight: true, tagline: 'Paling banyak dipilih' },
+  { id: 'juragan', name: 'Juragan', credits: 300, priceIdr: 249000, days: 30, highlight: false, tagline: 'Untuk jualan rutin tiap hari' },
 ];
 
 /** Saldo kredit dari server. Semua kredit (paket maupun bonus Member Area) bisa dipakai untuk apa saja. */

@@ -18,7 +18,7 @@ Rust lewat QuickJS untuk bagian AI (enrich & variasi). Aturan prompt cukup ditul
 
 - **Akses alat** (prompt & generate): pembeli Member Area, atau pernah membeli paket apa pun.
 - **Kredit**: 1 kredit = 1 adegan video. Foto produk = 1 kredit. Gambar bahan video gratis s/d 10/hari.
-- **Paket** (berlaku 30 hari, bukan langganan otomatis): Coba 60 kredit Rp79.000 · Laris 150 kredit Rp149.000 · Juragan 350 kredit Rp299.000 (Coba sengaja sama dengan harga UGC Marketing di Member Area, Rp79.000, tapi isinya ±12 video).
+- **Paket** (berlaku 30 hari, bukan langganan otomatis): Coba 20 kredit Rp25.000 · Laris 100 kredit Rp99.000 · Juragan 300 kredit Rp249.000 (sejak 16 Des 2026, migration 0017; sebelumnya mulai Rp79.000).
 - **Pembeli Member Area**: bonus sekali 5 klip video + 5 gambar (dihitung terpisah, tanpa kedaluwarsa). Habis = tetap bisa susun prompt; generate lagi harus beli paket.
 - **Generate gagal** (di Nexabot atau saat kirim) = kredit dikembalikan otomatis.
 - File kode alat (chunk `tool-*`) hanya dikirim server ke pengguna yang punya akses.
