@@ -110,6 +110,31 @@ export interface MetaPixel {
   active: boolean;
 }
 
+export interface AiEngineSettings {
+  mode: 'nexabot' | 'josji' | 'hybrid';
+  primary: 'nexabot' | 'josji';
+  josjiModel: 'weavy_kling_26_std' | 'weavy_kling_26_pro' | 'weavy_kling_30_std' | 'weavy_kling_30_pro';
+  defaultMotionVideoUrl: string;
+  characterOrientation: 'video' | 'image';
+  keepOriginalSound: boolean;
+}
+
+export interface AiEngineStatusResponse {
+  settings: AiEngineSettings;
+  defaults: AiEngineSettings;
+  providers: {
+    nexabotConfigured: boolean;
+    snapgenConfigured: boolean;
+    josji: {
+      configured: boolean;
+      online: boolean;
+      accountsCount?: number;
+      activeAccounts?: number;
+      totalCredits?: number;
+    };
+  };
+}
+
 export interface TrackingSettings {
   metaPixels: MetaPixel[];
 }
@@ -275,6 +300,8 @@ export const adminApi = {
   savePackages: (packages: AdminPackage[]) => apiFetch<{ packages: AdminPackage[] }>('/admin/packages', { method: 'PUT', body: JSON.stringify({ packages }) }),
   pricing: () => apiFetch<{ pricing: PricingSettings; defaults: PricingSettings }>('/admin/pricing'),
   savePricing: (p: PricingSettings) => apiFetch<{ pricing: PricingSettings }>('/admin/pricing', { method: 'PUT', body: JSON.stringify(p) }),
+  aiEngine: () => apiFetch<AiEngineStatusResponse>('/admin/ai-engine'),
+  saveAiEngine: (s: AiEngineSettings) => apiFetch<{ settings: AiEngineSettings }>('/admin/ai-engine', { method: 'PUT', body: JSON.stringify(s) }),
   tracking: () => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking'),
   saveTracking: (t: TrackingSettings) => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking', { method: 'PUT', body: JSON.stringify(t) }),
   jobs: async (p: JobsFilter): Promise<Paged<AdminJob>> => {

@@ -131,6 +131,81 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
     start_video(&state, &user, &body).await.map(Json)
 }
 
+pub async fn submit_motion(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    require_access(&state, &user).await?;
+    if !crate::josji::enabled(&state) {
+        return Err(AppError::unavailable("Fitur Motion Control (Josji) belum aktif di server."));
+    }
+    let image = body["image"].as_str().unwrap_or_default().trim();
+    if image.is_empty() || (!crate::josji::is_http_url(image) && !image.starts_with("data:image/")) {
+        return Err(AppError::bad_request("Foto karakter/produk wajib diisi (JPG, PNG, WEBP, atau URL)."));
+    }
+    if image.len() > nexabot::MEDIA_MAX_DATA_URI {
+        return Err(AppError::bad_request("Ukuran foto terlalu besar (maks 6 MB)."));
+    }
+    let video = body["video"].as_str().unwrap_or_default().trim();
+    if video.is_empty() || (!crate::josji::is_http_url(video) && !crate::josji::is_video_data_uri(video)) {
+        return Err(AppError::bad_request("Video referensi gerakan wajib diisi (MP4, MOV, WEBM, atau URL)."));
+    }
+    if video.len() > crate::josji::VIDEO_MAX_DATA_URI {
+        return Err(AppError::bad_request("Ukuran video referensi terlalu besar (maks 30 MB)."));
+    }
+    let prompt = body["prompt"].as_str().unwrap_or_default().trim();
+    if prompt.chars().count() > 1000 {
+        return Err(AppError::bad_request("Prompt maksimal 1.000 karakter."));
+    }
+    let settings = crate::admin::load_ai_engine(&state).await.unwrap_or_default();
+    let model_id = body["modelId"]
+        .as_str()
+        .map(str::trim)
+        .filter(|m| crate::josji::valid_model(m))
+        .unwrap_or(&settings.josji_model)
+        .to_string();
+    let keep_sound = body["keepOriginalSound"].as_bool().unwrap_or(settings.keep_original_sound);
+    let orientation = match body["characterOrientation"].as_str() {
+        Some("image") => "image",
+        Some("video") => "video",
+        _ => settings.character_orientation.as_str(),
+    };
+
+    if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
+        fail_orphans(&state, Some(user.id)).await?;
+        if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
+            return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
+        }
+    }
+
+    let detail = JobDetail {
+        prompt: if prompt.is_empty() { "Motion Control" } else { prompt },
+        params: json!({
+            "mode": "motion",
+            "aspect": "9:16",
+            "durationS": 8,
+            "resolution": 720,
+            "refs": 1,
+            "modelId": model_id,
+            "title": title_of(&body),
+        }),
+    };
+    let job_id = reserve(&state, user.id, "video", "motion", Engine::Omni.as_str(), SCENE_CREDITS, detail).await?;
+    match video_route::start_motion(&state, job_id, image, video, prompt, &model_id, keep_sound, orientation).await {
+        Ok(sub) => {
+            let balance = credits::balance(&state.db, user.id).await?;
+            Ok(Json(json!({
+                "ok": true,
+                "job": { "jobId": sub.public_id, "engine": Engine::Omni.as_str(), "estSeconds": sub.est_seconds, "creditCost": SCENE_CREDITS },
+                "balance": balance.total,
+                "credits": balance.to_json(),
+            })))
+        }
+        Err(err) => {
+            fail_and_refund(&state, job_id, user.id, &err.message).await?;
+            video_route::release_media(&state, job_id).await?;
+            Err(err)
+        }
+    }
+}
+
 /// Judul untuk riwayat di Proyek Saya, mis. "Dina pulang kampung · Adegan 1". Boleh kosong.
 fn title_of(body: &Value) -> Option<String> {
     let t = body["title"].as_str()?.split_whitespace().collect::<Vec<_>>().join(" ");

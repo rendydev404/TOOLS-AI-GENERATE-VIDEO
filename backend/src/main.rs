@@ -19,6 +19,7 @@ mod mcp;
 mod member;
 mod invoice;
 mod ipaymu;
+mod josji;
 mod midtrans;
 mod nexabot;
 mod notify;
@@ -113,6 +114,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/admin/orders/test", post(admin::create_test_order))
         .route("/api/admin/packages", get(admin::get_packages).put(admin::put_packages))
         .route("/api/admin/pricing", get(admin::get_pricing).put(admin::put_pricing))
+        .route("/api/admin/ai-engine", get(admin::get_ai_engine).put(admin::put_ai_engine))
         .route("/api/admin/tracking", get(admin::get_tracking).put(admin::put_tracking))
         .route("/api/admin/audit", get(admin::list_audit))
         .route("/api/admin/jobs", get(admin::list_jobs))
@@ -127,6 +129,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/videos/{id}/thumb", get(videos::thumb))
         .route("/api/generate/status", get(generate::status))
         .route("/api/generate/video", post(generate::submit_video).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
+        .route("/api/generate/motion", post(generate::submit_motion).layer(DefaultBodyLimit::max(36 * 1024 * 1024)))
         .route("/api/generate/image", post(generate::generate_image).layer(DefaultBodyLimit::max(24 * 1024 * 1024)))
         .route("/api/generate/jobs/{engine}/{id}", get(generate::job_status))
         .route("/api/generate/jobs/{engine}/{id}/file", get(generate::job_file))

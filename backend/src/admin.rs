@@ -159,6 +159,96 @@ pub async fn put_pricing(State(state): State<AppState>, AdminUser(admin): AdminU
     Ok(Json(json!({ "ok": true, "pricing": p })))
 }
 
+// ---------------------------------------------------------------- Pengaturan Mesin AI (Nexabot / Josji)
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AiEngineSettings {
+    /// "nexabot" | "josji" | "hybrid"
+    pub mode: String,
+    /// Saat mode = "hybrid": "nexabot" | "josji"
+    pub primary: String,
+    /// Model Kling untuk Josji: weavy_kling_26_std | weavy_kling_26_pro | weavy_kling_30_std | weavy_kling_30_pro
+    pub josji_model: String,
+    /// URL video referensi gerakan default (MP4 publik) untuk generate video jualan biasa memakai Josji.
+    pub default_motion_video_url: String,
+    /// "video" | "image"
+    pub character_orientation: String,
+    pub keep_original_sound: bool,
+}
+
+impl Default for AiEngineSettings {
+    fn default() -> Self {
+        Self {
+            mode: "nexabot".to_string(),
+            primary: "nexabot".to_string(),
+            josji_model: "weavy_kling_26_std".to_string(),
+            default_motion_video_url: String::new(),
+            character_orientation: "video".to_string(),
+            keep_original_sound: true,
+        }
+    }
+}
+
+impl AiEngineSettings {
+    pub fn validate(&mut self) -> Result<(), &'static str> {
+        self.mode = self.mode.trim().to_lowercase();
+        if !matches!(self.mode.as_str(), "nexabot" | "josji" | "hybrid") {
+            return Err("Mode mesin harus nexabot, josji, atau hybrid.");
+        }
+        self.primary = self.primary.trim().to_lowercase();
+        if !matches!(self.primary.as_str(), "nexabot" | "josji") {
+            return Err("Mesin utama harus nexabot atau josji.");
+        }
+        self.josji_model = self.josji_model.trim().to_string();
+        if !crate::josji::valid_model(&self.josji_model) {
+            return Err("Model Kling Josji tidak dikenal.");
+        }
+        self.default_motion_video_url = self.default_motion_video_url.trim().to_string();
+        if !self.default_motion_video_url.is_empty() && !crate::josji::is_http_url(&self.default_motion_video_url) {
+            return Err("URL video referensi gerakan default harus diawali http:// atau https://.");
+        }
+        self.character_orientation = self.character_orientation.trim().to_lowercase();
+        if !matches!(self.character_orientation.as_str(), "video" | "image") {
+            return Err("Orientasi karakter harus video atau image.");
+        }
+        Ok(())
+    }
+}
+
+pub async fn load_ai_engine(state: &AppState) -> Result<AiEngineSettings, sqlx::Error> {
+    let v: Option<Value> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = 'ai_engine'").fetch_optional(&state.db).await?;
+    Ok(v.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default())
+}
+
+pub async fn get_ai_engine(State(state): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {
+    let (settings, josji_status) = tokio::join!(load_ai_engine(&state), crate::josji::status_summary(&state));
+    Ok(Json(json!({
+        "ok": true,
+        "settings": settings?,
+        "defaults": AiEngineSettings::default(),
+        "providers": {
+            "nexabotConfigured": !state.cfg.nexabot_key.is_empty(),
+            "snapgenConfigured": crate::snapgen::enabled(&state),
+            "josji": josji_status,
+        }
+    })))
+}
+
+pub async fn put_ai_engine(State(state): State<AppState>, AdminUser(admin): AdminUser, Json(mut body): Json<AiEngineSettings>) -> ApiResult<Json<Value>> {
+    body.validate().map_err(AppError::bad_request)?;
+    let before = load_ai_engine(&state).await?;
+    sqlx::query(
+        "INSERT INTO app_settings (key, value) VALUES ('ai_engine', $1) \
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+    )
+    .bind(serde_json::to_value(&body).map_err(|_| AppError::internal())?)
+    .execute(&state.db)
+    .await?;
+    audit(&state, &admin, "ai_engine.update", "ai_engine", json!({ "before": before, "after": body })).await;
+    Ok(Json(json!({ "ok": true, "settings": body })))
+}
+
 // ---------------------------------------------------------------- Meta Pixel (iklan)
 
 pub const MAX_PIXELS: usize = 10;

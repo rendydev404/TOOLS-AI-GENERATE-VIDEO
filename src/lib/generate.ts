@@ -157,6 +157,25 @@ export async function submitVideoJob(req: VideoRequest): Promise<SubmittedVideoJ
   return { ...data.job, credits: data.credits };
 }
 
+export interface MotionRequest {
+  image: string;
+  video: string;
+  prompt?: string;
+  modelId?: 'weavy_kling_26_std' | 'weavy_kling_26_pro' | 'weavy_kling_30_std' | 'weavy_kling_30_pro';
+  keepOriginalSound?: boolean;
+  characterOrientation?: 'video' | 'image';
+  title?: string;
+}
+
+export async function submitMotionJob(req: MotionRequest): Promise<SubmittedVideoJob> {
+  const data = await apiJson<{ job: SubmittedVideoJob; credits: CreditInfo }>('/generate/motion', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+  return { ...data.job, credits: data.credits };
+}
+
 export async function getVideoJobStatus(engine: VideoEngine, jobId: string): Promise<VideoJobStatus> {
   const data = await apiJson<{ job: VideoJobStatus }>(`/generate/jobs/${engine}/${jobId}`);
   return data.job;

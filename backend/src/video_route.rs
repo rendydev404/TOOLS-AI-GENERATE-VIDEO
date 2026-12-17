@@ -12,7 +12,9 @@
 //!
 //! Hanya `watcher` yang mengecek ke penyedia; halaman & MCP membaca status dari database, jadi banyak tab yang terbuka
 //! tidak menambah panggilan API. Semua perpindahan dikunci lewat UPDATE bersyarat supaya tidak ada kiriman ganda.
+use crate::admin;
 use crate::error::AppError;
+use crate::josji;
 use crate::nexabot::{self, Engine, VideoRequest};
 use crate::snapgen;
 use crate::state::AppState;
@@ -26,8 +28,10 @@ const TICK: Duration = Duration::from_secs(3);
 const MAX_PARALLEL: usize = 12;
 const MAX_NEXABOT_TRIES: i16 = 2;
 const MAX_SNAPGEN_TRIES: i16 = 2;
+const MAX_JOSJI_TRIES: i16 = 2;
 /// SnapGen dianggap macet setelah ini (uji 12 Des 2026: 99 dan 187 dtk).
 const SNAPGEN_STALL_SECS: i64 = 8 * 60;
+const JOSJI_STALL_SECS: i64 = 10 * 60;
 /// Batas total satu video, lebih pendek dari batas tunggu browser (20 menit).
 const GIVE_UP_SECS: i64 = 16 * 60;
 
@@ -35,6 +39,7 @@ const GIVE_UP_SECS: i64 = 16 * 60;
 pub enum Provider {
     Nexabot,
     Snapgen,
+    Josji,
 }
 
 impl Provider {
@@ -42,6 +47,7 @@ impl Provider {
         match self {
             Provider::Nexabot => "nexabot",
             Provider::Snapgen => "snapgen",
+            Provider::Josji => "josji",
         }
     }
 }
@@ -86,9 +92,14 @@ pub struct Situation {
     /// Umur kiriman Nexabot yang sedang berjalan (detik).
     pub nexabot_age: i64,
     pub nexabot_tries: i16,
+    pub nexabot_enabled: bool,
     pub snapgen_running: bool,
     pub snapgen_tries: i16,
     pub snapgen_enabled: bool,
+    pub josji_running: bool,
+    pub josji_tries: i16,
+    pub josji_enabled: bool,
+    pub motion_only: bool,
     pub stall_secs: i64,
     /// Umur video sejak diminta (detik).
     pub age: i64,
@@ -105,19 +116,41 @@ pub fn decide(s: Situation) -> Next {
     if s.age > GIVE_UP_SECS {
         return Next::GiveUp;
     }
+    if s.motion_only {
+        return if s.josji_running {
+            Next::Wait
+        } else if s.josji_enabled && s.josji_tries < MAX_JOSJI_TRIES {
+            Next::Send(Provider::Josji)
+        } else {
+            Next::GiveUp
+        };
+    }
     let can_snapgen = s.snapgen_enabled && s.snapgen_tries < MAX_SNAPGEN_TRIES;
     if s.snapgen_running {
         // Balapan: Nexabot dicoba lagi bersamaan, yang selesai duluan dipakai.
-        return if !s.nexabot_running && s.nexabot_tries < MAX_NEXABOT_TRIES { Next::Send(Provider::Nexabot) } else { Next::Wait };
+        return if s.nexabot_enabled && !s.nexabot_running && s.nexabot_tries < MAX_NEXABOT_TRIES {
+            Next::Send(Provider::Nexabot)
+        } else {
+            Next::Wait
+        };
     }
     if s.nexabot_running {
         // Macet: SnapGen ikut mengerjakan (sekali saja), Nexabot tetap dipantau.
-        return if s.nexabot_age >= s.stall_secs && s.snapgen_enabled && s.snapgen_tries == 0 { Next::Send(Provider::Snapgen) } else { Next::Wait };
+        return if s.nexabot_age >= s.stall_secs && s.snapgen_enabled && s.snapgen_tries == 0 {
+            Next::Send(Provider::Snapgen)
+        } else {
+            Next::Wait
+        };
+    }
+    if s.josji_running {
+        return Next::Wait;
     }
     if can_snapgen {
         Next::Send(Provider::Snapgen)
-    } else if s.nexabot_tries < MAX_NEXABOT_TRIES {
+    } else if s.nexabot_enabled && s.nexabot_tries < MAX_NEXABOT_TRIES {
         Next::Send(Provider::Nexabot)
+    } else if s.josji_enabled && s.josji_tries < MAX_JOSJI_TRIES {
+        Next::Send(Provider::Josji)
     } else {
         Next::GiveUp
     }
@@ -136,7 +169,14 @@ struct Sent {
     credits: i32,
 }
 
-async fn send_to(state: &AppState, job_id: i64, provider: Provider, req: &VideoRequest) -> Result<Sent, AppError> {
+async fn send_to(
+    state: &AppState,
+    job_id: i64,
+    provider: Provider,
+    req: &VideoRequest,
+    motion_video: Option<&str>,
+    settings: &admin::AiEngineSettings,
+) -> Result<Sent, AppError> {
     match provider {
         Provider::Nexabot => match nexabot::submit_video(state, req).await {
             Ok(s) => Ok(Sent { reference: s.job_id, est_seconds: s.est_seconds, credits: 0 }),
@@ -149,6 +189,9 @@ async fn send_to(state: &AppState, job_id: i64, provider: Provider, req: &VideoR
             }
         },
         Provider::Snapgen => snapgen::submit_video(state, req).await.map(|s| Sent { reference: s.uuid, est_seconds: 150, credits: s.credits }),
+        Provider::Josji => josji::submit_video(state, req, motion_video, settings)
+            .await
+            .map(|id| Sent { reference: id, est_seconds: 180, credits: 0 }),
     }
 }
 
@@ -160,19 +203,24 @@ async fn save_sent(state: &AppState, job_id: i64, provider: Provider, sent: &Sen
         }
         Provider::Snapgen => {
             "UPDATE video_routes SET snapgen_ref = $2, snapgen_at = now(), submitting_at = NULL, \
-             provider = CASE WHEN nexabot_ref IS NULL THEN 'snapgen' ELSE provider END, \
+             provider = CASE WHEN nexabot_ref IS NULL AND josji_ref IS NULL THEN 'snapgen' ELSE provider END, \
              snapgen_credits = snapgen_credits + $3 WHERE job_id = $1"
+        }
+        Provider::Josji => {
+            "UPDATE video_routes SET josji_ref = $2, josji_at = now(), provider = 'josji', submitting_at = NULL \
+             WHERE job_id = $1 AND $3 >= 0"
         }
     };
     sqlx::query(sql).bind(job_id).bind(&sent.reference).bind(sent.credits).execute(&state.db).await?;
     Ok(())
 }
 
-/// ID publik video (dipakai di URL & video_id MCP): heksadesimal, sama bentuknya untuk kedua penyedia.
+/// ID publik video (dipakai di URL & video_id MCP): heksadesimal, sama bentuknya untuk semua penyedia.
 fn public_id(provider: Provider, reference: &str) -> String {
     match provider {
         Provider::Nexabot => reference.to_string(),
         Provider::Snapgen => reference.replace('-', "").to_lowercase(),
+        Provider::Josji => crate::util::random_hex(16),
     }
 }
 
@@ -181,23 +229,87 @@ pub struct Started {
     pub est_seconds: i64,
 }
 
+fn build_order(
+    settings: &admin::AiEngineSettings,
+    has_media: bool,
+    nexa_ok: bool,
+    snap_ok: bool,
+    josji_ok: bool,
+    nexa_unhealthy: bool,
+) -> Vec<Provider> {
+    let can_josji = josji_ok && has_media && !settings.default_motion_video_url.trim().is_empty();
+    let mut out = Vec::with_capacity(3);
+    match settings.mode.as_str() {
+        "josji" => {
+            if josji_ok {
+                out.push(Provider::Josji);
+            }
+        }
+        "hybrid" => {
+            if settings.primary == "josji" {
+                if can_josji {
+                    out.push(Provider::Josji);
+                }
+                if nexa_ok && !nexa_unhealthy {
+                    out.push(Provider::Nexabot);
+                }
+                if snap_ok {
+                    out.push(Provider::Snapgen);
+                }
+                if nexa_ok && nexa_unhealthy {
+                    out.push(Provider::Nexabot);
+                }
+            } else {
+                if nexa_ok && !nexa_unhealthy {
+                    out.push(Provider::Nexabot);
+                }
+                if can_josji {
+                    out.push(Provider::Josji);
+                }
+                if snap_ok {
+                    out.push(Provider::Snapgen);
+                }
+                if nexa_ok && nexa_unhealthy {
+                    out.push(Provider::Nexabot);
+                }
+            }
+        }
+        _ => {
+            if nexa_ok && (!snap_ok || !nexa_unhealthy) {
+                out.push(Provider::Nexabot);
+            }
+            if snap_ok {
+                out.push(Provider::Snapgen);
+            }
+            if nexa_ok && snap_ok && nexa_unhealthy {
+                out.push(Provider::Nexabot);
+            }
+        }
+    }
+    out
+}
+
 /// Kirim video baru. Penyedia pertama gagal = langsung penyedia berikutnya, tanpa jeda.
 pub async fn start(state: &AppState, job_id: i64, req: &VideoRequest) -> Result<Started, AppError> {
-    let backup = snapgen::enabled(state);
-    let order: &[Provider] = match (backup, backup && nexabot_unhealthy()) {
-        (false, _) => &[Provider::Nexabot],
-        (true, false) => &[Provider::Nexabot, Provider::Snapgen],
-        (true, true) => &[Provider::Snapgen, Provider::Nexabot],
-    };
+    let settings = admin::load_ai_engine(state).await.unwrap_or_default();
+    let nexa_ok = !state.cfg.nexabot_key.is_empty();
+    let snap_ok = snapgen::enabled(state);
+    let josji_ok = josji::enabled(state);
+    let order = build_order(&settings, !req.media.is_empty(), nexa_ok, snap_ok, josji_ok, nexabot_unhealthy());
+    if order.is_empty() {
+        return Err(AppError::unavailable("Mesin AI video belum dikonfigurasi."));
+    }
+    let keep_media = (snap_ok || josji_ok) && !req.media.is_empty();
     // Sudah ada barisnya = video yang sama dibuat ulang (video dari link produk): mulai dari awal lagi.
     sqlx::query(
         "INSERT INTO video_routes (job_id, provider, media, submitting_at, started_at) VALUES ($1, $2, $3, now(), now()) \
          ON CONFLICT (job_id) DO UPDATE SET provider = EXCLUDED.provider, media = EXCLUDED.media, submitting_at = now(), started_at = now(), \
-           nexabot_ref = NULL, nexabot_at = NULL, nexabot_tries = 0, snapgen_ref = NULL, snapgen_at = NULL, snapgen_tries = 0, last_error = NULL",
+           nexabot_ref = NULL, nexabot_at = NULL, nexabot_tries = 0, snapgen_ref = NULL, snapgen_at = NULL, snapgen_tries = 0, \
+           josji_ref = NULL, josji_at = NULL, josji_tries = 0, josji_model = NULL, motion_video = NULL, last_error = NULL",
     )
         .bind(job_id)
         .bind(order[0].as_str())
-        .bind((backup && !req.media.is_empty()).then_some(&req.media))
+        .bind(keep_media.then_some(&req.media))
         .execute(&state.db)
         .await?;
     let mut last = AppError::internal();
@@ -205,10 +317,11 @@ pub async fn start(state: &AppState, job_id: i64, req: &VideoRequest) -> Result<
         let tries = match provider {
             Provider::Nexabot => "UPDATE video_routes SET nexabot_tries = nexabot_tries + 1 WHERE job_id = $1",
             Provider::Snapgen => "UPDATE video_routes SET snapgen_tries = snapgen_tries + 1 WHERE job_id = $1",
+            Provider::Josji => "UPDATE video_routes SET josji_tries = josji_tries + 1 WHERE job_id = $1",
         };
         sqlx::query(tries).bind(job_id).execute(&state.db).await?;
         let t0 = Instant::now();
-        match send_to(state, job_id, provider, req).await {
+        match send_to(state, job_id, provider, req, None, &settings).await {
             Ok(sent) => {
                 let id = public_id(provider, &sent.reference);
                 save_sent(state, job_id, provider, &sent).await?;
@@ -231,12 +344,55 @@ pub async fn start(state: &AppState, job_id: i64, req: &VideoRequest) -> Result<
     Err(last)
 }
 
+/// Kirim video Motion Control khusus ke mesin Josji (foto + video referensi gerakan).
+pub async fn start_motion(
+    state: &AppState,
+    job_id: i64,
+    image: &str,
+    video: &str,
+    prompt: &str,
+    model_id: &str,
+    keep_sound: bool,
+    orientation: &str,
+) -> Result<Started, AppError> {
+    if !josji::enabled(state) {
+        return Err(AppError::unavailable("Mesin Josji belum dikonfigurasi untuk Motion Control."));
+    }
+    let media = vec![image.to_string()];
+    sqlx::query(
+        "INSERT INTO video_routes (job_id, provider, media, motion_video, josji_model, josji_tries, submitting_at, started_at) \
+         VALUES ($1, 'josji', $2, $3, $4, 1, now(), now()) \
+         ON CONFLICT (job_id) DO UPDATE SET provider = 'josji', media = EXCLUDED.media, motion_video = EXCLUDED.motion_video, \
+           josji_model = EXCLUDED.josji_model, josji_tries = 1, submitting_at = now(), started_at = now(), \
+           nexabot_ref = NULL, nexabot_at = NULL, nexabot_tries = 0, snapgen_ref = NULL, snapgen_at = NULL, snapgen_tries = 0, \
+           josji_ref = NULL, josji_at = NULL, last_error = NULL",
+    )
+    .bind(job_id)
+    .bind(&media)
+    .bind(video)
+    .bind(model_id)
+    .execute(&state.db)
+    .await?;
+
+    let pred_id = josji::submit_motion_control(state, image, video, prompt, model_id, keep_sound, orientation).await?;
+    let id = public_id(Provider::Josji, &pred_id);
+    let sent = Sent { reference: pred_id, est_seconds: 180, credits: 0 };
+    save_sent(state, job_id, Provider::Josji, &sent).await?;
+    sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'processing' WHERE id = $1")
+        .bind(job_id)
+        .bind(&id)
+        .execute(&state.db)
+        .await?;
+    Ok(Started { public_id: id, est_seconds: sent.est_seconds })
+}
+
 // ---------------------------------------------------------------- Pantau
 
 #[derive(sqlx::FromRow)]
 struct Row {
     id: i64,
     user_id: i64,
+    purpose: String,
     upstream_id: String,
     prompt: Option<String>,
     params: Option<Value>,
@@ -244,9 +400,13 @@ struct Row {
     nexabot_tries: i16,
     snapgen_ref: Option<String>,
     snapgen_tries: i16,
+    josji_ref: Option<String>,
+    josji_tries: i16,
+    motion_video: Option<String>,
     last_error: Option<String>,
     nexabot_age: i64,
     snapgen_age: i64,
+    josji_age: i64,
     age: i64,
 }
 
@@ -262,9 +422,11 @@ pub async fn watcher(state: AppState) {
     loop {
         tick.tick().await;
         let rows: Vec<Row> = match sqlx::query_as(
-            "SELECT j.id, j.user_id, j.upstream_id, j.prompt, j.params, r.nexabot_ref, r.nexabot_tries, r.snapgen_ref, r.snapgen_tries, r.last_error, \
+            "SELECT j.id, j.user_id, j.purpose, j.upstream_id, j.prompt, j.params, \
+                    r.nexabot_ref, r.nexabot_tries, r.snapgen_ref, r.snapgen_tries, r.josji_ref, r.josji_tries, r.motion_video, r.last_error, \
                     COALESCE(EXTRACT(EPOCH FROM now() - r.nexabot_at), 0)::BIGINT AS nexabot_age, \
                     COALESCE(EXTRACT(EPOCH FROM now() - r.snapgen_at), 0)::BIGINT AS snapgen_age, \
+                    COALESCE(EXTRACT(EPOCH FROM now() - r.josji_at), 0)::BIGINT AS josji_age, \
                     EXTRACT(EPOCH FROM now() - COALESCE(r.started_at, j.created_at))::BIGINT AS age \
              FROM gen_jobs j JOIN video_routes r ON r.job_id = j.id \
              WHERE j.state IN ('queued', 'processing') AND j.kind = 'video' AND j.finished_at IS NULL AND j.upstream_id NOT LIKE 'pending-%' \
@@ -297,9 +459,9 @@ pub async fn watcher(state: AppState) {
     }
 }
 
-/// Cek kedua penyedia untuk satu video, lalu selesaikan / pindahkan / gagalkan.
+/// Cek semua penyedia untuk satu video, lalu selesaikan / pindahkan / gagalkan.
 async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
-    let (nexa, snap) = tokio::join!(
+    let (nexa, snap, josji_res) = tokio::join!(
         async {
             match row.nexabot_ref.as_deref() {
                 Some(r) => Some(nexabot::job_status(state, Engine::Omni, r).await),
@@ -309,6 +471,12 @@ async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
         async {
             match row.snapgen_ref.as_deref() {
                 Some(r) => Some(snapgen::video_status(state, r).await),
+                None => None,
+            }
+        },
+        async {
+            match row.josji_ref.as_deref() {
+                Some(r) => Some(josji::video_status(state, r).await),
                 None => None,
             }
         }
@@ -356,6 +524,32 @@ async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
         _ => {}
     }
 
+    match &josji_res {
+        Some(Ok(josji::VideoStatus::Done)) => {
+            return finish(state, row.id, Provider::Josji).await;
+        }
+        Some(Ok(josji::VideoStatus::Failed { error })) => {
+            tracing::warn!(job = row.id, %error, age = row.josji_age, "video gagal di Josji");
+            clear_ref(state, &mut row, Provider::Josji, error, false).await?;
+        }
+        _ if row.josji_ref.is_some() && row.josji_age > JOSJI_STALL_SECS => {
+            tracing::warn!(job = row.id, "video macet di Josji");
+            clear_ref(state, &mut row, Provider::Josji, "Mesin Josji terlalu lama merespons. Kredit dikembalikan, coba lagi.", false).await?;
+        }
+        _ => {}
+    }
+
+    let settings = admin::load_ai_engine(state).await.unwrap_or_default();
+    let motion_only = row.purpose == "motion";
+    let refs = row.params.as_ref().and_then(|p| p["refs"].as_u64()).unwrap_or(0);
+    let allow_nexa = !motion_only && !state.cfg.nexabot_key.is_empty() && settings.mode != "josji";
+    let allow_snap = !motion_only && snapgen::enabled(state) && settings.mode != "josji";
+    let allow_josji = josji::enabled(state)
+        && (motion_only
+            || ((settings.mode == "josji" || settings.mode == "hybrid")
+                && refs > 0
+                && !settings.default_motion_video_url.trim().is_empty()));
+
     let duration = row.params.as_ref().and_then(|p| p["durationS"].as_i64()).unwrap_or(8);
     let stall_secs = stall_for(state.cfg.video_stall_secs, duration);
     // Diputar sampai tidak ada yang perlu dikirim lagi, supaya perpindahan tidak menunggu putaran berikutnya.
@@ -365,9 +559,14 @@ async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
             nexabot_running: row.nexabot_ref.is_some(),
             nexabot_age: row.nexabot_age,
             nexabot_tries: row.nexabot_tries,
+            nexabot_enabled: allow_nexa,
             snapgen_running: row.snapgen_ref.is_some(),
             snapgen_tries: row.snapgen_tries,
-            snapgen_enabled: snapgen::enabled(state),
+            snapgen_enabled: allow_snap,
+            josji_running: row.josji_ref.is_some(),
+            josji_tries: row.josji_tries,
+            josji_enabled: allow_josji,
+            motion_only,
             stall_secs,
             age: row.age,
         });
@@ -413,6 +612,13 @@ async fn clear_ref(state: &AppState, row: &mut Row, provider: Provider, error: &
             }
             ("UPDATE video_routes SET snapgen_ref = NULL, snapgen_credits = 0, snapgen_tries = $3, last_error = $2 WHERE job_id = $1", row.snapgen_tries)
         }
+        Provider::Josji => {
+            row.josji_ref = None;
+            if blocked {
+                row.josji_tries = MAX_JOSJI_TRIES;
+            }
+            ("UPDATE video_routes SET josji_ref = NULL, josji_tries = $3, last_error = $2 WHERE job_id = $1", row.josji_tries)
+        }
     };
     sqlx::query(sql).bind(row.id).bind(error).bind(tries).execute(&state.db).await?;
     row.last_error = Some(error.to_string());
@@ -433,18 +639,29 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
              WHERE job_id = $1 AND snapgen_tries = $2 AND snapgen_ref IS NULL \
                AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media"
         }
+        Provider::Josji => {
+            "UPDATE video_routes SET josji_tries = josji_tries + 1, submitting_at = now() \
+             WHERE job_id = $1 AND josji_tries = $2 AND josji_ref IS NULL \
+               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media"
+        }
     };
-    let tries = if provider == Provider::Nexabot { row.nexabot_tries } else { row.snapgen_tries };
+    let tries = match provider {
+        Provider::Nexabot => row.nexabot_tries,
+        Provider::Snapgen => row.snapgen_tries,
+        Provider::Josji => row.josji_tries,
+    };
     let claimed: Option<(Option<Vec<String>>,)> = sqlx::query_as(sql).bind(row.id).bind(tries).fetch_optional(&state.db).await?;
     let Some((media,)) = claimed else { return Ok(false) };
     let media = media.unwrap_or_default();
     match provider {
         Provider::Nexabot => row.nexabot_tries += 1,
         Provider::Snapgen => row.snapgen_tries += 1,
+        Provider::Josji => row.josji_tries += 1,
     }
 
     let p = row.params.clone().unwrap_or_default();
     let refs = p["refs"].as_u64().unwrap_or(0) as usize;
+    let settings = admin::load_ai_engine(state).await.unwrap_or_default();
     let result = if refs != media.len() {
         // Foto acuan tidak tersimpan (video dari sebelum pembaruan ini): tanpa foto hasilnya pasti salah, jadi jangan kirim.
         Err(AppError::new(axum::http::StatusCode::BAD_GATEWAY, "Server AI sedang penuh. Kredit dikembalikan, coba lagi sebentar lagi."))
@@ -458,7 +675,7 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
             resolution: p["resolution"].as_i64().unwrap_or(720),
             media,
         };
-        send_to(state, row.id, provider, &req).await
+        send_to(state, row.id, provider, &req, row.motion_video.as_deref(), &settings).await
     };
     match result {
         Ok(sent) => {
@@ -467,6 +684,7 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
             match provider {
                 Provider::Nexabot => (row.nexabot_ref, row.nexabot_age) = (Some(sent.reference), 0),
                 Provider::Snapgen => (row.snapgen_ref, row.snapgen_age) = (Some(sent.reference), 0),
+                Provider::Josji => (row.josji_ref, row.josji_age) = (Some(sent.reference), 0),
             }
         }
         Err(err) => {
@@ -484,7 +702,7 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
 
 /// Video selesai di `provider`: catat pemenangnya, lalu `watermark::worker` mengunduh & menyimpannya.
 async fn finish(state: &AppState, job_id: i64, provider: Provider) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE video_routes SET provider = $2, media = NULL, submitting_at = NULL WHERE job_id = $1")
+    sqlx::query("UPDATE video_routes SET provider = $2, media = NULL, motion_video = NULL, submitting_at = NULL WHERE job_id = $1")
         .bind(job_id)
         .bind(provider.as_str())
         .execute(&state.db)
@@ -502,7 +720,7 @@ async fn finish(state: &AppState, job_id: i64, provider: Provider) -> Result<(),
 }
 
 pub async fn release_media(state: &AppState, job_id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE video_routes SET media = NULL, submitting_at = NULL WHERE job_id = $1").bind(job_id).execute(&state.db).await?;
+    sqlx::query("UPDATE video_routes SET media = NULL, motion_video = NULL, submitting_at = NULL WHERE job_id = $1").bind(job_id).execute(&state.db).await?;
     Ok(())
 }
 
@@ -523,11 +741,12 @@ pub fn progress_text(snapgen_running: bool, submitting: bool, finished: bool) ->
 
 /// Buka file video dari penyedia yang menghasilkannya.
 pub async fn open_file(state: &AppState, job_id: i64, engine: Engine, upstream: &str, range: Option<&str>) -> Result<reqwest::Response, AppError> {
-    let route: Option<(String, Option<String>, Option<String>)> =
-        sqlx::query_as("SELECT provider, nexabot_ref, snapgen_ref FROM video_routes WHERE job_id = $1").bind(job_id).fetch_optional(&state.db).await?;
+    let route: Option<(String, Option<String>, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT provider, nexabot_ref, snapgen_ref, josji_ref FROM video_routes WHERE job_id = $1").bind(job_id).fetch_optional(&state.db).await?;
     match route {
-        Some((p, _, Some(uuid))) if p == "snapgen" => snapgen::open_video(state, &uuid, range).await,
-        Some((_, Some(id), _)) => nexabot::open_file(state, engine, &id, range).await,
+        Some((p, _, _, Some(pid))) if p == "josji" => josji::open_video(state, &pid, range).await,
+        Some((p, _, Some(uuid), _)) if p == "snapgen" => snapgen::open_video(state, &uuid, range).await,
+        Some((_, Some(id), _, _)) => nexabot::open_file(state, engine, &id, range).await,
         _ => nexabot::open_file(state, engine, upstream, range).await,
     }
 }
@@ -559,9 +778,14 @@ mod tests {
         nexabot_running: true,
         nexabot_age: 20,
         nexabot_tries: 1,
+        nexabot_enabled: true,
         snapgen_running: false,
         snapgen_tries: 0,
         snapgen_enabled: true,
+        josji_running: false,
+        josji_tries: 0,
+        josji_enabled: false,
+        motion_only: false,
         stall_secs: 100,
         age: 20,
     };
@@ -626,5 +850,23 @@ mod tests {
         let p = json!({ "aspect": "9:16", "resolution": 720 });
         let s = status_json("omni", &id, "failed", "", &p, Some(nexabot::BLOCKED_MSG));
         assert_eq!((s["retryable"].clone(), s["width"].clone(), s["height"].clone()), (json!(false), json!(720), json!(1280)));
+    }
+
+    #[test]
+    fn motion_control_hanya_ke_josji() {
+        let m = Situation {
+            nexabot_running: false,
+            nexabot_tries: 0,
+            nexabot_enabled: true,
+            snapgen_enabled: true,
+            josji_running: false,
+            josji_tries: 0,
+            josji_enabled: true,
+            motion_only: true,
+            ..BASE
+        };
+        assert_eq!(decide(m), Next::Send(Provider::Josji));
+        assert_eq!(decide(Situation { josji_running: true, josji_tries: 1, ..m }), Next::Wait);
+        assert_eq!(decide(Situation { josji_tries: MAX_JOSJI_TRIES, ..m }), Next::GiveUp);
     }
 }

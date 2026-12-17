@@ -2,7 +2,7 @@
 // bottom nav di HP, mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, Clapperboard, HandCoins, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Cpu, HandCoins, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
 import { NotificationBell } from '@/components/NotificationBell';
 import { useSession } from '@/lib/session';
 import { OverviewPage } from './OverviewPage';
@@ -12,6 +12,7 @@ import { PricingPage } from './PricingPage';
 import { OrdersPage } from './OrdersPage';
 import { AuditPage } from './AuditPage';
 import { AdsPage } from './AdsPage';
+import { AiEnginePage } from './AiEnginePage';
 import { AffiliatePage } from './AffiliatePage';
 import './admin.css';
 
@@ -23,6 +24,7 @@ const NAV = [
   { to: '/admin', label: 'Ringkasan', short: 'Ringkas', icon: LayoutGrid, end: true },
   { to: '/admin/pengguna', label: 'Pengguna', short: 'User', icon: Users },
   { to: '/admin/generate', label: 'Generate', short: 'Hasil', icon: Clapperboard },
+  { to: '/admin/mesin-ai', label: 'Mesin AI', short: 'Mesin', icon: Cpu },
   { to: '/admin/harga', label: 'Harga', icon: Tags },
   { to: '/admin/pesanan', label: 'Pesanan', icon: ReceiptText },
   { to: '/admin/affiliate', label: 'Affiliate', icon: HandCoins },
@@ -211,6 +213,7 @@ export default function AdminApp() {
                   <Route index element={<OverviewPage />} />
                   <Route path="pengguna" element={<UsersPage />} />
                   <Route path="generate" element={<GenerationsPage />} />
+                  <Route path="mesin-ai" element={<AiEnginePage />} />
                   <Route path="harga" element={<PricingPage />} />
                   <Route path="pesanan" element={<OrdersPage />} />
                   <Route path="affiliate" element={<AffiliatePage />} />

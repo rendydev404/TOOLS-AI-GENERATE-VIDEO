@@ -25,6 +25,7 @@ const PhotoStudioPage = lazy(() =>
 );
 const LinkVideoPage = lazy(() => import('@/pages/LinkVideoPage').then((m) => ({ default: m.LinkVideoPage })));
 const TextToVideoPage = lazy(() => import('@/pages/TextToVideoPage').then((m) => ({ default: m.TextToVideoPage })));
+const MotionControlPage = lazy(() => import('@/pages/MotionControlPage').then((m) => ({ default: m.MotionControlPage })));
 const MulaiPage = lazy(() => import('@/pages/MulaiPage').then((m) => ({ default: m.MulaiPage })));
 const GeneratePage = lazy(() =>
   import('@/pages/GeneratePage').then((m) => ({ default: m.GeneratePage }))
@@ -72,6 +73,7 @@ export default function AppRoutes() {
         <Routes>
           <Route path="/mulai" element={<MulaiPage />} />
           <Route path="/teks-video" element={<TextToVideoPage />} />
+          <Route path="/motion-control" element={<MotionControlPage />} />
           <Route path="/buat" element={<BuatPage />} />
           <Route path="/buat/link" element={<LinkVideoPage />} />
           <Route path="/buat/link/:id" element={<LinkVideoPage />} />

@@ -198,6 +198,8 @@ pub struct Config {
     pub snapgen_model: String,
     /// Video Nexabot belum selesai setelah sekian detik = SnapGen ikut mengerjakan (normalnya 95% selesai < 80 dtk).
     pub video_stall_secs: i64,
+    /// Josji Weavy Aggregator (server Python terpisah di VPS). Kosong = tidak dipakai.
+    pub josji_base: String,
 }
 
 fn env(key: &str) -> String {
@@ -333,11 +335,12 @@ impl Config {
             snapgen_base: env_or("SNAPGEN_BASE_URL", "https://api.snapgen.ai").trim_end_matches('/').to_string(),
             snapgen_model: env_or("SNAPGEN_MODEL", "nano-banana-2.1"),
             video_stall_secs: env_or("VIDEO_STALL_SECS", "100").parse().unwrap_or(100).max(1),
+            josji_base: env("JOSJI_BASE_URL").trim_end_matches('/').to_string(),
         })
     }
 
     pub fn generate_enabled(&self) -> bool {
-        !self.nexabot_key.is_empty()
+        !self.nexabot_key.is_empty() || !self.josji_base.is_empty()
     }
 
     /// Ada gerbang pembayaran sungguhan (atau mode uji lokal).
