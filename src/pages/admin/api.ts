@@ -135,6 +135,20 @@ export interface AiEngineStatusResponse {
   };
 }
 
+export interface JosjiAccount {
+  id: string;
+  label: string;
+  credits: number;
+  reserved_credits: number;
+  available_credits: number;
+  enabled: number;
+  status: string;
+  allowed_models: string;
+  last_error: string | null;
+  last_checked_at: string | null;
+  token_masked: string;
+}
+
 export interface TrackingSettings {
   metaPixels: MetaPixel[];
 }
@@ -302,6 +316,26 @@ export const adminApi = {
   savePricing: (p: PricingSettings) => apiFetch<{ pricing: PricingSettings }>('/admin/pricing', { method: 'PUT', body: JSON.stringify(p) }),
   aiEngine: () => apiFetch<AiEngineStatusResponse>('/admin/ai-engine'),
   saveAiEngine: (s: AiEngineSettings) => apiFetch<{ settings: AiEngineSettings }>('/admin/ai-engine', { method: 'PUT', body: JSON.stringify(s) }),
+  josjiAccounts: () => apiFetch<{ accounts: JosjiAccount[] }>('/admin/josji/accounts'),
+  josjiBulkAdd: (tokens: string, allowedModels = 'ALL') =>
+    apiFetch<{ added_count: number; updated_count?: number; ready_count: number; failed_count: number; accounts: JosjiAccount[] }>(
+      '/admin/josji/accounts/bulk-add',
+      { method: 'POST', body: JSON.stringify({ tokens, allowedModels }) }
+    ),
+  josjiCheckAccounts: (accountId?: string) =>
+    apiFetch<{ accounts: JosjiAccount[] }>('/admin/josji/accounts/check', {
+      method: 'POST',
+      body: JSON.stringify(accountId ? { accountId } : {}),
+    }),
+  josjiDeleteAccount: (accountId: string) =>
+    apiFetch<{ accounts: JosjiAccount[] }>('/admin/josji/accounts/delete', {
+      method: 'POST',
+      body: JSON.stringify({ accountId }),
+    }),
+  josjiCleanupAccounts: () =>
+    apiFetch<{ removed: number; accounts: JosjiAccount[] }>('/admin/josji/accounts/cleanup', {
+      method: 'POST',
+    }),
   tracking: () => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking'),
   saveTracking: (t: TrackingSettings) => apiFetch<{ tracking: TrackingSettings }>('/admin/tracking', { method: 'PUT', body: JSON.stringify(t) }),
   jobs: async (p: JobsFilter): Promise<Paged<AdminJob>> => {

@@ -249,6 +249,63 @@ pub async fn put_ai_engine(State(state): State<AppState>, AdminUser(admin): Admi
     Ok(Json(json!({ "ok": true, "settings": body })))
 }
 
+pub async fn josji_list_accounts(State(state): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {
+    let mut data = crate::josji::list_accounts(&state).await?;
+    data["ok"] = json!(true);
+    Ok(Json(data))
+}
+
+pub async fn josji_bulk_add(State(state): State<AppState>, AdminUser(admin): AdminUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    let tokens = body["tokens"].as_str().unwrap_or_default().trim();
+    if tokens.is_empty() {
+        return Err(AppError::bad_request("Masukkan minimal 1 refresh token Weavy."));
+    }
+    let allowed = body["allowedModels"].as_str().unwrap_or("ALL").trim();
+    let allowed = if allowed.is_empty() { "ALL" } else { allowed };
+    let mut data = crate::josji::bulk_add_accounts(&state, tokens, allowed).await?;
+    audit(
+        &state,
+        &admin,
+        "josji.accounts.bulk_add",
+        "josji",
+        json!({
+            "added": data["added_count"],
+            "updated": data["updated_count"],
+            "ready": data["ready_count"],
+            "failed": data["failed_count"],
+            "allowedModels": allowed,
+        }),
+    )
+    .await;
+    data["ok"] = json!(true);
+    Ok(Json(data))
+}
+
+pub async fn josji_check_accounts(State(state): State<AppState>, _a: AdminUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    let acc_id = body["accountId"].as_str();
+    let mut data = crate::josji::check_accounts(&state, acc_id).await?;
+    data["ok"] = json!(true);
+    Ok(Json(data))
+}
+
+pub async fn josji_delete_account(State(state): State<AppState>, AdminUser(admin): AdminUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
+    let acc_id = body["accountId"].as_str().unwrap_or_default().trim();
+    if acc_id.is_empty() {
+        return Err(AppError::bad_request("ID akun wajib diisi."));
+    }
+    let mut data = crate::josji::delete_account(&state, acc_id).await?;
+    audit(&state, &admin, "josji.accounts.delete", acc_id, json!({ "accountId": acc_id })).await;
+    data["ok"] = json!(true);
+    Ok(Json(data))
+}
+
+pub async fn josji_cleanup_accounts(State(state): State<AppState>, AdminUser(admin): AdminUser) -> ApiResult<Json<Value>> {
+    let mut data = crate::josji::cleanup_accounts(&state).await?;
+    audit(&state, &admin, "josji.accounts.cleanup", "josji", json!({ "removed": data["removed"] })).await;
+    data["ok"] = json!(true);
+    Ok(Json(data))
+}
+
 // ---------------------------------------------------------------- Meta Pixel (iklan)
 
 pub const MAX_PIXELS: usize = 10;

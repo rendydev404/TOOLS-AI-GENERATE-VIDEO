@@ -337,3 +337,62 @@ pub async fn status_summary(state: &AppState) -> Value {
         "totalCredits": total_credits,
     })
 }
+
+async fn call_admin_json(state: &AppState, method: reqwest::Method, path: &str, body: Option<Value>, timeout_secs: u64) -> Result<Value, AppError> {
+    if !enabled(state) {
+        return Err(AppError::unavailable("Mesin Josji belum dikonfigurasi (JOSJI_BASE_URL kosong)."));
+    }
+    let url = format!("{}{}", state.cfg.josji_base, path);
+    let mut req = state.http.request(method, &url).timeout(Duration::from_secs(timeout_secs));
+    if let Some(b) = body {
+        req = req.json(&b);
+    }
+    let res = req.send().await.map_err(|err| {
+        tracing::warn!(error = %err, path, "gagal menghubungi josji admin api");
+        AppError::new(StatusCode::BAD_GATEWAY, "Gagal menghubungi server Josji.")
+    })?;
+    let status = res.status().as_u16();
+    let text = res.text().await.unwrap_or_default();
+    if status >= 400 {
+        return Err(map_error(status, &text));
+    }
+    serde_json::from_str(&text).map_err(|_| AppError::new(StatusCode::BAD_GATEWAY, "Respon server Josji tidak valid."))
+}
+
+pub async fn list_accounts(state: &AppState) -> Result<Value, AppError> {
+    call_admin_json(state, reqwest::Method::GET, "/api/accounts", None, 15).await
+}
+
+pub async fn bulk_add_accounts(state: &AppState, tokens: &str, allowed_models: &str) -> Result<Value, AppError> {
+    call_admin_json(
+        state,
+        reqwest::Method::POST,
+        "/api/accounts/bulk-add",
+        Some(json!({ "tokens": tokens, "allowed_models": allowed_models })),
+        120,
+    )
+    .await
+}
+
+pub async fn check_accounts(state: &AppState, account_id: Option<&str>) -> Result<Value, AppError> {
+    let body = match account_id.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(id) => json!({ "account_id": id }),
+        None => json!({}),
+    };
+    call_admin_json(state, reqwest::Method::POST, "/api/accounts/check", Some(body), 120).await
+}
+
+pub async fn delete_account(state: &AppState, account_id: &str) -> Result<Value, AppError> {
+    call_admin_json(
+        state,
+        reqwest::Method::POST,
+        "/api/accounts/delete",
+        Some(json!({ "account_id": account_id })),
+        20,
+    )
+    .await
+}
+
+pub async fn cleanup_accounts(state: &AppState) -> Result<Value, AppError> {
+    call_admin_json(state, reqwest::Method::POST, "/api/accounts/cleanup", Some(json!({})), 30).await
+}

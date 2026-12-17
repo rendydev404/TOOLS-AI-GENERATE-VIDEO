@@ -1,9 +1,24 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, CheckCircle2, ChevronDown, Cpu, RefreshCw, Save, Sliders, Video, Volume2, VolumeX } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Cpu,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  Save,
+  Sliders,
+  Trash2,
+  Video,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Primitives';
 import { PageHeader } from './AdminApp';
-import { Card, Field, Input } from './ui';
-import { adminApi, type AiEngineSettings, type AiEngineStatusResponse } from './api';
+import { Card, Field, Input, Modal } from './ui';
+import { adminApi, type AiEngineSettings, type AiEngineStatusResponse, type JosjiAccount } from './api';
 
 const MODE_OPTIONS: Array<{ value: AiEngineSettings['mode']; title: string; desc: string }> = [
   {
@@ -30,13 +45,32 @@ const KLING_MODELS: Array<{ value: AiEngineSettings['josjiModel']; label: string
   { value: 'weavy_kling_30_pro', label: 'Kling 3.0 Pro', cost: '164 Kredit Weavy' },
 ];
 
+const ALLOWED_MODEL_SCOPES = [
+  { value: 'ALL', label: 'Semua Model Kling (2.6 & 3.0)' },
+  { value: 'weavy_kling_26_std', label: 'Khusus Kling 2.6 Standard' },
+  { value: 'weavy_kling_26_pro', label: 'Khusus Kling 2.6 Pro' },
+  { value: 'weavy_kling_30_std', label: 'Khusus Kling 3.0 Standard' },
+  { value: 'weavy_kling_30_pro', label: 'Khusus Kling 3.0 Pro' },
+];
+
 export function AiEnginePage() {
   const [data, setData] = useState<AiEngineStatusResponse | null>(null);
   const [form, setForm] = useState<AiEngineSettings | null>(null);
+  const [accounts, setAccounts] = useState<JosjiAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
+  const [scopeOpen, setScopeOpen] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // State kelola akun Weavy (Josji)
+  const [bulkTokens, setBulkTokens] = useState('');
+  const [allowedScope, setAllowedScope] = useState('ALL');
+  const [addingTokens, setAddingTokens] = useState(false);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<JosjiAccount | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -45,6 +79,16 @@ export function AiEnginePage() {
       const res = await adminApi.aiEngine();
       setData(res);
       setForm(res.settings);
+      if (res.providers.josji.online) {
+        try {
+          const accRes = await adminApi.josjiAccounts();
+          setAccounts(accRes.accounts || []);
+        } catch {
+          setAccounts([]);
+        }
+      } else {
+        setAccounts([]);
+      }
     } catch (e) {
       setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Gagal memuat pengaturan mesin AI.' });
     } finally {
@@ -71,21 +115,92 @@ export function AiEnginePage() {
     }
   };
 
+  const handleBulkAdd = async () => {
+    if (!bulkTokens.trim()) {
+      setMsg({ kind: 'err', text: 'Tempel minimal 1 refresh token Weavy terlebih dahulu.' });
+      return;
+    }
+    setAddingTokens(true);
+    setMsg(null);
+    try {
+      const res = await adminApi.josjiBulkAdd(bulkTokens.trim(), allowedScope);
+      setAccounts(res.accounts || []);
+      setBulkTokens('');
+      const parts = [
+        res.added_count ? `${res.added_count} baru` : null,
+        res.updated_count ? `${res.updated_count} diperbarui` : null,
+        `${res.ready_count} siap`,
+        res.failed_count ? `${res.failed_count} gagal` : null,
+      ].filter(Boolean);
+      setMsg({ kind: 'ok', text: `Token Weavy diproses (${parts.join(', ')}).` });
+      void load();
+    } catch (e) {
+      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Gagal menambahkan token Weavy.' });
+    } finally {
+      setAddingTokens(false);
+    }
+  };
+
+  const handleCheck = async (accountId?: string) => {
+    setCheckingId(accountId ?? '__all__');
+    setMsg(null);
+    try {
+      const res = await adminApi.josjiCheckAccounts(accountId);
+      setAccounts(res.accounts || []);
+      setMsg({ kind: 'ok', text: accountId ? 'Saldo live akun diperbarui.' : 'Saldo live semua akun Weavy diperbarui.' });
+    } catch (e) {
+      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Gagal mengecek saldo akun Weavy.' });
+    } finally {
+      setCheckingId(null);
+    }
+  };
+
+  const handleCleanup = async () => {
+    setCleaning(true);
+    setMsg(null);
+    try {
+      const res = await adminApi.josjiCleanupAccounts();
+      setAccounts(res.accounts || []);
+      setMsg({ kind: 'ok', text: `${res.removed} akun expired/saldo 0 dihapus.` });
+    } catch (e) {
+      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Gagal membersihkan akun.' });
+    } finally {
+      setCleaning(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setMsg(null);
+    try {
+      const res = await adminApi.josjiDeleteAccount(deleteTarget.id);
+      setAccounts(res.accounts || []);
+      setDeleteTarget(null);
+      setMsg({ kind: 'ok', text: 'Akun Weavy berhasil dihapus dari pool VPS 3.' });
+    } catch (e) {
+      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Gagal menghapus akun.' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const selectedModel = KLING_MODELS.find((m) => m.value === form?.josjiModel) ?? KLING_MODELS[0];
+  const selectedScope = ALLOWED_MODEL_SCOPES.find((s) => s.value === allowedScope) ?? ALLOWED_MODEL_SCOPES[0];
+  const readyAccounts = accounts.filter((a) => a.enabled && a.available_credits >= 50).length;
+  const totalCredits = Math.round(accounts.reduce((sum, a) => sum + (a.enabled ? a.available_credits || 0 : 0), 0));
 
   return (
     <>
       <PageHeader
         title="Mesin AI Video"
-        sub="Atur penyedia video antara Nexabot, Josji (Weavy Kling), atau mode Hybrid."
+        sub="Atur penyedia video antara Nexabot, Josji (Weavy Kling), atau mode Hybrid, serta kelola pool akun Weavy VPS 3."
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            <Button variant="secondary" icon={<RefreshCw size={15} className={loading ? 'animate-spin' : ''} />} onClick={() => void load()} disabled={loading}>
               Muat ulang
             </Button>
-            <Button variant="primary" onClick={() => void save()} disabled={saving || !form}>
-              <Save size={15} />
+            <Button variant="primary" icon={<Save size={15} />} loading={saving} onClick={() => void save()} disabled={saving || !form}>
               {saving ? 'Menyimpan...' : 'Simpan'}
             </Button>
           </div>
@@ -157,7 +272,7 @@ export function AiEnginePage() {
               </div>
               <div className="mt-2 text-[13px] text-[var(--text-primary)]">
                 {data.providers.josji.online
-                  ? `${data.providers.josji.activeAccounts ?? 0}/${data.providers.josji.accountsCount ?? 0} akun aktif · ${data.providers.josji.totalCredits ?? 0} kredit`
+                  ? `${readyAccounts}/${accounts.length} akun siap (>=50) · ${totalCredits} kredit`
                   : 'Motion Control & Kling 2.6 / 3.0'}
               </div>
             </div>
@@ -322,7 +437,184 @@ export function AiEnginePage() {
             </Card>
           </div>
         )}
+
+        {data?.providers.josji.online && (
+          <Card
+            title="Pool Akun Weavy (Josji VPS 3)"
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<RefreshCw size={14} className={checkingId === '__all__' ? 'animate-spin' : ''} />}
+                  onClick={() => void handleCheck()}
+                  disabled={checkingId !== null}
+                >
+                  Refresh Semua Saldo
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Trash2 size={14} />}
+                  loading={cleaning}
+                  onClick={() => void handleCleanup()}
+                  disabled={cleaning}
+                >
+                  Bersihkan Expired/0
+                </Button>
+              </div>
+            }
+          >
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-muted)] p-4 space-y-3">
+                <div className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--text-primary)]">
+                  <KeyRound size={15} />
+                  <span>Tambah Refresh Token Weavy (otomatis cegah duplikat)</span>
+                </div>
+                <textarea
+                  rows={3}
+                  placeholder="Tempel 1 token per baris (atau format Label|Token)..."
+                  value={bulkTokens}
+                  onChange={(e) => setBulkTokens(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 font-mono text-[12.5px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative min-w-[240px]">
+                    <button
+                      type="button"
+                      onClick={() => setScopeOpen((o) => !o)}
+                      className="flex h-9 w-full items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-[12.5px] text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+                    >
+                      <span>{selectedScope.label}</span>
+                      <ChevronDown size={15} className="text-[var(--text-secondary)]" />
+                    </button>
+                    {scopeOpen && (
+                      <div className="absolute z-20 mt-1.5 w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-1 shadow-lg">
+                        {ALLOWED_MODEL_SCOPES.map((s) => (
+                          <button
+                            key={s.value}
+                            type="button"
+                            onClick={() => {
+                              setAllowedScope(s.value);
+                              setScopeOpen(false);
+                            }}
+                            className={`block w-full rounded-lg px-3 py-1.5 text-left text-[12.5px] ${
+                              allowedScope === s.value
+                                ? 'bg-[var(--bg-muted)] font-medium text-[var(--text-primary)]'
+                                : 'text-[var(--text-secondary)] hover:bg-[var(--state-hover)]'
+                            }`}
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={!addingTokens ? <Plus size={14} /> : undefined}
+                    loading={addingTokens}
+                    onClick={() => void handleBulkAdd()}
+                    disabled={addingTokens}
+                  >
+                    {addingTokens ? 'Memeriksa & Menyimpan...' : 'Tambah & Cek Token'}
+                  </Button>
+                </div>
+              </div>
+
+              {accounts.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--border-default)] p-6 text-center text-[13px] text-[var(--text-secondary)]">
+                  Belum ada akun Weavy di VPS 3. Tempel refresh token Weavy di atas untuk mulai menggunakan mesin Josji.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-[var(--border-default)]">
+                  <table className="w-full text-left text-[13px]">
+                    <thead className="border-b border-[var(--border-default)] bg-[var(--bg-muted)] text-[12px] text-[var(--text-secondary)]">
+                      <tr>
+                        <th className="px-3.5 py-2.5 font-medium">Akun / Label</th>
+                        <th className="px-3.5 py-2.5 font-medium">Token</th>
+                        <th className="px-3.5 py-2.5 font-medium">Saldo</th>
+                        <th className="px-3.5 py-2.5 font-medium">Status</th>
+                        <th className="px-3.5 py-2.5 text-right font-medium">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-default)]">
+                      {accounts.map((acc) => {
+                        const ready = acc.enabled && acc.available_credits >= 50 && acc.status !== 'EXPIRED';
+                        return (
+                          <tr key={acc.id} className="hover:bg-[var(--state-hover)]">
+                            <td className="px-3.5 py-2.5">
+                              <div className="font-medium text-[var(--text-primary)]">{acc.label}</div>
+                              <div className="text-[11.5px] text-[var(--text-tertiary)]">
+                                {acc.id} · {acc.allowed_models}
+                              </div>
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono text-[12px] text-[var(--text-secondary)]">{acc.token_masked}</td>
+                            <td className="num px-3.5 py-2.5 font-medium text-[var(--text-primary)]">{acc.available_credits}</td>
+                            <td className="px-3.5 py-2.5">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                  ready
+                                    ? 'bg-[var(--success-bg)] text-[var(--success-fg)]'
+                                    : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+                                }`}
+                              >
+                                {acc.status}
+                              </span>
+                            </td>
+                            <td className="px-3.5 py-2.5">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCheck(acc.id)}
+                                  disabled={checkingId !== null}
+                                  title="Cek saldo live"
+                                  className="grid size-8 place-items-center rounded-lg border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--state-hover)] hover:text-[var(--text-primary)]"
+                                >
+                                  <RefreshCw size={14} className={checkingId === acc.id ? 'animate-spin' : ''} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(acc)}
+                                  title="Hapus akun"
+                                  className="grid size-8 place-items-center rounded-lg border border-[var(--border-default)] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)]"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
       </div>
+
+      <Modal
+        open={deleteTarget !== null}
+        title="Hapus Akun Weavy?"
+        onClose={() => !deleting && setDeleteTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+              Batal
+            </Button>
+            <Button variant="danger" loading={deleting} onClick={() => void handleConfirmDelete()} disabled={deleting}>
+              Hapus Akun
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13.5px] text-[var(--text-secondary)]">
+          Akun <span className="font-medium text-[var(--text-primary)]">{deleteTarget?.label}</span> ({deleteTarget?.token_masked}) akan dihapus dari pool Josji di VPS 3.
+        </p>
+      </Modal>
     </>
   );
 }

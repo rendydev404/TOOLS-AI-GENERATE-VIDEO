@@ -283,8 +283,14 @@ export function MotionControlPage() {
               </button>
             </div>
 
-            <Button variant="primary" className="w-full" onClick={() => void handleGenerate()} disabled={busy}>
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+            <Button
+              variant="primary"
+              fullWidth
+              loading={busy}
+              icon={!busy ? <Sparkles size={16} /> : undefined}
+              onClick={() => void handleGenerate()}
+              disabled={busy}
+            >
               {busy ? statusText || 'Memproses…' : 'Generate Motion Control (1 kredit)'}
             </Button>
           </div>
