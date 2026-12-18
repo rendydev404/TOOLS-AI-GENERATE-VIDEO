@@ -2,7 +2,24 @@
 // bottom nav di HP, mode terang/gelap) dan rute halaman. Dimuat terpisah (lazy) hanya untuk admin.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { ArrowLeft, Clapperboard, Cpu, HandCoins, History, LayoutGrid, Megaphone, Moon, PanelLeftClose, PanelLeftOpen, ReceiptText, Sun, Tags, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Clapperboard,
+  Cpu,
+  Grip,
+  HandCoins,
+  History,
+  LayoutGrid,
+  Megaphone,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ReceiptText,
+  Sun,
+  Tags,
+  Users,
+} from 'lucide-react';
 import { NotificationBell } from '@/components/NotificationBell';
 import { useSession } from '@/lib/session';
 import { OverviewPage } from './OverviewPage';
@@ -82,10 +99,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
         >
           {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
         </button>
-        <span
-          className="grid size-10 place-items-center rounded-full bg-[var(--bg-muted)] text-[13px] font-medium text-[var(--text-primary)]"
-          title={user?.email}
-        >
+        <span className="grid size-10 place-items-center rounded-full bg-[var(--bg-muted)] text-[13px] font-medium text-[var(--text-primary)]" title={user?.email}>
           {(user?.name || user?.email || '?').charAt(0).toUpperCase()}
         </span>
       </div>
@@ -125,31 +139,116 @@ function Sidebar({ index, theme, toggle, open }: { index: number; theme: Theme; 
   );
 }
 
+/** Bottom nav HP: 4 menu utama + "Lainnya" (bottom sheet berisi menu sisanya). */
+const BNAV_MAIN = ['/admin', '/admin/pengguna', '/admin/generate', '/admin/pesanan'];
+const BNAV_MORE_DESC: Record<string, string> = {
+  '/admin/mesin-ai': 'Penyedia & akun mesin AI',
+  '/admin/harga': 'Paket & harga kredit',
+  '/admin/affiliate': 'Komisi & pencairan',
+  '/admin/iklan': 'Iklan & piksel',
+  '/admin/log': 'Riwayat aksi admin',
+};
+
 function BottomNav({ index }: { index: number }) {
+  const [more, setMore] = useState(false);
+  const location = useLocation();
+  const main = BNAV_MAIN.map((to) => NAV.find((n) => n.to === to)!);
+  const rest = NAV.filter((n) => !BNAV_MAIN.includes(n.to));
+  const activeTo = NAV[index]?.to;
+  const slot = BNAV_MAIN.indexOf(activeTo);
+  const pill = slot < 0 ? main.length : slot; // menu di sheet aktif → sorot "Lainnya"
+  const cols = main.length + 1;
+  const activeRest = slot < 0 ? NAV[index] : null;
+
+  // Tutup sheet saat pindah halaman / tekan Esc; kunci scroll halaman selama sheet terbuka.
+  useEffect(() => setMore(false), [location.pathname]);
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [more]);
+
   return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-40 bg-[var(--frame)] px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden"
-      aria-label="Menu admin"
-    >
-      <div className="relative grid" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(0, 1fr))` }}>
-        <span className="adm-bnav-pill" style={{ width: `calc(${100 / NAV.length}% - 4px)`, left: 2, transform: `translateX(calc(${index * 100}% + ${index * 4}px))` }} aria-hidden />
-        {NAV.map((n) => (
-          <NavLink
-            key={n.to}
-            to={n.to}
-            end={'end' in n ? n.end : false}
-            className={({ isActive }) =>
-              `relative z-[1] flex h-16 flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
-                isActive ? 'text-[var(--text-primary)]' : 'text-[var(--frame-ink)]'
-              }`
-            }
+    <>
+      {more && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu lainnya">
+          <button type="button" aria-label="Tutup" onClick={() => setMore(false)} className="adm-sheet-backdrop absolute inset-0 bg-black/50" />
+          <div className="adm-sheet absolute inset-x-0 bottom-0 rounded-t-[28px] bg-[var(--bg-elevated)] px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2.5 text-[var(--text-primary)]">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[var(--border-default)]" aria-hidden />
+            <div className="mb-2 px-1 text-[13px] font-medium text-[var(--text-tertiary)]">Menu lainnya</div>
+            <ul className="space-y-1">
+              {rest.map((n) => (
+                <li key={n.to}>
+                  <NavLink
+                    to={n.to}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors ${isActive ? 'bg-[var(--accent-soft)] text-[var(--accent-fg)]' : 'hover:bg-[var(--state-hover)] active:bg-[var(--state-hover)]'}`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span
+                          className={`grid size-10 shrink-0 place-items-center rounded-xl ${isActive ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'}`}
+                        >
+                          <n.icon size={19} strokeWidth={1.8} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-medium">{n.label}</span>
+                          <span className="block truncate text-[12.5px] text-[var(--text-tertiary)]">{BNAV_MORE_DESC[n.to]}</span>
+                        </span>
+                        <ChevronRight size={17} className="shrink-0 text-[var(--text-tertiary)]" />
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 border-t border-[var(--border-soft)] pt-2">
+              <Link to="/buat" className="flex items-center gap-3 rounded-2xl px-3 py-3 text-[14px] text-[var(--text-secondary)] hover:bg-[var(--state-hover)]">
+                <span className="grid size-10 place-items-center rounded-xl bg-[var(--bg-subtle)]">
+                  <ArrowLeft size={18} />
+                </span>
+                Kembali ke aplikasi
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+      <nav className="fixed inset-x-0 bottom-0 z-40 bg-[var(--frame)] px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden" aria-label="Menu admin">
+        <div className="relative grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          <span className="adm-bnav-pill" style={{ width: `calc(${100 / cols}% - 4px)`, left: 2, transform: `translateX(calc(${pill * 100}% + ${pill * 4}px))` }} aria-hidden />
+          {main.map((n) => (
+            <NavLink
+              key={n.to}
+              to={n.to}
+              end={'end' in n ? n.end : false}
+              className={({ isActive }) =>
+                `relative z-[1] flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${isActive ? 'text-[var(--text-primary)]' : 'text-[var(--frame-ink)]'}`
+              }
+            >
+              <n.icon size={21} strokeWidth={1.8} />
+              <span>{'short' in n ? n.short : n.label}</span>
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={more}
+            onClick={() => setMore(true)}
+            className={`relative z-[1] flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${activeRest ? 'text-[var(--text-primary)]' : 'text-[var(--frame-ink)]'}`}
           >
-            <n.icon size={20} strokeWidth={1.8} />
-            <span>{'short' in n ? n.short : n.label}</span>
-          </NavLink>
-        ))}
-      </div>
-    </nav>
+            {activeRest ? <activeRest.icon size={21} strokeWidth={1.8} /> : <Grip size={21} strokeWidth={1.8} />}
+            <span className="max-w-full truncate px-1">{activeRest ? ('short' in activeRest ? activeRest.short : activeRest.label) : 'Lainnya'}</span>
+          </button>
+        </div>
+      </nav>
+    </>
   );
 }
 

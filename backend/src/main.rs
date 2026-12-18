@@ -106,6 +106,7 @@ fn api_router() -> Router<state::AppState> {
         // Dashboard admin
         .route("/api/admin/overview", get(admin::overview))
         .route("/api/admin/users", get(admin::list_users).post(admin::create_user))
+        .route("/api/admin/users/lookup", get(admin::lookup_users))
         .route("/api/admin/users/{id}", get(admin::get_user).patch(admin::update_user).delete(admin::delete_user))
         .route("/api/admin/users/{id}/ban", post(admin::ban_user))
         .route("/api/admin/users/{id}/unban", post(admin::unban_user))

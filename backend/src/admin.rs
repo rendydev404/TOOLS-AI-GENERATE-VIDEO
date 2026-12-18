@@ -735,6 +735,55 @@ pub async fn list_users(State(state): State<AppState>, _a: AdminUser, Query(q): 
     Ok(Json(json!({ "ok": true, "users": rows.iter().map(user_row_json).collect::<Vec<_>>(), "total": total, "page": page, "pageSize": PAGE_SIZE })))
 }
 
+#[derive(Deserialize)]
+pub struct LookupQuery {
+    q: Option<String>,
+    id: Option<i64>,
+    limit: Option<i64>,
+}
+
+/// Pemilih pengguna (filter Generate): ringan, tanpa COUNT total dan tanpa statistik berat.
+/// - `id`: ambil satu pengguna (label filter saat halaman dibuka dari tautan ?user=ID).
+/// - `q` kosong: pengguna yang paling baru generate (dibaca dari 500 generate terakhir lewat index id).
+/// - `q` terisi: cocok di email/nama (index trigram), urut: email persis, awalan email/nama, lalu terbaru.
+pub async fn lookup_users(State(state): State<AppState>, _a: AdminUser, Query(q): Query<LookupQuery>) -> ApiResult<Json<Value>> {
+    let limit = q.limit.unwrap_or(8).clamp(1, 20);
+    let raw: String = q.q.as_deref().unwrap_or("").trim().chars().take(80).collect();
+    type Row = (i64, String, String, Option<String>, i64);
+    macro_rules! cols {
+        () => {
+            "SELECT u.id, u.email, u.name, u.avatar_url, (SELECT COUNT(*) FROM gen_jobs j WHERE j.user_id = u.id) AS jobs "
+        };
+    }
+    let rows: Vec<Row> = if let Some(id) = q.id {
+        sqlx::query_as(concat!(cols!(), "FROM users u WHERE u.id = $1")).bind(id).fetch_all(&state.db).await?
+    } else if raw.is_empty() {
+        sqlx::query_as(concat!(
+            cols!(),
+            "FROM (SELECT user_id, max(id) AS last FROM (SELECT user_id, id FROM gen_jobs ORDER BY id DESC LIMIT 500) r \
+             GROUP BY user_id ORDER BY last DESC LIMIT $1) t JOIN users u ON u.id = t.user_id ORDER BY t.last DESC"
+        ))
+        .bind(limit)
+        .fetch_all(&state.db)
+        .await?
+    } else {
+        let esc = raw.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+        sqlx::query_as(concat!(
+            cols!(),
+            "FROM users u WHERE u.email ILIKE $1 OR u.name ILIKE $1 \
+             ORDER BY (lower(u.email) = lower($3)) DESC, (u.email ILIKE $2 OR u.name ILIKE $2) DESC, u.id DESC LIMIT $4"
+        ))
+        .bind(format!("%{esc}%"))
+        .bind(format!("{esc}%"))
+        .bind(&raw)
+        .bind(limit)
+        .fetch_all(&state.db)
+        .await?
+    };
+    let users: Vec<Value> = rows.iter().map(|r| json!({ "id": r.0, "email": r.1, "name": r.2, "avatarUrl": r.3, "jobs": r.4 })).collect();
+    Ok(Json(json!({ "ok": true, "users": users })))
+}
+
 async fn user_json(state: &AppState, id: i64) -> ApiResult<Value> {
     let row: Option<UserRow> = sqlx::query_as(USER_LIST_SQL)
         .bind("")

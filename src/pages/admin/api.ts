@@ -54,6 +54,15 @@ export interface Overview {
   nexabot: { credits: number; idr: number; videosLeft: number } | null;
 }
 
+export interface UserLookup {
+  id: number;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  /** Jumlah generate pengguna ini. */
+  jobs: number;
+}
+
 export interface AdminUserRow {
   id: number;
   email: string;
@@ -296,6 +305,9 @@ export const adminApi = {
     return { items: d.users, total: d.total, page: d.page, pageSize: d.pageSize };
   },
   user: (id: number) => apiFetch<UserDetail>(`/admin/users/${id}`),
+  /** Pemilih pengguna: ringan, maksimal `limit` hasil. Tanpa q = pengguna yang baru generate. */
+  lookupUsers: (p: { q?: string; id?: number; limit?: number }, signal?: AbortSignal) =>
+    apiFetch<{ users: UserLookup[] }>(`/admin/users/lookup?${qs(p)}`, { signal }).then((d) => d.users),
   createUser: (body: { email: string; name: string; password?: string; isAdmin: boolean; credits: number; days?: number | null }) =>
     apiFetch<{ user: AdminUserRow }>('/admin/users', { method: 'POST', body: JSON.stringify(body) }),
   updateUser: (id: number, body: Partial<{ name: string; email: string; isAdmin: boolean; memberAreaBuyer: boolean; password: string }>) =>
