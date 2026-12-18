@@ -480,7 +480,9 @@ pub async fn start_motion(state: &AppState, job_id: i64, m: &MotionReq, kling_fi
         !state.cfg.nexabot_key.is_empty(),
         motion_snapgen_ok(state, &settings),
         josji::enabled(state),
-        nexabot_unhealthy(),
+        // Pengaman Nexabot dihitung dari video biasa yang "lambat" (>95 dtk); r2v memang lebih lama. Motion tetap
+        // ke Nexabot dulu (±Rp300) daripada langsung SnapGen (±Rp4.500).
+        false,
     );
     if order.is_empty() {
         return Err(AppError::unavailable("Mesin Motion Control belum dikonfigurasi."));
@@ -783,9 +785,16 @@ async fn clear_ref(state: &AppState, row: &mut Row, provider: Provider, error: &
             ("UPDATE video_routes SET josji_ref = NULL, josji_tries = $3, last_error = $2 WHERE job_id = $1", row.josji_tries)
         }
     };
+    let error = sticky_error(row.last_error.as_deref(), error);
     sqlx::query(sql).bind(row.id).bind(error).bind(tries).execute(&state.db).await?;
     row.last_error = Some(error.to_string());
     Ok(())
+}
+
+/// Alasan gagal yang ditampilkan ke pengguna. "Ditolak filter keamanan" tidak ditimpa oleh kegagalan penyedia lain
+/// sesudahnya, supaya pengguna tahu harus mengganti foto/prompt, bukan sekadar mencoba lagi.
+fn sticky_error<'a>(prev: Option<&'a str>, new: &'a str) -> &'a str {
+    if prev == Some(nexabot::BLOCKED_MSG) { nexabot::BLOCKED_MSG } else { new }
 }
 
 /// Kirim ulang ke `provider`. Kunci `submitting_at` + jumlah percobaan memastikan hanya satu pengirim.
@@ -860,12 +869,13 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
         }
         Err(err) => {
             tracing::warn!(job = row.id, provider = provider.as_str(), error = %err.message, "kirim ulang video gagal");
+            let msg = sticky_error(row.last_error.as_deref(), &err.message).to_string();
             sqlx::query("UPDATE video_routes SET submitting_at = NULL, last_error = $2 WHERE job_id = $1")
                 .bind(row.id)
-                .bind(&err.message)
+                .bind(&msg)
                 .execute(&state.db)
                 .await?;
-            row.last_error = Some(err.message);
+            row.last_error = Some(msg);
         }
     }
     Ok(true)
@@ -1077,6 +1087,14 @@ mod tests {
         // Batas waktu motion lebih panjang dari video biasa.
         assert_eq!(decide(Situation { age: GIVE_UP_SECS + 10, ..running }), Next::Wait);
         assert_eq!(decide(Situation { age: MOTION_GIVE_UP_SECS + 1, ..running }), Next::GiveUp);
+    }
+
+    #[test]
+    fn alasan_filter_keamanan_tidak_ditimpa() {
+        let busy = "Server AI sedang penuh.";
+        assert_eq!(sticky_error(Some(nexabot::BLOCKED_MSG), busy), nexabot::BLOCKED_MSG);
+        assert_eq!(sticky_error(Some(busy), "lain"), "lain");
+        assert_eq!(sticky_error(None, busy), busy);
     }
 
     #[test]

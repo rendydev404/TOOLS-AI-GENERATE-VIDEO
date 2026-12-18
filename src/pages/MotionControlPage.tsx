@@ -384,7 +384,7 @@ export function MotionControlPage() {
                 <div className="text-[13.5px] font-medium text-[var(--text-primary)]">{statusText || 'Sedang memproses…'}</div>
                 <div className="mt-1 text-[12px] text-[var(--text-tertiary)]">
                   {isOmni
-                    ? 'Biasanya selesai dalam 4–7 menit. Boleh tinggal, hasil tersimpan di Proyek Saya.'
+                    ? 'Biasanya selesai dalam 2–6 menit. Boleh tinggal, hasil tersimpan di Proyek Saya.'
                     : 'Biasanya selesai dalam 1–3 menit.'}
                 </div>
               </div>

@@ -75,6 +75,10 @@ fn map_error(status: u16, body: &str) -> AppError {
         .unwrap_or_default();
     tracing::warn!(status, detail = %detail, body = %body.chars().take(400).collect::<String>(), "josji menolak");
     match status {
+        // Pool akun Weavy habis = urusan admin, bukan kesalahan pengguna: pesan umum, penyedia lain dicoba.
+        400 if detail.contains("Weavy") || detail.contains("akun") => {
+            AppError::new(StatusCode::BAD_GATEWAY, "Mesin Kling sedang penuh. Kredit dikembalikan, coba lagi sebentar lagi.").retryable()
+        }
         400 => AppError::bad_request(if detail.is_empty() { "Permintaan ditolak oleh mesin Josji." } else { &detail }),
         413 => AppError::bad_request("Ukuran file terlalu besar untuk mesin Josji."),
         _ => AppError::new(StatusCode::BAD_GATEWAY, "Mesin Josji sedang sibuk atau belum siap. Coba lagi sebentar lagi.").retryable(),

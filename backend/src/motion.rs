@@ -5,7 +5,7 @@
 //! - Video referensi: diunduh aman bila berupa link, dipotong maks 15 dtk (batas Omni), diubah ke H.264 30 fps 720p
 //!   dengan rasio persis 9:16 atau 16:9 (rasio terdekat; dipotong tipis bila beda sedikit, latar blur bila jauh),
 //!   faststart. Ukurannya jadi kecil & seragam sehingga penyedia tidak salah membaca rotasi, fps, atau rasio.
-//! - Suara asli diambil terpisah (AAC) lalu ditempel ke hasil akhir (`mux_audio`), karena Omni membuat suaranya sendiri.
+//! - Suara asli diambil terpisah (AAC dalam MP4) lalu ditempel ke hasil akhir (`mux_audio`), karena Omni membuat suaranya sendiri.
 //! - Foto: dikecilkan ke sisi terpanjang 1280 px dan disimpan ulang sebagai JPEG (payload kecil, EXIF/rotasi beres).
 //! - Prompt: instruksi motion transfer yang tegas ditaruh di awal (Omni hanya membaca bagian awal prompt), lalu
 //!   tambahan dari pengguna. Maksimal 1.000 karakter.
@@ -75,7 +75,7 @@ pub struct Prepared {
     pub duration_s: i64,
     /// Video sumber lebih panjang dari 15 dtk dan dipotong.
     pub trimmed: bool,
-    /// Suara asli (AAC dalam M4A), bila video referensi bersuara.
+    /// Suara asli (AAC dalam MP4), bila video referensi bersuara.
     pub audio: Option<Vec<u8>>,
 }
 
@@ -262,9 +262,10 @@ async fn prepare_in(dir: &Path, image_bytes: &[u8], video_bytes: &[u8]) -> Resul
     let audio = if with_audio {
         let mut a = args(&["-hide_banner", "-loglevel", "error", "-y", "-i", "src.vid", "-t"]);
         a.push(take_s);
-        a.extend(args(&["-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "44100", "audio.m4a"]));
+        // Muxer "ipod" (.m4a) tidak ada di ffmpeg ramping server: simpan sebagai MP4 berisi AAC saja.
+        a.extend(args(&["-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "44100", "-f", "mp4", "audio.mp4"]));
         match run_ffmpeg(&a, dir).await {
-            Ok(()) => tokio::fs::read(dir.join("audio.m4a")).await.ok().filter(|b| b.len() > 1024),
+            Ok(()) => tokio::fs::read(dir.join("audio.mp4")).await.ok().filter(|b| b.len() > 1024),
             Err(e) => {
                 tracing::warn!(error = %e, "ambil suara asli gagal, dilewati");
                 None
@@ -327,12 +328,12 @@ pub fn build_prompt(subject: Subject, scene: Scene, extra: &str) -> String {
 
 /// Tempel suara asli video referensi ke hasil (`input` → `dir/out-audio.mp4`). Video tidak di-encode ulang.
 pub async fn mux_audio(input: &Path, audio: &[u8], dir: &Path) -> Result<PathBuf, String> {
-    tokio::fs::write(dir.join("ref-audio.m4a"), audio).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(dir.join("ref-audio.mp4"), audio).await.map_err(|e| e.to_string())?;
     let input_s = input.to_string_lossy().to_string();
     let mut a = args(&["-hide_banner", "-loglevel", "error", "-y", "-i"]);
     a.push(input_s);
     a.extend(args(&[
-        "-i", "ref-audio.m4a", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
+        "-i", "ref-audio.mp4", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
         "out-audio.mp4",
     ]));
     run_ffmpeg(&a, dir).await?;
@@ -395,7 +396,7 @@ mod tests {
                     std::fs::write(format!("{dir}/out/{name}.mp4"), raw(&p.video)).unwrap();
                     std::fs::write(format!("{dir}/out/{name}.jpg"), raw(&p.image)).unwrap();
                     if let Some(a) = &p.audio {
-                        std::fs::write(format!("{dir}/out/{name}.m4a"), a).unwrap();
+                        std::fs::write(format!("{dir}/out/{name}-audio.mp4"), a).unwrap();
                     }
                     println!(
                         "{name}: {} ms, aspect {}, {} dtk, potong {}, video {} KB, foto {} KB, suara {:?} KB",
