@@ -175,6 +175,8 @@ pub struct AiEngineSettings {
     /// "video" | "image"
     pub character_orientation: String,
     pub keep_original_sound: bool,
+    /// Motion Control boleh memakai SnapGen Omni sebagai cadangan (±Rp4.500 per video, lebih mahal dari Nexabot ±Rp300).
+    pub motion_snapgen_backup: bool,
 }
 
 impl Default for AiEngineSettings {
@@ -186,6 +188,7 @@ impl Default for AiEngineSettings {
             default_motion_video_url: String::new(),
             character_orientation: "video".to_string(),
             keep_original_sound: true,
+            motion_snapgen_backup: true,
         }
     }
 }

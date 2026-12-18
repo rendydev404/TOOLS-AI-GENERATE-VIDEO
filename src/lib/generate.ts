@@ -157,23 +157,40 @@ export async function submitVideoJob(req: VideoRequest): Promise<SubmittedVideoJ
   return { ...data.job, credits: data.credits };
 }
 
+export type KlingModelId = 'weavy_kling_26_std' | 'weavy_kling_26_pro' | 'weavy_kling_30_std' | 'weavy_kling_30_pro';
+/** `omni` = Nexabot Omni r2v (cadangan SnapGen, lalu Kling). Id Kling = Kling dulu, lalu Omni. */
+export type MotionEngine = 'omni' | KlingModelId;
+
 export interface MotionRequest {
   image: string;
   video: string;
+  /** Catatan tambahan (opsional). Instruksi gerakan disusun server. */
   prompt?: string;
-  modelId?: 'weavy_kling_26_std' | 'weavy_kling_26_pro' | 'weavy_kling_30_std' | 'weavy_kling_30_pro';
+  engine?: MotionEngine;
+  /** Yang meniru gerakan: orang (karakter) atau produk di foto. */
+  subject?: 'person' | 'product';
   keepOriginalSound?: boolean;
+  /** Latar & arah hadap mengikuti video referensi atau foto. */
   characterOrientation?: 'video' | 'image';
   title?: string;
 }
 
-export async function submitMotionJob(req: MotionRequest): Promise<SubmittedVideoJob> {
-  const data = await apiJson<{ job: SubmittedVideoJob; credits: CreditInfo }>('/generate/motion', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(req),
-  });
-  return { ...data.job, credits: data.credits };
+export interface SubmittedMotionJob extends SubmittedVideoJob {
+  /** Video referensi lebih dari 15 detik dan dipotong. */
+  trimmed?: boolean;
+  durationS?: number;
+}
+
+export async function submitMotionJob(req: MotionRequest): Promise<SubmittedMotionJob> {
+  const data = await apiJson<{ job: SubmittedVideoJob; credits: CreditInfo; trimmed?: boolean; durationS?: number }>(
+    '/generate/motion',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(req),
+    }
+  );
+  return { ...data.job, credits: data.credits, trimmed: data.trimmed, durationS: data.durationS };
 }
 
 export async function getVideoJobStatus(engine: VideoEngine, jobId: string): Promise<VideoJobStatus> {

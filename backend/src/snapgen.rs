@@ -257,6 +257,42 @@ pub async fn submit_video(state: &AppState, r: &VideoRequest) -> Result<VideoSub
     Ok(VideoSubmitted { uuid, credits: v["estimated_credit"].as_i64().unwrap_or(0) as i32 })
 }
 
+/// Motion Control lewat Omni 1.2 Flash "edit video": 1 video referensi + 1 foto bahan (mode ingredient). Panjang hasil
+/// mengikuti video referensi. ±54 kredit SnapGen per video.
+pub async fn submit_motion(state: &AppState, m: &crate::video_route::MotionReq) -> Result<VideoSubmitted, AppError> {
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let decode = |uri: &str, prefix: &str| uri.strip_prefix(prefix).and_then(|r| r.split_once(";base64,")).and_then(|(_, d)| b64.decode(d).ok());
+    let video = decode(&m.video, "data:video/").ok_or_else(|| AppError::bad_request("Video referensi tidak valid."))?;
+    let image = decode(&m.image, "data:image/").ok_or_else(|| AppError::bad_request("Foto tidak valid."))?;
+    let part = |bytes: Vec<u8>, name: &str, mime: &str| reqwest::multipart::Part::bytes(bytes).file_name(name.to_string()).mime_str(mime).map_err(|_| AppError::internal());
+    let form = reqwest::multipart::Form::new()
+        .text("prompt", m.prompt.clone())
+        .text("model", VIDEO_MODEL)
+        .text("resolution", "720p")
+        .text("duration", m.duration_s.clamp(3, 15).to_string())
+        .text("aspect_ratio", m.aspect.clone())
+        .text("mode_image", "ingredient")
+        .part("ref_images", part(image, "karakter.jpg", "image/jpeg")?)
+        .part("ref_videos", part(video, "gerakan.mp4", "video/mp4")?);
+    let res = state
+        .http
+        .post(format!("{}/uapi/v1/video-gen/veo", state.cfg.snapgen_base))
+        .header("x-api-key", &state.cfg.snapgen_key)
+        .multipart(form)
+        .timeout(Duration::from_secs(VIDEO_SUBMIT_TIMEOUT_SECS * 2))
+        .send()
+        .await
+        .map_err(|err| map_video_failure(0, &err.to_string()))?;
+    let status = res.status().as_u16();
+    let body = res.text().await.unwrap_or_default();
+    if !(200..300).contains(&status) {
+        return Err(map_video_failure(status, &body));
+    }
+    let v: Value = serde_json::from_str(&body).unwrap_or_default();
+    let uuid = v["uuid"].as_str().filter(|u| valid_uuid(u)).ok_or_else(|| map_video_failure(502, &body))?.to_string();
+    Ok(VideoSubmitted { uuid, credits: v["estimated_credit"].as_i64().unwrap_or(0) as i32 })
+}
+
 pub async fn video_status(state: &AppState, uuid: &str) -> Result<VideoStatus, reqwest::Error> {
     Ok(parse_video_status(&history(state, uuid).await?, state.cfg.dev_mode))
 }

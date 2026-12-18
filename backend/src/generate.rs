@@ -131,11 +131,10 @@ pub async fn submit_video(State(state): State<AppState>, CurrentUser(user): Curr
     start_video(&state, &user, &body).await.map(Json)
 }
 
+/// Motion Control: foto + video referensi gerakan → video baru dengan gerakan yang sama.
+/// `engine` = "omni" (Nexabot r2v → SnapGen → Kling) atau id model Kling (Josji dulu, lalu Omni).
 pub async fn submit_motion(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
     require_access(&state, &user).await?;
-    if !crate::josji::enabled(&state) {
-        return Err(AppError::unavailable("Fitur Motion Control (Josji) belum aktif di server."));
-    }
     let image = body["image"].as_str().unwrap_or_default().trim();
     if image.is_empty() || (!crate::josji::is_http_url(image) && !image.starts_with("data:image/")) {
         return Err(AppError::bad_request("Foto karakter/produk wajib diisi (JPG, PNG, WEBP, atau URL)."));
@@ -148,25 +147,31 @@ pub async fn submit_motion(State(state): State<AppState>, CurrentUser(user): Cur
         return Err(AppError::bad_request("Video referensi gerakan wajib diisi (MP4, MOV, WEBM, atau URL)."));
     }
     if video.len() > crate::josji::VIDEO_MAX_DATA_URI {
-        return Err(AppError::bad_request("Ukuran video referensi terlalu besar (maks 30 MB)."));
+        return Err(AppError::bad_request("Ukuran video referensi terlalu besar (maks 20 MB)."));
     }
-    let prompt = body["prompt"].as_str().unwrap_or_default().trim();
-    if prompt.chars().count() > 1000 {
-        return Err(AppError::bad_request("Prompt maksimal 1.000 karakter."));
+    let user_prompt = body["prompt"].as_str().unwrap_or_default().trim();
+    if user_prompt.chars().count() > 600 {
+        return Err(AppError::bad_request("Catatan tambahan maksimal 600 karakter."));
     }
     let settings = crate::admin::load_ai_engine(&state).await.unwrap_or_default();
-    let model_id = body["modelId"]
+    // Mesin: "omni" atau id model Kling. Permintaan lama tanpa `engine` tapi dengan `modelId` = Kling.
+    let kling_model = body["engine"]
         .as_str()
+        .or(body["modelId"].as_str())
         .map(str::trim)
         .filter(|m| crate::josji::valid_model(m))
-        .unwrap_or(&settings.josji_model)
-        .to_string();
+        .map(str::to_string);
+    let kling_first = kling_model.is_some();
+    let model_id = kling_model.unwrap_or_else(|| settings.josji_model.clone());
+    let nexa_ok = !state.cfg.nexabot_key.is_empty();
+    let omni_ok = nexa_ok || video_route::motion_snapgen_ok(&state, &settings);
+    let josji_ok = crate::josji::enabled(&state);
+    if !omni_ok && !josji_ok {
+        return Err(AppError::unavailable("Fitur Motion Control belum aktif di server."));
+    }
     let keep_sound = body["keepOriginalSound"].as_bool().unwrap_or(settings.keep_original_sound);
-    let orientation = match body["characterOrientation"].as_str() {
-        Some("image") => "image",
-        Some("video") => "video",
-        _ => settings.character_orientation.as_str(),
-    };
+    let scene = crate::motion::Scene::parse(body["characterOrientation"].as_str().or(Some(settings.character_orientation.as_str())));
+    let subject = crate::motion::Subject::parse(body["subject"].as_str());
 
     if active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
         fail_orphans(&state, Some(user.id)).await?;
@@ -175,25 +180,44 @@ pub async fn submit_motion(State(state): State<AppState>, CurrentUser(user): Cur
         }
     }
 
-    let detail = JobDetail {
-        prompt: if prompt.is_empty() { "Motion Control" } else { prompt },
-        params: json!({
-            "mode": "motion",
-            "aspect": "9:16",
-            "durationS": 8,
-            "resolution": 720,
-            "refs": 1,
-            "modelId": model_id,
-            "title": title_of(&body),
-        }),
-    };
+    // Harness: potong & rapikan video referensi, kecilkan foto, susun prompt. Sebelum kredit dipotong.
+    let t0 = std::time::Instant::now();
+    let prep = crate::motion::prepare(image, video).await?;
+    tracing::info!(
+        user = user.id,
+        ms = t0.elapsed().as_millis() as u64,
+        video_kb = prep.video.len() / 1365,
+        aspect = prep.aspect,
+        secs = prep.duration_s,
+        audio = prep.audio.is_some(),
+        "bahan motion control siap"
+    );
+    let params = json!({
+        "mode": "motion",
+        "motionEngine": if kling_first { "kling" } else { "omni" },
+        "aspect": prep.aspect,
+        "durationS": prep.duration_s,
+        "resolution": 720,
+        "refs": 1,
+        "modelId": model_id,
+        "keepSound": keep_sound,
+        "orientation": scene.as_str(),
+        "subject": subject.as_str(),
+        "userPrompt": user_prompt,
+        "trimmed": prep.trimmed,
+        "title": title_of(&body),
+    });
+    let m = video_route::MotionReq::from_params(&params, prep.image, prep.video, &settings);
+    let detail = JobDetail { prompt: if user_prompt.is_empty() { "Motion Control" } else { user_prompt }, params };
     let job_id = reserve(&state, user.id, "video", "motion", Engine::Omni.as_str(), SCENE_CREDITS, detail).await?;
-    match video_route::start_motion(&state, job_id, image, video, prompt, &model_id, keep_sound, orientation).await {
+    match video_route::start_motion(&state, job_id, &m, kling_first, prep.audio.as_deref()).await {
         Ok(sub) => {
             let balance = credits::balance(&state.db, user.id).await?;
             Ok(Json(json!({
                 "ok": true,
                 "job": { "jobId": sub.public_id, "engine": Engine::Omni.as_str(), "estSeconds": sub.est_seconds, "creditCost": SCENE_CREDITS },
+                "trimmed": prep.trimmed,
+                "durationS": prep.duration_s,
                 "balance": balance.total,
                 "credits": balance.to_json(),
             })))

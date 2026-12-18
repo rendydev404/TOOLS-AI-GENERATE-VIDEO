@@ -21,6 +21,7 @@ mod invoice;
 mod ipaymu;
 mod josji;
 mod midtrans;
+mod motion;
 mod nexabot;
 mod notify;
 mod oauth;

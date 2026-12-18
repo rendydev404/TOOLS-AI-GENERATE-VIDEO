@@ -433,6 +433,28 @@ export function AiEnginePage() {
                     {form.keepOriginalSound ? 'Aktif' : 'Mati'}
                   </span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, motionSnapgenBackup: !form.motionSnapgenBackup })}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] px-3.5 py-2.5 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--state-hover)]"
+                >
+                  <span>
+                    <span className="block">Cadangan SnapGen untuk Motion Control Omni</span>
+                    <span className="block text-[11.5px] text-[var(--text-tertiary)]">
+                      Dipakai bila Nexabot gagal atau macet. ±54 kredit SnapGen (±Rp4.500) per video, Nexabot ±Rp300.
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${
+                      form.motionSnapgenBackup
+                        ? 'bg-[var(--success-bg)] text-[var(--success-fg)]'
+                        : 'bg-[var(--bg-muted)] text-[var(--text-tertiary)]'
+                    }`}
+                  >
+                    {form.motionSnapgenBackup ? 'Aktif' : 'Mati'}
+                  </span>
+                </button>
               </div>
             </Card>
           </div>

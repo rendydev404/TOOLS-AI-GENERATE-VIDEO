@@ -223,8 +223,29 @@ async fn process(state: &AppState, job_id: i64, engine: Engine, upstream: &str) 
                 input
             }
         };
+        // Motion Control lewat Omni: tempel suara asli video referensi (Kling/Josji sudah menyimpannya sendiri).
+        let audio: Option<Vec<u8>> = sqlx::query_scalar("SELECT motion_audio FROM video_routes WHERE job_id = $1 AND provider <> 'josji'")
+            .bind(job_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| e.to_string())?
+            .flatten();
+        let file = match audio {
+            Some(a) => match crate::motion::mux_audio(&file, &a, &dir).await {
+                Ok(out) => {
+                    tracing::info!(job = job_id, "suara asli video referensi ditempel");
+                    out
+                }
+                Err(error) => {
+                    tracing::warn!(job = job_id, %error, "tempel suara asli gagal, video tanpa suara asli diberikan");
+                    file
+                }
+            },
+            None => file,
+        };
         let bytes = tokio::fs::read(&file).await.map_err(|e| e.to_string())?;
         crate::files::save(&state.db, job_id, "video/mp4", &bytes).await.map_err(|e| e.to_string())?;
+        let _ = sqlx::query("UPDATE video_routes SET motion_audio = NULL WHERE job_id = $1 AND motion_audio IS NOT NULL").bind(job_id).execute(&state.db).await;
         mark_done(state, job_id).await.map_err(|e| e.to_string())?;
         crate::videos::save_thumb(state, job_id, &file).await;
         Ok(())

@@ -145,6 +145,10 @@ pub fn upstream_video_body(r: &VideoRequest) -> Value {
             }
             b
         }
+        // r2v: panjang hasil mengikuti video referensi, duration tidak dikirim.
+        Engine::Omni if r.mode == "r2v" => json!({
+            "model": "omni_flash", "mode": r.mode, "prompt": r.prompt, "ratio": ratio, "resolution": r.resolution,
+        }),
         Engine::Omni => json!({
             "model": "omni_flash", "mode": r.mode, "prompt": r.prompt,
             "ratio": ratio, "resolution": r.resolution, "duration": r.duration_s,

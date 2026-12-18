@@ -126,6 +126,8 @@ export interface AiEngineSettings {
   defaultMotionVideoUrl: string;
   characterOrientation: 'video' | 'image';
   keepOriginalSound: boolean;
+  /** Motion Control boleh memakai SnapGen Omni sebagai cadangan (±Rp4.500 per video). */
+  motionSnapgenBackup: boolean;
 }
 
 export interface AiEngineStatusResponse {

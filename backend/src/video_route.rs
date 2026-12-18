@@ -10,6 +10,9 @@
 //! - Nexabot gagal untuk 2 video berbeda dalam 5 menit -> video berikutnya langsung ke SnapGen sampai Nexabot pulih.
 //! - SnapGen gagal -> dicoba sekali lagi, lalu Nexabot sekali lagi. Semua habis = gagal & kredit dikembalikan.
 //!
+//! Motion Control (purpose 'motion') punya urutan sendiri: Omni dulu (Nexabot `r2v` -> SnapGen edit video -> Kling Josji)
+//! atau Kling dulu (Josji -> Nexabot -> SnapGen), tergantung pilihan pengguna. Bahan & prompt disiapkan `motion.rs`.
+//!
 //! Hanya `watcher` yang mengecek ke penyedia; halaman & MCP membaca status dari database, jadi banyak tab yang terbuka
 //! tidak menambah panggilan API. Semua perpindahan dikunci lewat UPDATE bersyarat supaya tidak ada kiriman ganda.
 use crate::admin;
@@ -34,6 +37,10 @@ const SNAPGEN_STALL_SECS: i64 = 8 * 60;
 const JOSJI_STALL_SECS: i64 = 10 * 60;
 /// Batas total satu video, lebih pendek dari batas tunggu browser (20 menit).
 const GIVE_UP_SECS: i64 = 16 * 60;
+/// Motion Control Omni (`r2v`) normalnya ±6 menit: lebih lama dari ini = SnapGen ikut mengerjakan.
+const MOTION_STALL_SECS: i64 = 9 * 60;
+/// Motion Control boleh lebih lama (r2v ±6 menit + cadangan), tetap di bawah batas tunggu browser (20 menit).
+const MOTION_GIVE_UP_SECS: i64 = 19 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Provider {
@@ -100,6 +107,8 @@ pub struct Situation {
     pub josji_tries: i16,
     pub josji_enabled: bool,
     pub motion_only: bool,
+    /// Motion Control: Kling (Josji) dicoba lebih dulu daripada Omni.
+    pub motion_kling_first: bool,
     pub stall_secs: i64,
     /// Umur video sejak diminta (detik).
     pub age: i64,
@@ -113,17 +122,11 @@ pub enum Next {
 }
 
 pub fn decide(s: Situation) -> Next {
-    if s.age > GIVE_UP_SECS {
+    if s.age > if s.motion_only { MOTION_GIVE_UP_SECS } else { GIVE_UP_SECS } {
         return Next::GiveUp;
     }
     if s.motion_only {
-        return if s.josji_running {
-            Next::Wait
-        } else if s.josji_enabled && s.josji_tries < MAX_JOSJI_TRIES {
-            Next::Send(Provider::Josji)
-        } else {
-            Next::GiveUp
-        };
+        return decide_motion(s);
     }
     let can_snapgen = s.snapgen_enabled && s.snapgen_tries < MAX_SNAPGEN_TRIES;
     if s.snapgen_running {
@@ -156,6 +159,34 @@ pub fn decide(s: Situation) -> Next {
     }
 }
 
+/// Motion Control: satu penyedia bekerja dalam satu waktu (SnapGen mahal, jadi tidak dibalapkan), kecuali Nexabot macet.
+/// Urutan: semua penyedia dicoba sekali dulu menurut pilihan pengguna, baru percobaan kedua.
+fn decide_motion(s: Situation) -> Next {
+    if s.nexabot_running || s.snapgen_running || s.josji_running {
+        let nexa_stalled = s.nexabot_running && !s.snapgen_running && !s.josji_running && s.nexabot_age >= s.stall_secs;
+        return if nexa_stalled && s.snapgen_enabled && s.snapgen_tries == 0 { Next::Send(Provider::Snapgen) } else { Next::Wait };
+    }
+    let order = if s.motion_kling_first {
+        [Provider::Josji, Provider::Nexabot, Provider::Snapgen]
+    } else {
+        [Provider::Nexabot, Provider::Snapgen, Provider::Josji]
+    };
+    let slot = |p: Provider| match p {
+        Provider::Nexabot => (s.nexabot_enabled, s.nexabot_tries, MAX_NEXABOT_TRIES),
+        Provider::Snapgen => (s.snapgen_enabled, s.snapgen_tries, MAX_SNAPGEN_TRIES),
+        Provider::Josji => (s.josji_enabled, s.josji_tries, MAX_JOSJI_TRIES),
+    };
+    for round in 0..2i16 {
+        for p in order {
+            let (enabled, tries, max) = slot(p);
+            if enabled && tries <= round && tries < max {
+                return Next::Send(p);
+            }
+        }
+    }
+    Next::GiveUp
+}
+
 /// Video panjang wajar lebih lama: +5 dtk batas macet per detik di atas 8.
 fn stall_for(base: i64, duration_s: i64) -> i64 {
     base + (duration_s - 8).max(0) * 5
@@ -167,6 +198,75 @@ struct Sent {
     reference: String,
     est_seconds: i64,
     credits: i32,
+}
+
+/// Satu permintaan Motion Control, sama untuk semua penyedia. Bahan sudah disiapkan `motion::prepare`.
+#[derive(Clone, Debug)]
+pub struct MotionReq {
+    /// data:image/jpeg;base64,…
+    pub image: String,
+    /// data:video/mp4;base64,… (sudah dipotong & dirapikan)
+    pub video: String,
+    /// Prompt motion transfer untuk Omni.
+    pub prompt: String,
+    /// Tambahan dari pengguna (dipakai apa adanya oleh Kling).
+    pub user_prompt: String,
+    pub aspect: String,
+    pub duration_s: i64,
+    pub model_id: String,
+    pub keep_sound: bool,
+    /// "video" | "image"
+    pub orientation: String,
+}
+
+impl MotionReq {
+    /// Bangun ulang dari kolom job (dipakai saat kirim ulang ke penyedia lain).
+    pub fn from_params(p: &Value, image: String, video: String, settings: &admin::AiEngineSettings) -> Self {
+        let subject = crate::motion::Subject::parse(p["subject"].as_str());
+        let scene = crate::motion::Scene::parse(p["orientation"].as_str());
+        let user_prompt = p["userPrompt"].as_str().unwrap_or_default().to_string();
+        MotionReq {
+            image,
+            video,
+            prompt: crate::motion::build_prompt(subject, scene, &user_prompt),
+            user_prompt,
+            aspect: p["aspect"].as_str().unwrap_or("9:16").to_string(),
+            duration_s: p["durationS"].as_i64().unwrap_or(8),
+            model_id: p["modelId"].as_str().filter(|m| josji::valid_model(m)).unwrap_or(&settings.josji_model).to_string(),
+            keep_sound: p["keepSound"].as_bool().unwrap_or(true),
+            orientation: scene.as_str().to_string(),
+        }
+    }
+
+    fn omni_request(&self) -> VideoRequest {
+        VideoRequest {
+            engine: Engine::Omni,
+            mode: "r2v".into(),
+            prompt: self.prompt.clone(),
+            aspect: self.aspect.clone(),
+            duration_s: self.duration_s,
+            resolution: 720,
+            media: vec![self.video.clone(), self.image.clone()],
+        }
+    }
+}
+
+async fn send_motion(state: &AppState, job_id: i64, provider: Provider, m: &MotionReq) -> Result<Sent, AppError> {
+    match provider {
+        Provider::Nexabot => match nexabot::submit_video(state, &m.omni_request()).await {
+            Ok(s) => Ok(Sent { reference: s.job_id, est_seconds: s.est_seconds.max(300), credits: 0 }),
+            Err(err) => {
+                if err.status != axum::http::StatusCode::BAD_REQUEST {
+                    nexabot_failed(job_id);
+                }
+                Err(err)
+            }
+        },
+        Provider::Snapgen => snapgen::submit_motion(state, m).await.map(|s| Sent { reference: s.uuid, est_seconds: 240, credits: s.credits }),
+        Provider::Josji => josji::submit_motion_control(state, &m.image, &m.video, &m.user_prompt, &m.model_id, m.keep_sound, &m.orientation)
+            .await
+            .map(|id| Sent { reference: id, est_seconds: 180, credits: 0 }),
+    }
 }
 
 async fn send_to(
@@ -344,46 +444,96 @@ pub async fn start(state: &AppState, job_id: i64, req: &VideoRequest) -> Result<
     Err(last)
 }
 
-/// Kirim video Motion Control khusus ke mesin Josji (foto + video referensi gerakan).
-pub async fn start_motion(
-    state: &AppState,
-    job_id: i64,
-    image: &str,
-    video: &str,
-    prompt: &str,
-    model_id: &str,
-    keep_sound: bool,
-    orientation: &str,
-) -> Result<Started, AppError> {
-    if !josji::enabled(state) {
-        return Err(AppError::unavailable("Mesin Josji belum dikonfigurasi untuk Motion Control."));
+/// Penyedia yang boleh dipakai Motion Control, urut sesuai pilihan pengguna.
+pub fn motion_order(kling_first: bool, nexa_ok: bool, snap_ok: bool, josji_ok: bool, nexa_unhealthy: bool) -> Vec<Provider> {
+    let mut omni = Vec::with_capacity(2);
+    if nexa_ok && !nexa_unhealthy {
+        omni.push(Provider::Nexabot);
     }
-    let media = vec![image.to_string()];
+    if snap_ok {
+        omni.push(Provider::Snapgen);
+    }
+    if nexa_ok && nexa_unhealthy {
+        omni.push(Provider::Nexabot);
+    }
+    let mut out = Vec::with_capacity(3);
+    if kling_first && josji_ok {
+        out.push(Provider::Josji);
+    }
+    out.extend(omni);
+    if !kling_first && josji_ok {
+        out.push(Provider::Josji);
+    }
+    out
+}
+
+/// Boleh pakai SnapGen untuk Motion Control (±54 kredit SnapGen ≈ Rp4.500 per video, jadi bisa dimatikan admin).
+pub fn motion_snapgen_ok(state: &AppState, settings: &admin::AiEngineSettings) -> bool {
+    snapgen::enabled(state) && settings.motion_snapgen_backup
+}
+
+/// Kirim video Motion Control. Penyedia pertama gagal = langsung penyedia berikutnya, tanpa jeda.
+pub async fn start_motion(state: &AppState, job_id: i64, m: &MotionReq, kling_first: bool, audio: Option<&[u8]>) -> Result<Started, AppError> {
+    let settings = admin::load_ai_engine(state).await.unwrap_or_default();
+    let order = motion_order(
+        kling_first,
+        !state.cfg.nexabot_key.is_empty(),
+        motion_snapgen_ok(state, &settings),
+        josji::enabled(state),
+        nexabot_unhealthy(),
+    );
+    if order.is_empty() {
+        return Err(AppError::unavailable("Mesin Motion Control belum dikonfigurasi."));
+    }
     sqlx::query(
-        "INSERT INTO video_routes (job_id, provider, media, motion_video, josji_model, josji_tries, submitting_at, started_at) \
-         VALUES ($1, 'josji', $2, $3, $4, 1, now(), now()) \
-         ON CONFLICT (job_id) DO UPDATE SET provider = 'josji', media = EXCLUDED.media, motion_video = EXCLUDED.motion_video, \
-           josji_model = EXCLUDED.josji_model, josji_tries = 1, submitting_at = now(), started_at = now(), \
+        "INSERT INTO video_routes (job_id, provider, media, motion_video, motion_audio, josji_model, submitting_at, started_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, now(), now()) \
+         ON CONFLICT (job_id) DO UPDATE SET provider = EXCLUDED.provider, media = EXCLUDED.media, motion_video = EXCLUDED.motion_video, \
+           motion_audio = EXCLUDED.motion_audio, josji_model = EXCLUDED.josji_model, submitting_at = now(), started_at = now(), \
            nexabot_ref = NULL, nexabot_at = NULL, nexabot_tries = 0, snapgen_ref = NULL, snapgen_at = NULL, snapgen_tries = 0, \
-           josji_ref = NULL, josji_at = NULL, last_error = NULL",
+           josji_ref = NULL, josji_at = NULL, josji_tries = 0, last_error = NULL",
     )
     .bind(job_id)
-    .bind(&media)
-    .bind(video)
-    .bind(model_id)
+    .bind(order[0].as_str())
+    .bind(vec![m.image.clone()])
+    .bind(&m.video)
+    .bind(audio.filter(|_| m.keep_sound))
+    .bind(&m.model_id)
     .execute(&state.db)
     .await?;
 
-    let pred_id = josji::submit_motion_control(state, image, video, prompt, model_id, keep_sound, orientation).await?;
-    let id = public_id(Provider::Josji, &pred_id);
-    let sent = Sent { reference: pred_id, est_seconds: 180, credits: 0 };
-    save_sent(state, job_id, Provider::Josji, &sent).await?;
-    sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'processing' WHERE id = $1")
-        .bind(job_id)
-        .bind(&id)
-        .execute(&state.db)
-        .await?;
-    Ok(Started { public_id: id, est_seconds: sent.est_seconds })
+    let mut last = AppError::internal();
+    for (i, &provider) in order.iter().enumerate() {
+        sqlx::query(tries_sql(provider)).bind(job_id).execute(&state.db).await?;
+        let t0 = Instant::now();
+        match send_motion(state, job_id, provider, m).await {
+            Ok(sent) => {
+                let id = public_id(provider, &sent.reference);
+                save_sent(state, job_id, provider, &sent).await?;
+                sqlx::query("UPDATE gen_jobs SET upstream_id = $2, state = 'processing' WHERE id = $1")
+                    .bind(job_id)
+                    .bind(&id)
+                    .execute(&state.db)
+                    .await?;
+                tracing::info!(job = job_id, provider = provider.as_str(), fallback = i > 0, "motion control dikirim");
+                return Ok(Started { public_id: id, est_seconds: sent.est_seconds });
+            }
+            Err(err) => {
+                tracing::warn!(job = job_id, provider = provider.as_str(), ms = t0.elapsed().as_millis() as u64, error = %err.message, "kirim motion control gagal");
+                // Ditolak karena isi (filter keamanan / file tidak valid): penyedia lain biasanya menolak juga, tapi tetap dicoba.
+                last = err;
+            }
+        }
+    }
+    Err(last)
+}
+
+fn tries_sql(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Nexabot => "UPDATE video_routes SET nexabot_tries = nexabot_tries + 1 WHERE job_id = $1",
+        Provider::Snapgen => "UPDATE video_routes SET snapgen_tries = snapgen_tries + 1 WHERE job_id = $1",
+        Provider::Josji => "UPDATE video_routes SET josji_tries = josji_tries + 1 WHERE job_id = $1",
+    }
 }
 
 // ---------------------------------------------------------------- Pantau
@@ -541,17 +691,29 @@ async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
 
     let settings = admin::load_ai_engine(state).await.unwrap_or_default();
     let motion_only = row.purpose == "motion";
-    let refs = row.params.as_ref().and_then(|p| p["refs"].as_u64()).unwrap_or(0);
-    let allow_nexa = !motion_only && !state.cfg.nexabot_key.is_empty() && settings.mode != "josji";
-    let allow_snap = !motion_only && snapgen::enabled(state) && settings.mode != "josji";
-    let allow_josji = josji::enabled(state)
-        && (motion_only
-            || ((settings.mode == "josji" || settings.mode == "hybrid")
+    let params = row.params.clone().unwrap_or_default();
+    // Motion Control dari sebelum ada jalur Omni hanya untuk Kling.
+    let motion_omni = motion_only && params["motionEngine"].as_str() == Some("omni");
+    let refs = params["refs"].as_u64().unwrap_or(0);
+    let (allow_nexa, allow_snap, allow_josji) = if motion_only {
+        (
+            motion_omni && !state.cfg.nexabot_key.is_empty(),
+            motion_omni && motion_snapgen_ok(state, &settings),
+            josji::enabled(state),
+        )
+    } else {
+        (
+            !state.cfg.nexabot_key.is_empty() && settings.mode != "josji",
+            snapgen::enabled(state) && settings.mode != "josji",
+            josji::enabled(state)
+                && (settings.mode == "josji" || settings.mode == "hybrid")
                 && refs > 0
-                && !settings.default_motion_video_url.trim().is_empty()));
+                && !settings.default_motion_video_url.trim().is_empty(),
+        )
+    };
 
-    let duration = row.params.as_ref().and_then(|p| p["durationS"].as_i64()).unwrap_or(8);
-    let stall_secs = stall_for(state.cfg.video_stall_secs, duration);
+    let duration = params["durationS"].as_i64().unwrap_or(8);
+    let stall_secs = if motion_only { MOTION_STALL_SECS } else { stall_for(state.cfg.video_stall_secs, duration) };
     // Diputar sampai tidak ada yang perlu dikirim lagi, supaya perpindahan tidak menunggu putaran berikutnya.
     // Pasti berhenti: tiap kiriman menambah jumlah percobaan yang ada batasnya.
     loop {
@@ -567,6 +729,7 @@ async fn check(state: &AppState, mut row: Row) -> Result<(), sqlx::Error> {
             josji_tries: row.josji_tries,
             josji_enabled: allow_josji,
             motion_only,
+            motion_kling_first: motion_only && params["motionEngine"].as_str() != Some("omni"),
             stall_secs,
             age: row.age,
         });
@@ -632,17 +795,17 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
         Provider::Nexabot => {
             "UPDATE video_routes SET nexabot_tries = nexabot_tries + 1, submitting_at = now() \
              WHERE job_id = $1 AND nexabot_tries = $2 AND nexabot_ref IS NULL \
-               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media"
+               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media, motion_video"
         }
         Provider::Snapgen => {
             "UPDATE video_routes SET snapgen_tries = snapgen_tries + 1, submitting_at = now() \
              WHERE job_id = $1 AND snapgen_tries = $2 AND snapgen_ref IS NULL \
-               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media"
+               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media, motion_video"
         }
         Provider::Josji => {
             "UPDATE video_routes SET josji_tries = josji_tries + 1, submitting_at = now() \
              WHERE job_id = $1 AND josji_tries = $2 AND josji_ref IS NULL \
-               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media"
+               AND (submitting_at IS NULL OR submitting_at < now() - interval '3 minutes') RETURNING media, motion_video"
         }
     };
     let tries = match provider {
@@ -650,8 +813,8 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
         Provider::Snapgen => row.snapgen_tries,
         Provider::Josji => row.josji_tries,
     };
-    let claimed: Option<(Option<Vec<String>>,)> = sqlx::query_as(sql).bind(row.id).bind(tries).fetch_optional(&state.db).await?;
-    let Some((media,)) = claimed else { return Ok(false) };
+    let claimed: Option<(Option<Vec<String>>, Option<String>)> = sqlx::query_as(sql).bind(row.id).bind(tries).fetch_optional(&state.db).await?;
+    let Some((media, motion_video)) = claimed else { return Ok(false) };
     let media = media.unwrap_or_default();
     match provider {
         Provider::Nexabot => row.nexabot_tries += 1,
@@ -662,7 +825,15 @@ async fn resend(state: &AppState, row: &mut Row, provider: Provider) -> Result<b
     let p = row.params.clone().unwrap_or_default();
     let refs = p["refs"].as_u64().unwrap_or(0) as usize;
     let settings = admin::load_ai_engine(state).await.unwrap_or_default();
-    let result = if refs != media.len() {
+    let result = if row.purpose == "motion" {
+        match (media.first(), motion_video) {
+            (Some(image), Some(video)) => {
+                let m = MotionReq::from_params(&p, image.clone(), video, &settings);
+                send_motion(state, row.id, provider, &m).await
+            }
+            _ => Err(AppError::new(axum::http::StatusCode::BAD_GATEWAY, "Server AI sedang penuh. Kredit dikembalikan, coba lagi sebentar lagi.")),
+        }
+    } else if refs != media.len() {
         // Foto acuan tidak tersimpan (video dari sebelum pembaruan ini): tanpa foto hasilnya pasti salah, jadi jangan kirim.
         Err(AppError::new(axum::http::StatusCode::BAD_GATEWAY, "Server AI sedang penuh. Kredit dikembalikan, coba lagi sebentar lagi."))
     } else {
@@ -720,7 +891,7 @@ async fn finish(state: &AppState, job_id: i64, provider: Provider) -> Result<(),
 }
 
 pub async fn release_media(state: &AppState, job_id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE video_routes SET media = NULL, motion_video = NULL, submitting_at = NULL WHERE job_id = $1").bind(job_id).execute(&state.db).await?;
+    sqlx::query("UPDATE video_routes SET media = NULL, motion_video = NULL, motion_audio = NULL, submitting_at = NULL WHERE job_id = $1").bind(job_id).execute(&state.db).await?;
     Ok(())
 }
 
@@ -786,6 +957,7 @@ mod tests {
         josji_tries: 0,
         josji_enabled: false,
         motion_only: false,
+        motion_kling_first: false,
         stall_secs: 100,
         age: 20,
     };
@@ -852,21 +1024,68 @@ mod tests {
         assert_eq!((s["retryable"].clone(), s["width"].clone(), s["height"].clone()), (json!(false), json!(720), json!(1280)));
     }
 
+    const MOTION: Situation = Situation {
+        nexabot_running: false,
+        nexabot_age: 0,
+        nexabot_tries: 0,
+        nexabot_enabled: true,
+        snapgen_running: false,
+        snapgen_tries: 0,
+        snapgen_enabled: true,
+        josji_running: false,
+        josji_tries: 0,
+        josji_enabled: true,
+        motion_only: true,
+        motion_kling_first: false,
+        stall_secs: MOTION_STALL_SECS,
+        age: 30,
+    };
+
     #[test]
-    fn motion_control_hanya_ke_josji() {
-        let m = Situation {
-            nexabot_running: false,
-            nexabot_tries: 0,
-            nexabot_enabled: true,
-            snapgen_enabled: true,
-            josji_running: false,
-            josji_tries: 0,
-            josji_enabled: true,
-            motion_only: true,
-            ..BASE
-        };
-        assert_eq!(decide(m), Next::Send(Provider::Josji));
-        assert_eq!(decide(Situation { josji_running: true, josji_tries: 1, ..m }), Next::Wait);
-        assert_eq!(decide(Situation { josji_tries: MAX_JOSJI_TRIES, ..m }), Next::GiveUp);
+    fn motion_omni_urutan_nexabot_snapgen_josji() {
+        assert_eq!(decide(MOTION), Next::Send(Provider::Nexabot));
+        let n1 = Situation { nexabot_tries: 1, ..MOTION };
+        assert_eq!(decide(n1), Next::Send(Provider::Snapgen));
+        let s1 = Situation { snapgen_tries: 1, ..n1 };
+        assert_eq!(decide(s1), Next::Send(Provider::Josji));
+        // Semua sudah sekali: percobaan kedua mulai dari Nexabot lagi.
+        let j1 = Situation { josji_tries: 1, ..s1 };
+        assert_eq!(decide(j1), Next::Send(Provider::Nexabot));
+        let all = Situation { nexabot_tries: 2, snapgen_tries: 2, josji_tries: 2, ..MOTION };
+        assert_eq!(decide(all), Next::GiveUp);
+    }
+
+    #[test]
+    fn motion_kling_dulu_bila_dipilih() {
+        let k = Situation { motion_kling_first: true, ..MOTION };
+        assert_eq!(decide(k), Next::Send(Provider::Josji));
+        assert_eq!(decide(Situation { josji_tries: 1, ..k }), Next::Send(Provider::Nexabot));
+        // Video lama (Kling saja): Omni tidak diizinkan.
+        let legacy = Situation { nexabot_enabled: false, snapgen_enabled: false, ..k };
+        assert_eq!(decide(Situation { josji_tries: 1, ..legacy }), Next::Send(Provider::Josji));
+        assert_eq!(decide(Situation { josji_tries: 2, ..legacy }), Next::GiveUp);
+    }
+
+    #[test]
+    fn motion_satu_penyedia_bekerja_snapgen_ikut_bila_nexabot_macet() {
+        let running = Situation { nexabot_running: true, nexabot_tries: 1, nexabot_age: 120, ..MOTION };
+        assert_eq!(decide(running), Next::Wait);
+        let stalled = Situation { nexabot_age: MOTION_STALL_SECS, ..running };
+        assert_eq!(decide(stalled), Next::Send(Provider::Snapgen));
+        assert_eq!(decide(Situation { snapgen_enabled: false, ..stalled }), Next::Wait);
+        assert_eq!(decide(Situation { snapgen_running: true, snapgen_tries: 1, ..stalled }), Next::Wait);
+        // Batas waktu motion lebih panjang dari video biasa.
+        assert_eq!(decide(Situation { age: GIVE_UP_SECS + 10, ..running }), Next::Wait);
+        assert_eq!(decide(Situation { age: MOTION_GIVE_UP_SECS + 1, ..running }), Next::GiveUp);
+    }
+
+    #[test]
+    fn urutan_motion() {
+        use Provider::*;
+        assert_eq!(motion_order(false, true, true, true, false), vec![Nexabot, Snapgen, Josji]);
+        assert_eq!(motion_order(true, true, true, true, false), vec![Josji, Nexabot, Snapgen]);
+        assert_eq!(motion_order(false, true, true, false, true), vec![Snapgen, Nexabot]);
+        assert_eq!(motion_order(false, true, false, false, false), vec![Nexabot]);
+        assert!(motion_order(true, false, false, false, false).is_empty());
     }
 }
