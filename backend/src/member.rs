@@ -4,6 +4,7 @@
 //! 3. Pesanan: paket yang lunas dicatat di admin akbaralatas.com sebagai langganan (POST /api/ugc/order), supaya muncul di
 //!    daftar pesanan & notifikasi order Member Area seperti produk lain. Dicoba ulang sampai tercatat (order_sync_loop).
 //! Semuanya memakai rahasia bersama MEMBER_SSO_SECRET (HMAC-SHA256). Pembeli dapat bonus sekali: 5 klip video + 5 gambar.
+//! 4. Isi paket: pembeli paket akbaralatas.com yang memuat VideoJualan membawa `grants` di token SSO dan dapat kredit paketnya.
 use crate::affiliate;
 use crate::auth::{self, User, USER_COLUMNS};
 use crate::credits;
@@ -26,6 +27,42 @@ pub struct SsoPayload {
     /// Waktu kedaluwarsa (detik Unix). Tautan hanya berlaku beberapa menit.
     pub exp: i64,
     pub nonce: String,
+    /// Pembelian produk VideoJualan di dalam paket akbaralatas.com (kosong untuk pembeli lain).
+    #[serde(default)]
+    pub grants: Vec<MemberGrant>,
+}
+
+/// Satu pembelian yang berhak atas kredit paket: nomor baris pesanan di akbaralatas.com + id paket di sini (mis. "coba").
+#[derive(Deserialize, Debug, PartialEq)]
+pub struct MemberGrant {
+    #[serde(rename = "ref")]
+    pub order_ref: String,
+    pub package: String,
+}
+
+/// Paling banyak hak kredit yang diproses dalam satu tautan masuk.
+const MAX_GRANTS: usize = 20;
+
+impl MemberGrant {
+    fn valid(&self) -> bool {
+        (4..=60).contains(&self.order_ref.len()) && self.order_ref.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    }
+}
+
+/// Beri kredit untuk tiap pembelian di token (idempoten). Gagal memberi kredit tidak boleh menghalangi pembeli masuk:
+/// hak yang belum tercatat dicoba lagi saat tombol di Member Area dibuka berikutnya.
+async fn grant_packages(state: &AppState, user_id: i64, grants: &[MemberGrant]) {
+    for g in grants.iter().take(MAX_GRANTS).filter(|g| g.valid()) {
+        let Some(pkg) = credits::find_package(&state.packages, &g.package) else {
+            tracing::error!(order = %g.order_ref, package = %g.package, "paket kredit Member Area tidak ada");
+            continue;
+        };
+        match credits::grant_member_package(&state.db, user_id, &g.order_ref, &pkg).await {
+            Ok(true) => tracing::info!(user_id, order = %g.order_ref, credits = pkg.credits, "kredit paket Member Area diberikan"),
+            Ok(false) => {}
+            Err(err) => tracing::error!(error = %err, order = %g.order_ref, "kredit paket Member Area gagal diberikan"),
+        }
+    }
 }
 
 /// Verifikasi token SSO: "<base64url(json)>.<base64url(hmac)>".
@@ -106,6 +143,7 @@ pub async fn sso(State(state): State<AppState>, headers: HeaderMap, Query(q): Qu
         return Ok(redirect("/masuk?error=banned", None));
     }
     credits::grant_member_bonus(&state.db, user.id).await?;
+    grant_packages(&state, user.id, &payload.grants).await;
     let cookie = auth::start_session(&state, user.id, &headers).await?;
     Ok(redirect(if user.is_admin { "/admin" } else { "/mulai" }, Some(cookie)))
 }
@@ -281,6 +319,11 @@ mod tests {
         let t = sign_sso_token("rahasia", &format!(r#"{{"email":"a@b.co","name":"Ani","exp":{},"nonce":"n0nce-1234"}}"#, now + 300));
         let p = verify_sso_token("rahasia", &t, now).unwrap();
         assert_eq!(p.email, "a@b.co");
+        assert!(p.grants.is_empty(), "tautan lama tanpa hak kredit tetap diterima");
+        let g = sign_sso_token("rahasia", &format!(r#"{{"email":"a@b.co","exp":{},"nonce":"n0nce-1234","grants":[{{"ref":"AAVJ1-P05","package":"coba"}},{{"ref":"x y","package":"coba"}}]}}"#, now + 300));
+        let p = verify_sso_token("rahasia", &g, now).unwrap();
+        assert_eq!(p.grants[0], MemberGrant { order_ref: "AAVJ1-P05".into(), package: "coba".into() });
+        assert!(p.grants[0].valid() && !p.grants[1].valid());
         assert_eq!(verify_sso_token("salah", &t, now), Err("signature"));
         assert_eq!(verify_sso_token("rahasia", &t, now + 301), Err("expired"));
         let far = sign_sso_token("rahasia", &format!(r#"{{"email":"a@b.co","exp":{},"nonce":"n0nce-1234"}}"#, now + 7200));

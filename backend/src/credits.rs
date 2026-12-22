@@ -267,6 +267,30 @@ pub async fn grant_package(tx: &mut Transaction<'_, Postgres>, user_id: i64, ord
     Ok(grant_id.is_some())
 }
 
+/// Kredit dari produk VideoJualan di dalam paket akbaralatas.com: isi & masa berlaku = paket `pkg` (tabel packages), dihitung
+/// sejak pertama kali dibuka. Sekali per baris pesanan (indeks unik member_ref), siapa pun yang membukanya.
+pub async fn grant_member_package(db: &PgPool, user_id: i64, member_ref: &str, pkg: &Package) -> Result<bool, sqlx::Error> {
+    let added: i64 = sqlx::query_scalar(
+        "WITH added AS ( \
+             INSERT INTO credit_grants (user_id, source, package_id, member_ref, amount, remaining, expires_at) \
+             VALUES ($1, 'package', $2, $3, $4, $4, now() + make_interval(days => $5)) \
+             ON CONFLICT (member_ref) WHERE member_ref IS NOT NULL DO NOTHING RETURNING id), \
+         logged AS ( \
+             INSERT INTO credit_ledger (user_id, grant_id, delta, reason, ref, note) \
+             SELECT $1, id, $4, 'grant', $3, $6 FROM added RETURNING 1) \
+         SELECT COUNT(*) FROM logged",
+    )
+    .bind(user_id)
+    .bind(&pkg.id)
+    .bind(member_ref)
+    .bind(pkg.credits)
+    .bind(pkg.days)
+    .bind(format!("Paket {} dari akbaralatas.com", pkg.name))
+    .fetch_one(db)
+    .await?;
+    Ok(added > 0)
+}
+
 /// Bonus pembeli Member Area: 5 klip video + 5 gambar, sekali seumur akun (dijaga indeks unik per jenis).
 pub async fn grant_member_bonus(db: &PgPool, user_id: i64) -> Result<bool, sqlx::Error> {
     let mut tx = db.begin().await?;
