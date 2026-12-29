@@ -101,7 +101,7 @@ try {
     marketplace: 'shopee',
   });
   assert.equal(isi.data.project.marketplace, 'shopee');
-  assert.deepEqual(isi.data.project.settings, { voice: 'male', style: 'unboxing' });
+  assert.deepEqual(isi.data.project.settings, { voice: 'male', style: 'unboxing', wish: '' });
   await admin('PATCH', url, { settings: { voice: 'auto', style: 'ngawur' }, marketplace: 'tiktok' });
   lolos('isi sendiri dan pengaturan');
 

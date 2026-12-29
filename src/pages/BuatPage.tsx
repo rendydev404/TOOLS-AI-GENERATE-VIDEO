@@ -14,7 +14,7 @@ const WAYS: { to: string; icon: LucideIcon; title: string; desc: string; points:
     icon: Link2,
     title: 'Dari link produk',
     desc: 'Tempel link affiliate, sisanya disiapkan AI.',
-    points: ['Nama dan foto produk diambil dari tokonya', 'Naskah ditulis AI, kamu tinggal setuju', 'Satu video jadi, siap posting'],
+    points: ['Nama dan foto produk diambil dari tokonya', 'Naskah, foto, dan videonya langsung dibuat AI', 'Satu video jadi, siap posting'],
     action: 'Tempel link',
   },
   {

@@ -78,11 +78,11 @@ export function finalizeLinkScriptJson(input: string): string {
   });
 }
 
-/** { script, settings } -> { imagePrompts, videoPrompt, durationS } */
+/** { script, settings, description } -> { imagePrompts, videoPrompt, durationS, photoRefs } */
 export function planLinkVideoJson(input: string): string {
   return wrap(() => {
-    const { script, settings } = JSON.parse(input);
-    return planVideo(script, settings);
+    const { script, settings, description } = JSON.parse(input);
+    return planVideo(script, settings, typeof description === 'string' ? description : undefined);
   });
 }
 

@@ -1,4 +1,4 @@
-//! Video dari link produk, setelah naskah disetujui (naskahnya di link_video.rs):
+//! Video dari link produk, setelah naskah disetujui atau lewat jalur langsung (naskahnya di link_video.rs):
 //!   5 kredit dipotong sekali -> 2 foto AI dari foto produk -> video Omni (video_route) -> cek ucapan, potong, subtitle
 //!   -> diulang otomatis paling banyak sekali bila ucapannya bermasalah (biaya kita) -> Proyek Saya.
 //! Aturan prompt, cek ucapan, dan subtitle ada di shared/link/*.ts (director-core), sama dengan Office AI.
@@ -11,7 +11,7 @@ use crate::generate::{self, JobDetail};
 use crate::link_video::{guard, load, view};
 use crate::nexabot::{self, Engine, VideoRequest};
 use crate::state::AppState;
-use crate::{edit, files, snapgen, speech, video_route, watermark};
+use crate::{credits, edit, files, snapgen, speech, video_route, watermark};
 use axum::Json;
 use axum::extract::{Path, State};
 use base64::Engine as _;
@@ -24,7 +24,7 @@ use tokio::sync::Notify;
 /// Harga satu video dari link: foto AI, video, cek ucapan, ulangan otomatis, dan subtitle.
 pub const COST: i32 = 5;
 const MAX_ATTEMPTS: i16 = 2;
-/// Foto produk yang dikirim sebagai acuan foto AI (sama dengan Office AI).
+/// Foto produk yang dikirim sebagai acuan foto AI, paling banyak. Produk banyak warna hanya foto pertama (`photoRefs`).
 const PHOTO_REFS: i64 = 3;
 /// Foto acuan video: Omni menerima paling banyak 5.
 const VIDEO_REFS: i64 = 5;
@@ -42,57 +42,81 @@ const WAIT_HOURS: i32 = 24;
 /// klik ganda atau tab lama tidak pernah memotong kredit dua kali.
 pub async fn approve(State(state): State<AppState>, CurrentUser(user): CurrentUser, Path(id): Path<i64>, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
     guard(&state, &user).await?;
+    start(&state, user.id, id, body["after"].as_i64(), "draft").await?;
+    view(&state, user.id, id).await
+}
+
+fn no_credits() -> AppError {
+    AppError::new(axum::http::StatusCode::PAYMENT_REQUIRED, format!("Kreditmu kurang. Satu video dari link butuh {COST} kredit.")).code("no_credits")
+}
+
+/// Jalur langsung: pastikan videonya memang bisa dibuat sebelum link dibaca dan naskah ditulis.
+pub(crate) async fn ready(state: &AppState, user_id: i64) -> ApiResult<()> {
     if !state.cfg.generate_enabled() {
         return Err(AppError::unavailable("Pembuat video belum siap. Coba lagi nanti."));
     }
-    let p = load(&state, user.id, id).await?;
-    let after = body["after"].as_i64();
-    if p.status != "draft" || p.job_id != after {
-        return view(&state, user.id, id).await;
+    if credits::balance(&state.db, user_id).await?.video < i64::from(COST) {
+        return Err(no_credits());
+    }
+    if generate::active_jobs(state, user_id).await? >= state.cfg.max_active_jobs {
+        return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
+    }
+    Ok(())
+}
+
+pub(crate) async fn shop_photos(state: &AppState, id: i64) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT count(*) FROM link_files WHERE project_id = $1 AND origin <> 'ai'").bind(id).fetch_one(&state.db).await
+}
+
+/// Potong kredit dan mulai. `from` = status produknya sekarang: 'draft' (naskah disetujui) atau 'writing' (jalur langsung,
+/// jadi tidak pernah berhenti menunggu pilihan pengguna). Status atau `after` yang tidak cocok = tidak ada yang dimulai.
+pub(crate) async fn start(state: &AppState, user_id: i64, id: i64, after: Option<i64>, from: &str) -> ApiResult<()> {
+    if !state.cfg.generate_enabled() {
+        return Err(AppError::unavailable("Pembuat video belum siap. Coba lagi nanti."));
+    }
+    let p = load(state, user_id, id).await?;
+    if p.status != from || p.job_id != after {
+        return Ok(());
     }
     let script = p.script.ok_or_else(|| AppError::bad_request("Naskahnya belum ada."))?;
-    let photos: i64 = sqlx::query_scalar("SELECT count(*) FROM link_files WHERE project_id = $1 AND origin <> 'ai'").bind(id).fetch_one(&state.db).await?;
-    if photos == 0 {
+    if shop_photos(state, id).await? == 0 {
         return Err(AppError::bad_request("Tambahkan minimal 1 foto produk dulu."));
     }
-    let plan = state.director.call("planLinkVideoJson", json!({ "script": script, "settings": p.settings })).await?;
-    if generate::active_jobs(&state, user.id).await? >= state.cfg.max_active_jobs {
+    let plan = state.director.call("planLinkVideoJson", json!({ "script": script, "settings": p.settings, "description": p.product["description"] })).await?;
+    if generate::active_jobs(state, user_id).await? >= state.cfg.max_active_jobs {
         return Err(AppError::too_many("Masih ada video yang diproses. Tunggu salah satu selesai dulu."));
     }
 
     let mut tx = state.db.begin().await?;
     let claimed = sqlx::query(
         "UPDATE link_projects SET status = 'photos', photo_mode = 'ai', attempt = 1, quality = NULL, error = NULL, stage_at = now(), updated_at = now() \
-         WHERE id = $1 AND status = 'draft' AND job_id IS NOT DISTINCT FROM $2",
+         WHERE id = $1 AND status = $3 AND job_id IS NOT DISTINCT FROM $2",
     )
     .bind(id)
     .bind(after)
+    .bind(from)
     .execute(&mut *tx)
     .await?;
     if claimed.rows_affected() == 0 {
-        drop(tx);
-        return view(&state, user.id, id).await;
+        return Ok(());
     }
     let detail = JobDetail {
         prompt: plan["videoPrompt"].as_str().unwrap_or_default(),
         params: json!({
             "mode": "i2v", "aspect": "9:16", "durationS": plan["durationS"], "resolution": 720, "refs": 0,
-            "title": p.product["title"], "imagePrompts": plan["imagePrompts"], "project": id,
+            "title": p.product["title"], "imagePrompts": plan["imagePrompts"], "photoRefs": plan["photoRefs"], "project": id,
+            "direct": from == "writing",
         }),
     };
-    let job_id = generate::reserve_in(&mut tx, user.id, "video", "link", Engine::Omni.as_str(), COST, detail).await.map_err(|e| {
-        if e.code == Some("no_credits") {
-            AppError::new(e.status, format!("Kreditmu kurang. Satu video dari link butuh {COST} kredit.")).code("no_credits")
-        } else {
-            e
-        }
+    let job_id = generate::reserve_in(&mut tx, user_id, "video", "link", Engine::Omni.as_str(), COST, detail).await.map_err(|e| {
+        if e.code == Some("no_credits") { no_credits() } else { e }
     })?;
     sqlx::query("UPDATE link_projects SET job_id = $2 WHERE id = $1").bind(id).bind(job_id).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM link_files WHERE project_id = $1 AND origin = 'ai'").bind(id).execute(&mut *tx).await?;
     tx.commit().await?;
-    tracing::info!(project = id, job = job_id, "video dari link disetujui");
-    spawn_photos(&state, id);
-    view(&state, user.id, id).await
+    tracing::info!(project = id, job = job_id, from, "video dari link dimulai");
+    spawn_photos(state, id);
+    Ok(())
 }
 
 /// POST { choice: "ai" | "fast" | "product" | "cancel" }: pilihan saat pembuat foto AI mati.
@@ -172,14 +196,15 @@ fn spawn_photos(state: &AppState, id: i64) {
     });
 }
 
-/// Dua foto AI sekaligus. Satu saja jadi sudah cukup; keduanya gagal = pengguna memilih lanjutannya.
+/// Dua foto AI sekaligus. Satu saja jadi sudah cukup. Keduanya gagal: jalur langsung memakai foto tokonya, selain itu
+/// pengguna memilih lanjutannya.
 async fn make_photos(state: &AppState, id: i64) -> Result<(), sqlx::Error> {
     let Some(run) = running(state, id, "photos").await? else { return Ok(()) };
     let params = run.params.unwrap_or_default();
     let prompts: Vec<&str> = params["imagePrompts"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     if run.photo_mode != "product" && !prompts.is_empty() {
         let fast = run.photo_mode == "fast";
-        let refs = if fast { vec![] } else { photo_uris(state, id, false, PHOTO_REFS).await? };
+        let refs = if fast { vec![] } else { photo_uris(state, id, false, params["photoRefs"].as_i64().unwrap_or(PHOTO_REFS).clamp(1, PHOTO_REFS)).await? };
         let results = futures_util::future::join_all(prompts.iter().map(|prompt| make_photo(state, prompt, &refs, fast))).await;
         let mut made = vec![];
         let mut error = String::new();
@@ -192,7 +217,7 @@ async fn make_photos(state: &AppState, id: i64) -> Result<(), sqlx::Error> {
                 }
             }
         }
-        if made.is_empty() {
+        if made.is_empty() && params["direct"] != json!(true) {
             sqlx::query("UPDATE link_projects SET status = 'photos_wait', error = $3, stage_at = now() WHERE id = $1 AND job_id = $2 AND status = 'photos'")
                 .bind(id)
                 .bind(run.job_id)
@@ -255,11 +280,13 @@ async fn to_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
 /// Kirim video ke penyedia. Dipakai juga untuk ulangan otomatis dan setelah server dimuat ulang.
 async fn submit(state: &AppState, id: i64) -> Result<(), sqlx::Error> {
     let Some(run) = running(state, id, "video").await? else { return Ok(()) };
+    let params = run.params.unwrap_or_default();
     let mut media = photo_uris(state, id, true, VIDEO_REFS).await?;
     if media.is_empty() {
-        media = photo_uris(state, id, false, VIDEO_REFS).await?;
+        // Produk banyak warna: tetap satu foto saja, supaya warnanya tidak campur.
+        let limit = if params["photoRefs"] == json!(1) { 1 } else { VIDEO_REFS };
+        media = photo_uris(state, id, false, limit).await?;
     }
-    let params = run.params.unwrap_or_default();
     sqlx::query("UPDATE gen_jobs SET params = params || jsonb_build_object('refs', $2::INT) WHERE id = $1")
         .bind(run.job_id)
         .bind(media.len() as i32)
@@ -634,7 +661,7 @@ pub async fn selftest(d: &crate::director::DirectorHandle, sample: Option<&str>)
         });
         let plan = d.call("planLinkVideoJson", json!({ "script": script, "settings": { "voice": "auto" } })).await.map_err(|e| e.message)?;
         let prompt = plan["videoPrompt"].as_str().unwrap_or_default();
-        if !prompt.contains("keranjang kuning") || prompt.chars().count() > 1500 || !plan["imagePrompts"][0].as_str().unwrap_or_default().contains("hijab") {
+        if !prompt.contains("keranjang kuning") || prompt.chars().count() > 1500 || !plan["imagePrompts"][0].as_str().unwrap_or_default().contains("image 1 alone decides") {
             return Err(format!("rencana video salah: {plan}"));
         }
         // Ucapan tiruan: tiap kata 0,3 detik, lalu diam panjang di ujung video.

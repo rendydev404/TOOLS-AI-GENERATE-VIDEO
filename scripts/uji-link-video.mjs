@@ -30,7 +30,7 @@ const naskah = {
 
 // ---- Penyedia tiruan. `atur` diubah tiap skenario.
 const atur = { foto: 'ok', fotoDetik: 0, video: [] };
-const catat = { foto: 0, cepat: 0, video: [] };
+const catat = { foto: 0, cepat: 0, video: [], naskah: [] };
 const pekerjaan = new Map();
 const tiruan = createServer((req, res) => {
   const bagian = [];
@@ -38,7 +38,10 @@ const tiruan = createServer((req, res) => {
   req.on('end', () => {
     const json = (v, kode = 200) => res.writeHead(kode, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     const url = req.url;
-    if (url.endsWith('/chat/completions')) return json({ choices: [{ message: { content: JSON.stringify(naskah) } }] });
+    if (url.endsWith('/chat/completions')) {
+      catat.naskah.push(Buffer.concat(bagian).toString());
+      return json({ choices: [{ message: { content: JSON.stringify(naskah) } }] });
+    }
     if (url === '/uapi/v1/generate_image') {
       if (atur.foto === 'mati') return json({ detail: 'down' }, 500);
       catat.foto++;
@@ -98,10 +101,11 @@ async function sampai(id, syarat, detik = 180) {
   throw new Error(`tidak tercapai: ${JSON.stringify(p)}`);
 }
 const berhenti = (p) => p.status === 'draft' && p.video && p.video.state !== 'processing';
-async function siapkan() {
+async function siapkan(tulis = true) {
   const { id } = (await api('POST', '/api/link/projects', {})).data.project;
   await api('PATCH', `/api/link/projects/${id}`, { product: { title: 'Xiaomi Watch S4', description: 'Jam tangan' } });
   for (let i = 0; i < 2; i++) await api('POST', `/api/link/projects/${id}/photos`, { photo: `data:image/webp;base64,${FOTO.toString('base64')}` });
+  if (!tulis) return id;
   assert.equal((await api('POST', `/api/link/projects/${id}/script`)).status, 200);
   const p = await sampai(id, (x) => x.status === 'draft');
   assert.ok(p.script, p.error);
@@ -121,11 +125,45 @@ try {
   assert.equal(kurang.status, 402, JSON.stringify(kurang.data));
   assert.match(kurang.data.error, /5 kredit/);
   assert.equal((await proyek(a)).status, 'draft');
+  const langsung = (id) => api('POST', `/api/link/projects/${id}/direct`);
+  const l = await siapkan(false);
+  assert.equal((await langsung(l)).status, 402);
+  assert.equal((await proyek(l)).script, null, 'naskah tidak ditulis bila kreditnya kurang');
   const isi = await api('POST', `/api/admin/users/${aku}/credits`, { amount: 50, note: 'uji' });
   assert.equal(isi.status, 200, JSON.stringify(isi.data));
   let uang = await saldo();
   lolos('kredit kurang: ditolak, tidak ada yang berjalan');
 
+  // Jalur langsung: satu permintaan dari produk sampai video, tanpa menyetujui naskah, walau pembuat foto mati.
+  atur.video = [COCOK];
+  atur.foto = 'mati';
+  await api('PATCH', `/api/link/projects/${l}`, { settings: { wish: 'presenter berhijab' } });
+  for (const r of await Promise.all([langsung(l), langsung(l)])) assert.equal(r.status, 200, JSON.stringify(r.data));
+  const lihat = new Set();
+  const q = await sampai(l, (x) => (lihat.add(x.status), berhenti(x) || x.status === 'photos_wait'));
+  assert.equal(q.video?.state, 'done', JSON.stringify(q));
+  assert.equal(q.settings.wish, 'presenter berhijab');
+  assert.ok(catat.naskah.at(-1).includes('presenter berhijab'), 'keinginan pengguna sampai ke penulis naskah');
+  assert.deepEqual(q.aiPhotos, []);
+  assert.equal(catat.video.length, 1);
+  assert.equal(catat.video[0].media.length, 2, 'memakai foto tokonya');
+  assert.equal(await saldo(), uang - 5, 'klik ganda hanya dipotong sekali');
+  await langsung(l);
+  assert.equal(await saldo(), uang - 5, 'permintaan yang terlambat tidak membuat video kedua');
+  lolos('langsung: dari produk sampai video tanpa berhenti, pembuat foto mati pun lanjut');
+
+  // Data yang tidak terbaca dari link diminta dulu, tidak ada kredit yang terpotong.
+  const buta = await api('POST', '/api/link/projects', { link: 'https://shopee.co.id/Sabun-Wajah-Pria-i.123.456', direct: true });
+  assert.equal(buta.status, 200, JSON.stringify(buta.data));
+  assert.equal(buta.data.project.status, 'draft');
+  assert.equal(buta.data.project.photos.length, 0);
+  assert.equal((await langsung(buta.data.project.id)).status, 400);
+  assert.equal(await saldo(), uang - 5);
+  lolos('langsung tanpa foto: fotonya diminta, kredit utuh');
+
+  uang = await saldo();
+  catat.video.length = 0;
+  atur.foto = 'ok';
   atur.video = [COCOK];
   const dobel = await Promise.all([setuju(a), setuju(a), setuju(a)]);
   for (const r of dobel) assert.equal(r.status, 200, JSON.stringify(r.data));

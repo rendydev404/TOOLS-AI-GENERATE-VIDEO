@@ -11,7 +11,8 @@ export interface LinkProject {
   link: string;
   marketplace: Marketplace;
   product: { title: string; description: string; note: string | null };
-  settings: { voice: PresenterVoice | 'auto'; style: ContentStyle };
+  /** wish = keinginan pengguna dengan kata-katanya sendiri, boleh kosong. */
+  settings: { voice: PresenterVoice | 'auto'; style: ContentStyle; wish?: string };
   script: VideoScript | null;
   /** Sisa berapa kali AI boleh menulis naskah untuk produk ini. */
   scriptsLeft: number;
@@ -50,7 +51,10 @@ const call = async (path: string, method = 'GET', body?: unknown): Promise<LinkP
   (await apiFetch<{ project: LinkProject }>(`/link/projects${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) }))
     .project;
 
-export const createLinkProject = (link?: string) => call('', 'POST', { link });
+/** direct = langsung sampai jadi video (memotong kredit), tanpa berhenti di layar info produk dan naskah. */
+export const createLinkProject = (link?: string, options: { direct?: boolean; wish?: string } = {}) => call('', 'POST', { link, ...options });
+/** Naskah ditulis lalu videonya langsung dibuat. Untuk produk yang belum punya naskah. */
+export const makeLinkVideoDirect = (id: number) => call(`/${id}/direct`, 'POST');
 export const getLinkProject = (id: number) => call(`/${id}`);
 export const updateLinkProject = (
   id: number,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SUBTITLE_FONT } from '../shared/link/subtitles';
 import { readTranscript } from '../shared/link/transcript';
-import { finishVideo, planVideo } from '../shared/link/video-job';
+import { finishVideo, hasColorVariants, planVideo } from '../shared/link/video-job';
 import { MAX_VIDEO_PROMPT_CHARS, type VideoScript } from '../shared/link/video-rules';
 
 const script = {
@@ -32,14 +32,27 @@ const all = `${script.hook} ${script.voiceover} ${script.cta}`;
 const base = { script, settings: { voice: 'auto' as const }, title: 'Kahf Face Wash', seconds: 13, silenceStart: null };
 
 describe('rencana video', () => {
-  it('paling banyak 2 foto, aturan pakaian ikut, prompt tidak melewati batas', () => {
+  it('paling banyak 2 foto, warna produk dikunci ke foto 1, pakaian tidak dipaksa, prompt tidak melewati batas', () => {
     const plan = planVideo(script, { voice: 'auto' });
     expect(plan.imagePrompts).toHaveLength(2);
-    expect(plan.imagePrompts[0]).toContain('hijab');
+    for (const p of plan.imagePrompts) expect(p).toContain("image 1 alone decides the product's color");
+    expect(plan.imagePrompts[0]).toContain('a young woman in casual clothes holds the bottle');
+    expect(plan.imagePrompts.join(' ') + plan.videoPrompt).not.toMatch(/hijab/i);
+    expect(plan.videoPrompt).toContain('Presenter: a young Indonesian man.');
+    expect(plan.videoPrompt).toContain('same single color');
     expect(plan.videoPrompt).toContain('keranjang kuning');
     expect(plan.videoPrompt.length).toBeLessThanOrEqual(MAX_VIDEO_PROMPT_CHARS);
     expect(plan.durationS).toBeGreaterThanOrEqual(8);
     expect(plan.durationS).toBeLessThanOrEqual(15);
+  });
+
+  it('produk banyak warna: hanya foto pertama yang jadi acuan', () => {
+    const koko = 'Warna : Black, Navy, Sky Blue\nSize : S, M\n\nVarian:\n- Warna: NAVY, BLACK\n- Ukuran: S, M';
+    expect(planVideo(script, undefined, koko).photoRefs).toBe(1);
+    expect(planVideo(script, undefined, 'Sabun muka pria').photoRefs).toBe(3);
+    expect(hasColorVariants('- Warna: Hitam\n- Ukuran: S, M, L')).toBe(false);
+    expect(hasColorVariants('Varian:\n- Ukuran: S, M')).toBe(false);
+    expect(hasColorVariants('Pilihan warna: hitam dan putih')).toBe(true);
   });
 
   it('menolak naskah yang belum lengkap', () => {

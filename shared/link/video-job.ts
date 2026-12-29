@@ -4,16 +4,30 @@ import { resolveSettings, type LinkSettings } from './script-writer';
 import { checkSpeech, type QuietSpan } from './speech-check';
 import { buildAss, buildSubtitleCues, type SubtitleCue } from './subtitles';
 import { readTranscript, type WhisperJson } from './transcript';
-import { buildVideoPrompt, effectiveDuration, MODEST_IMAGE_RULE, modestScene, type VideoScript } from './video-rules';
+import { buildVideoPrompt, effectiveDuration, PRODUCT_IMAGE_RULE, type VideoScript } from './video-rules';
 
 export interface VideoPlan {
-  /** Prompt foto AI (maks 2), aturan pakaian sudah menempel. */
+  /** Prompt foto AI (maks 2), aturan warna produk sudah menempel. */
   imagePrompts: string[];
   videoPrompt: string;
   durationS: number;
+  /** Foto toko yang dikirim sebagai acuan foto AI. 1 = produknya punya beberapa warna, jadi hanya foto pertama. */
+  photoRefs: number;
 }
 
-export function planVideo(script: VideoScript, input?: LinkSettings): VideoPlan {
+/** Sama dengan Office AI: tiga foto toko, dari beberapa sudut. */
+const PHOTO_REFS = 3;
+
+/**
+ * Produk dengan lebih dari satu warna/motif biasanya punya satu warna per foto. Bila semuanya dikirim, kedua foto AI
+ * bisa beda warna dan videonya campur (terjadi pada kemeja 10 warna, 29 Des 2026).
+ */
+export function hasColorVariants(description: string): boolean {
+  const lines = description.match(/^[ \t]*(?:[-*•][ \t]*)?(?:pilihan[ \t]+)?(?:warna|colou?r|motif|varian|variant)s?[ \t]*:[^\n]*$/gim) ?? [];
+  return lines.some((line) => line.slice(line.indexOf(':') + 1).split(/[,/;|]|\bdan\b/).filter((v) => v.trim()).length > 1);
+}
+
+export function planVideo(script: VideoScript, input?: LinkSettings, description = ''): VideoPlan {
   if (!script?.hook?.trim() || !script.voiceover?.trim()) throw new Error('Naskahnya belum lengkap.');
   const settings = resolveSettings(input, script.presenter);
   return {
@@ -21,9 +35,10 @@ export function planVideo(script: VideoScript, input?: LinkSettings): VideoPlan 
       .map((p) => p.trim())
       .filter(Boolean)
       .slice(0, 2)
-      .map((p) => `${MODEST_IMAGE_RULE} ${modestScene(p)}`),
+      .map((p) => `${p} ${PRODUCT_IMAGE_RULE}`),
     videoPrompt: buildVideoPrompt(script, settings),
     durationS: effectiveDuration(script, settings),
+    photoRefs: hasColorVariants(description) ? 1 : PHOTO_REFS,
   };
 }
 

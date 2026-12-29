@@ -1,8 +1,9 @@
-// Video dari link produk (/buat/link): tempel link -> cek info & foto produk -> baca naskah -> setujui -> hasil (link/VideoStages).
+// Video dari link produk (/buat/link): tempel link -> langsung jadi video (link/VideoStages). Yang mau mengatur sendiri bisa
+// lewat info produk dan naskah dulu. Info produk juga tampil bila datanya tidak terbaca dari link.
 // Data tersimpan di server, jadi halaman boleh ditutup dan dibuka lagi lewat /buat/link/{id}.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ClipboardPaste, ImagePlus, Link2, Loader2, PenLine, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ClipboardPaste, Clapperboard, ImagePlus, Link2, Loader2, PenLine, RefreshCw, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageFallback } from '@/components/ui/PageFallback';
 import { Button, CopyButton, Notice, SegmentedControl, Tag } from '@/components/ui/Primitives';
@@ -13,6 +14,7 @@ import {
   deleteLinkPhoto,
   getLinkProject,
   linkPhotoUrl,
+  makeLinkVideoDirect,
   saveLinkScript,
   updateLinkProject,
   useLinkVideoVisible,
@@ -33,11 +35,15 @@ import {
 } from '@shared/link/video-rules';
 
 const MAX_PHOTOS = 4;
+const MAX_WISH = 300;
 const STEPS = ['Link', 'Info produk', 'Naskah', 'Foto & video'];
 
 const field =
   'w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:shadow-[var(--focus-ring)] disabled:opacity-60';
 const area = `${field} resize-y py-3 leading-relaxed`;
+
+const WISH_LABEL = 'Keinginanmu untuk videonya (boleh kosong)';
+const WISH_EXAMPLE = 'Contoh: presenternya laki-laki, di dapur, gayanya santai';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Terjadi kesalahan. Coba lagi.');
 
@@ -74,18 +80,22 @@ function Progress({ step }: { step: number }) {
 
 function PasteStep() {
   const navigate = useNavigate();
+  const { user } = useSession();
+  const cost = useLinkCost();
   const [params] = useSearchParams();
   const [link, setLink] = useState(params.get('link') ?? '');
-  const [busy, setBusy] = useState<'link' | 'manual' | null>(null);
+  const [wish, setWish] = useState('');
+  const [busy, setBusy] = useState<'direct' | 'script' | 'manual' | null>(null);
   const [error, setError] = useState('');
+  const poor = (user?.credits.balance ?? 0) < cost;
 
   const create = useCallback(
-    async (raw?: string) => {
+    async (kind: 'direct' | 'script' | 'manual', raw = '', wanted = '') => {
       setError('');
       try {
-        const url = raw === undefined ? undefined : parseProductLink(raw).url;
-        setBusy(raw === undefined ? 'manual' : 'link');
-        const project = await createLinkProject(url);
+        const url = kind === 'manual' ? undefined : parseProductLink(raw).url;
+        setBusy(kind);
+        const project = await createLinkProject(url, { direct: kind === 'direct', wish: wanted });
         navigate(`/buat/link/${project.id}`, { replace: true });
       } catch (e) {
         setError(message(e));
@@ -95,14 +105,13 @@ function PasteStep() {
     [navigate]
   );
 
-  // Datang dari landing page dengan link (atau "belum punya link"): langsung dikerjakan, sekali saja.
+  // Datang dari landing page: linknya sudah terisi, tinggal satu klik (memotong kredit, jadi tidak pernah jalan sendiri
+  // hanya karena sebuah alamat dibuka). "Belum punya link" langsung dibukakan, sekali saja.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const incoming = params.get('link');
-    if (incoming) void create(incoming);
-    else if (params.get('cara') === 'foto') void create();
+    if (!params.get('link') && params.get('cara') === 'foto') void create('manual');
   }, [params, create]);
 
   const paste = async () => {
@@ -121,13 +130,14 @@ function PasteStep() {
         className="fx-card flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
-          void create(link);
+          if (!poor) void create('direct', link, wish);
         }}
       >
         <div>
-          <h1 className="font-display text-[24px] font-bold leading-tight text-[var(--text-primary)]">Tempel link produknya</h1>
+          <h1 className="font-display text-[24px] font-bold leading-tight text-[var(--text-primary)]">Tempel link, langsung jadi video</h1>
           <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
-            Buka produknya di aplikasi TikTok, Tokopedia, atau Shopee, ketuk <b className="text-[var(--text-primary)]">Bagikan</b>, lalu salin linknya.
+            Buka produknya di aplikasi TikTok, Tokopedia, atau Shopee, ketuk <b className="text-[var(--text-primary)]">Bagikan</b>, lalu salin linknya. Naskah, foto, dan
+            videonya dibuatkan sampai jadi.
           </p>
         </div>
         <div className="flex flex-col gap-2">
@@ -168,15 +178,39 @@ function PasteStep() {
             </p>
           )}
         </div>
-        <Button type="submit" size="lg" fullWidth loading={busy === 'link'} disabled={!link.trim() || busy !== null} iconRight={<ArrowRight size={17} />}>
-          {busy === 'link' ? 'Membaca produknya, sekitar 10 detik' : 'Baca produknya'}
-        </Button>
-        <p className="text-center text-[13px] text-[var(--text-secondary)]">
+        <Field id="keinginan" label={WISH_LABEL}>
+          <textarea
+            id="keinginan"
+            rows={2}
+            maxLength={MAX_WISH}
+            value={wish}
+            disabled={busy !== null}
+            onChange={(e) => setWish(e.target.value)}
+            placeholder={WISH_EXAMPLE}
+            className={area}
+          />
+        </Field>
+        <div className="flex flex-col gap-2">
+          <Button type="submit" size="lg" fullWidth loading={busy === 'direct'} disabled={!link.trim() || busy !== null || poor} iconRight={<Clapperboard size={17} />}>
+            {busy === 'direct' ? 'Membaca produknya, sekitar 10 detik' : `Langsung buat videonya (${cost} kredit)`}
+          </Button>
+          <CreditLine cost={cost} />
+        </div>
+        <p className="text-center text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          <button
+            type="button"
+            disabled={!link.trim() || busy !== null}
+            onClick={() => void create('script', link, wish)}
+            className="font-bold text-[var(--accent-fg)] hover:underline disabled:opacity-50"
+          >
+            {busy === 'script' ? 'Membaca produknya…' : 'Atur sendiri naskahnya dulu'}
+          </button>
+          <span aria-hidden="true"> · </span>
           Belum punya link?{' '}
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => void create()}
+            onClick={() => void create('manual')}
             className="font-bold text-[var(--accent-fg)] hover:underline disabled:opacity-50"
           >
             {busy === 'manual' ? 'Membuka…' : 'Isi nama dan foto sendiri'}
@@ -253,7 +287,7 @@ function Photos({ project, onChange }: { project: LinkProject; onChange: (p: Lin
         )}
       </div>
       <span className="text-[12px] leading-snug text-[var(--text-tertiary)]">
-        Pakai foto yang produknya jelas dan utuh. Foto berisi tulisan promo sebaiknya dihapus.
+        Foto pertama menentukan warna produk di video. Mau warna lain? Hapus foto di depannya. Foto yang penuh tulisan promo sebaiknya dihapus.
       </span>
     </div>
   );
@@ -264,29 +298,34 @@ function ProductStep({ project, onChange, onNext }: { project: LinkProject; onCh
   const [title, setTitle] = useState(project.product.title);
   const [description, setDescription] = useState(project.product.description);
   const [settings, setSettings] = useState(project.settings);
+  const { user } = useSession();
+  const cost = useLinkCost();
+  const poor = (user?.credits.balance ?? 0) < cost;
   const [marketplace, setMarketplace] = useState<Marketplace>(project.marketplace);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'direct' | 'script' | null>(null);
   const missing = !title.trim() ? 'Isi nama produknya dulu.' : project.photos.length === 0 ? 'Tambahkan minimal 1 foto produk.' : '';
 
-  const next = async () => {
-    setBusy(true);
+  const next = async (kind: 'direct' | 'script') => {
+    setBusy(kind);
     try {
       let p = await updateLinkProject(project.id, { product: { title, description }, settings, marketplace });
-      if (!p.script) p = await writeLinkScript(project.id);
+      if (!p.script) p = await (kind === 'direct' ? makeLinkVideoDirect : writeLinkScript)(project.id);
       onChange(p);
       onNext();
     } catch (e) {
       pushToast(message(e), 'danger');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   return (
     <section className="fx-card flex flex-col gap-6 rounded-2xl p-5 sm:p-6">
       <div>
-        <h1 className="font-display text-[24px] font-bold leading-tight text-[var(--text-primary)]">Cek info produknya</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">Betulkan kalau ada yang kurang pas. Naskahnya ditulis dari sini.</p>
+        <h1 className="font-display text-[24px] font-bold leading-tight text-[var(--text-primary)]">{missing ? 'Lengkapi produknya' : 'Info produk'}</h1>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-secondary)]">
+          {missing ? 'Cukup nama dan 1 foto, videonya sudah bisa dibuat.' : 'Ubah kalau perlu. Naskahnya ditulis dari sini.'}
+        </p>
       </div>
       {project.product.note && <Notice kind="warning">{project.product.note}</Notice>}
 
@@ -307,6 +346,18 @@ function ProductStep({ project, onChange, onNext }: { project: LinkProject; onCh
         />
       </Field>
 
+      <Field id="keinginan-produk" label={WISH_LABEL}>
+        <textarea
+          id="keinginan-produk"
+          rows={2}
+          maxLength={MAX_WISH}
+          value={settings.wish ?? ''}
+          onChange={(e) => setSettings({ ...settings, wish: e.target.value })}
+          placeholder={WISH_EXAMPLE}
+          className={area}
+        />
+      </Field>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <span className="text-[13.5px] font-bold text-[var(--text-primary)]">Presenter</span>
@@ -321,7 +372,7 @@ function ProductStep({ project, onChange, onNext }: { project: LinkProject; onCh
             ]}
           />
           <span className="text-[12px] leading-snug text-[var(--text-tertiary)]">
-            {settings.voice === 'auto' ? 'Dipilihkan sesuai produknya.' : settings.voice === 'female' ? 'Tampil berhijab.' : 'Laki-laki muda Indonesia.'}
+            {settings.voice === 'auto' ? 'Dipilihkan sesuai produknya.' : settings.voice === 'female' ? 'Perempuan muda Indonesia.' : 'Laki-laki muda Indonesia.'}
           </span>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -354,12 +405,31 @@ function ProductStep({ project, onChange, onNext }: { project: LinkProject; onCh
       </div>
 
       <div className="flex flex-col gap-2">
-        <Button size="lg" fullWidth loading={busy} disabled={Boolean(missing)} onClick={next} iconRight={<ArrowRight size={17} />}>
-          {project.script ? 'Simpan dan lihat naskah' : 'Buatkan naskahnya'}
-        </Button>
-        <p className="text-center text-[12.5px] text-[var(--text-tertiary)]">
-          {missing || (project.script ? 'Perubahan dipakai saat naskah ditulis ulang.' : 'Gratis, kredit belum terpakai.')}
-        </p>
+        {project.script ? (
+          <>
+            <Button size="lg" fullWidth loading={busy !== null} disabled={Boolean(missing)} onClick={() => void next('script')} iconRight={<ArrowRight size={17} />}>
+              Simpan dan lihat naskah
+            </Button>
+            <p className="text-center text-[12.5px] text-[var(--text-tertiary)]">{missing || 'Perubahan dipakai saat naskah ditulis ulang.'}</p>
+          </>
+        ) : (
+          <>
+            <Button
+              size="lg"
+              fullWidth
+              loading={busy === 'direct'}
+              disabled={Boolean(missing) || busy !== null || poor}
+              onClick={() => void next('direct')}
+              iconRight={<Clapperboard size={17} />}
+            >
+              Langsung buat videonya ({cost} kredit)
+            </Button>
+            {missing ? <p className="text-center text-[12.5px] text-[var(--text-tertiary)]">{missing}</p> : <CreditLine cost={cost} />}
+            <Button variant="secondary" fullWidth loading={busy === 'script'} disabled={Boolean(missing) || busy !== null} onClick={() => void next('script')}>
+              Atur sendiri naskahnya dulu (gratis)
+            </Button>
+          </>
+        )}
       </div>
     </section>
   );
@@ -425,7 +495,7 @@ function ScriptForm({ project, script, onChange, onBack }: { project: LinkProjec
         <div className="flex flex-wrap gap-1.5">
           <Tag tone={tooLong || tooShort ? 'warning' : 'success'}>Ucapan ±{Math.round(seconds)} detik</Tag>
           <Tag>Video {videoSeconds} detik</Tag>
-          {presenter && <Tag>{presenter === 'male' ? 'Presenter laki-laki' : 'Presenter berhijab'}</Tag>}
+          {presenter && <Tag>{presenter === 'male' ? 'Presenter laki-laki' : 'Presenter perempuan'}</Tag>}
           {script.format && <Tag>Gaya {script.format}</Tag>}
         </div>
       </div>
@@ -506,14 +576,12 @@ function Writing() {
 
 function ProjectView({ id }: { id: number }) {
   const navigate = useNavigate();
-  const { pushToast } = useApp();
   const { refresh } = useSession();
   const [project, setProject] = useState<LinkProject | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   /** Video yang hasilnya sudah dilihat dan sekarang naskahnya sedang diubah. */
   const [reopened, setReopened] = useState<number | null>(null);
-  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -547,10 +615,10 @@ function ProjectView({ id }: { id: number }) {
     if (screen) window.scrollTo({ top: 0 });
   }, [screen]);
 
-  // Selesai atau gagal: saldo di halaman ikut diperbarui (kredit bisa saja baru dikembalikan).
+  // Mulai, selesai, atau gagal: saldo di halaman ikut diperbarui (kredit baru terpotong atau dikembalikan).
   const wasRendering = useRef(false);
   useEffect(() => {
-    if (wasRendering.current && project && !rendering) void refresh();
+    if (project && wasRendering.current !== rendering) void refresh();
     wasRendering.current = rendering;
   }, [project, rendering, refresh]);
 
@@ -615,29 +683,7 @@ function ProjectView({ id }: { id: number }) {
       <Progress step={1} />
       {/* Naskah pertama gagal: kesalahannya ditampilkan di sini karena belum ada naskah untuk dibuka. */}
       {project.error && !project.script && (
-        <Notice
-          kind="danger"
-          action={
-            <Button
-              size="sm"
-              loading={retrying}
-              onClick={async () => {
-                setRetrying(true);
-                try {
-                  setProject(await writeLinkScript(id));
-                } catch (e) {
-                  pushToast(message(e), 'danger');
-                } finally {
-                  setRetrying(false);
-                }
-              }}
-            >
-              Coba lagi
-            </Button>
-          }
-        >
-          {project.error}
-        </Notice>
+        <Notice kind="danger">{project.error}</Notice>
       )}
       <ProductStep project={project} onChange={setProject} onNext={() => setEditing(false)} />
     </>

@@ -145,6 +145,7 @@ fn api_router() -> Router<state::AppState> {
         .route("/api/link/projects/{id}/photos", post(link_video::add_photo).layer(DefaultBodyLimit::max(link_video::UPLOAD_LIMIT)))
         .route("/api/link/projects/{id}/photos/{photo}", get(link_video::photo).delete(link_video::delete_photo))
         .route("/api/link/projects/{id}/script", post(link_video::write_script).put(link_video::save_script))
+        .route("/api/link/projects/{id}/direct", post(link_video::direct))
         .route("/api/link/projects/{id}/video", post(link_render::approve))
         .route("/api/link/projects/{id}/photo-choice", post(link_render::choose_photos))
         // Editor video di dashboard (pratinjau di browser, render di server saat ekspor).

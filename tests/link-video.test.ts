@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pageNote, readProductPage, titleFromSlug } from '../shared/link/page-reader';
 import { hostOf, parseProductLink } from '../shared/link/product-url';
 import { finalizeScript, prepareScript, reviewScript } from '../shared/link/script-writer';
-import { buildVideoPrompt, DEFAULT_SETTINGS, estimateSpeechSeconds, modestScene, type VideoScript } from '../shared/link/video-rules';
+import { buildVideoPrompt, DEFAULT_SETTINGS, estimateSpeechSeconds, type VideoScript } from '../shared/link/video-rules';
 
 describe('link produk', () => {
   it('mengambil link dari teks yang ikut ditempel', () => {
@@ -106,6 +106,20 @@ describe('penulis naskah', () => {
     expect(() => prepareScript({ product: { title: ' ', description: '' }, marketplace: 'tiktok' })).toThrow('nama produk');
   });
 
+  it('keinginan pengguna diutamakan, dan tanpa keinginan tidak ada ketentuan pakaian', () => {
+    const bebas = prepareScript({ product: { title: 'Kahf', description: '' }, marketplace: 'tiktok', settings: { wish: '  ' } });
+    expect(bebas.user).not.toMatch(/KEINGINAN PENGGUNA|hijab(?!\/perlengkapan)/);
+    expect(bebas.opener).toBeTruthy();
+    const mau = prepareScript({ product: { title: 'Kahf', description: '' }, marketplace: 'tiktok', settings: { wish: 'presenter berhijab,\n sebut harganya 50 ribu' } });
+    expect(mau.user).toContain('KEINGINAN PENGGUNA (utamakan ini): "presenter berhijab, sebut harganya 50 ribu"');
+    expect(mau.user).not.toContain('undefined');
+    // Pembuka "lagi murah" dan larangan harga tidak dipaksakan bila pengguna meminta lain.
+    const sendiri = { ...bagus, hook: 'Sabun muka Kahf ini cuma lima puluh ribu.' };
+    expect(reviewScript(JSON.stringify(sendiri), mau).problem).toBeNull();
+    expect(finalizeScript(sendiri as unknown as VideoScript, mau).hook).toBe(sendiri.hook);
+    expect(reviewScript(JSON.stringify(sendiri), plan).problem).toBeTruthy();
+  });
+
   it('meloloskan naskah yang pas dan merapikannya', () => {
     const r = reviewScript('```json\n' + JSON.stringify(bagus) + '\n```', plan);
     expect(r.problem).toBeNull();
@@ -138,14 +152,15 @@ describe('penulis naskah', () => {
 });
 
 describe('prompt video', () => {
-  it('dialog lengkap, maksimal 1.500 karakter, dan presenter perempuan berhijab', () => {
+  it('dialog lengkap, maksimal 1.500 karakter, dan pakaian presenter tidak dipaksa', () => {
     const s = { ...bagus, videoPrompt: `A young woman in casual clothes films a selfie vlog. ${'Soft light fills the room. '.repeat(60)}` } as VideoScript;
     const p = buildVideoPrompt(s, DEFAULT_SETTINGS);
     expect(p.length).toBeLessThanOrEqual(1500);
     expect(p).toContain('keranjang kuning ya.');
-    expect(p).toContain('hijab');
+    expect(p).toContain('Presenter: a young Indonesian woman.');
+    expect(p).toContain('A young woman in casual clothes');
+    expect(p).not.toMatch(/hijab/i);
     expect(p).not.toMatch(/vlog|selfie/i);
     expect(estimateSpeechSeconds(s)).toBeGreaterThan(8);
-    expect(modestScene('A woman with long black hair smiles.')).toContain('neat hijab');
   });
 });

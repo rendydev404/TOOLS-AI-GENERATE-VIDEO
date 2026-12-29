@@ -1,6 +1,7 @@
-// Aturan video dari link produk, SALINAN dari Office AI (src/core/domain/entities/video-project.ts) supaya alur dan
-// hasilnya sama: hitungan detik ucapan, dialog bertanda waktu, prompt video, dan aturan hijab.
-// Ubah di sini hanya bila Office AI ikut diubah. Dijalankan di QuickJS (tanpa URL, Intl, atau fetch).
+// Aturan video dari link produk, berasal dari Office AI (src/core/domain/entities/video-project.ts): hitungan detik
+// ucapan, dialog bertanda waktu, dan prompt video. Bedanya dengan Office AI (alat pribadi): aplikasi ini dipakai umum,
+// jadi pakaian presenter tidak dipaksa (tanpa aturan hijab wajib).
+// Dijalankan di QuickJS (tanpa URL, Intl, atau fetch).
 
 export type VideoEngine = 'omni_flash';
 export type VideoRatio = '9:16' | '16:9';
@@ -57,11 +58,11 @@ export function mentionsCheap(text: string): boolean {
 }
 
 /**
- * Aturan pakaian yang SELALU ditempel sistem ke prompt foto AI (tidak dititipkan ke penulis naskah, supaya
- * tidak terlewat): setiap perempuan berhijab dan berpakaian tertutup.
+ * Ditempel sistem ke SEMUA prompt foto AI. Foto toko sering berisi beberapa warna/varian (satu warna per foto), dan
+ * penulis naskah tidak melihat fotonya: tanpa aturan ini kedua foto AI bisa beda warna dan videonya campur.
  */
-export const MODEST_IMAGE_RULE =
-  "If any woman appears, she wears a neat hijab that fully covers her hair, ears and neck, and modest loose clothing with long sleeves.";
+export const PRODUCT_IMAGE_RULE =
+  "PRODUCT REFERENCE: image 1 alone decides the product's color and variant; this overrides any color named above. Other reference images may show the same product in other colors: use them only for shape and details, never for color. Show one variant only; if image 1 itself shows several, use the largest one in front.";
 
 const VOICE_TIMBRE: Record<PresenterVoice, string> = {
   female: "casual friendly Indonesian female voice, early 20s",
@@ -234,18 +235,15 @@ export function buildVideoPrompt(script: VideoScript, settings: VideoSettings): 
   } else {
     tail.push("No speech: the presenter does not talk.");
   }
-  // Pakaian di DEPAN, sebelum arahan adegan: di ujung prompt aturan ini kalah dengan deskripsi tokoh
-  // dari penulis naskah ("woman in casual clothes") sehingga presenter muncul tanpa hijab (12 Des 2026).
-  const wardrobe =
-    settings.voice === "female"
-      ? "Wardrobe: the presenter is an Indonesian woman wearing a neat hijab that fully covers her hair, ears and neck, and modest loose long-sleeved clothing; any other woman in the shot is dressed the same way."
-      : "Wardrobe: the presenter is an Indonesian man in modest, neat casual clothing; any woman in the shot wears a neat hijab and modest long-sleeved clothing.";
+  // Siapa presenternya ditulis di DEPAN, sebelum arahan adegan: di ujung prompt kalah dengan deskripsi tokoh dari
+  // penulis naskah. Pakaian tidak diatur sistem (aplikasi umum).
+  const presenter = `Presenter: a young Indonesian ${settings.voice === "female" ? "woman" : "man"}.`;
   tail.push(
-    "Keep the product exactly as in the reference images, label facing the camera. Clean camera footage only: no text, captions, graphics, icons, shopping cart icons, buttons, app interface, cursors, end screens or overlays; when the cart is mentioned the presenter just smiles at the lens. No music. No CGI look, beauty filter, warped or extra hands.",
+    "Keep the product exactly as in the reference images, same single color from start to end, label facing the camera. Clean camera footage only: no text, captions, graphics, icons, shopping cart icons, buttons, app interface, cursors, end screens or overlays; when the cart is mentioned the presenter just smiles at the lens. No music. No CGI look, beauty filter, warped or extra hands.",
   );
 
   // Dialog & aturan tidak boleh terpotong: bila terlalu panjang, yang dipendekkan arahan adegan.
-  const fixed = [head, wardrobe, ...tail].join(" ").length + 2;
+  const fixed = [head, presenter, ...tail].join(" ").length + 2;
   const sceneBudget = Math.max(0, MAX_VIDEO_PROMPT_CHARS - fixed);
   // "vlog" memancing tombol subscribe / end screen ala YouTube di akhir video.
   // Kata keranjang/cart/subscribe di arahan adegan memancing model menggambar ikonnya di layar.
@@ -257,7 +255,6 @@ export function buildVideoPrompt(script: VideoScript, settings: VideoSettings): 
     .replace(/[^.]*\b(cart|basket|keranjang|subscribe|icon|button|end screen|on-screen|overlay)\b[^.]*\.?/gi, "")
     .replace(/\s{2,}/g, " ")
     .trim();
-  scene = modestScene(scene);
   if (scene.length > sceneBudget) {
     const cut = scene.slice(0, sceneBudget);
     const lastStop = cut.lastIndexOf(". ");
@@ -269,37 +266,6 @@ export function buildVideoPrompt(script: VideoScript, settings: VideoSettings): 
     if (scene === ".") scene = "";
   }
 
-  const prompt = [head, wardrobe, scene, ...tail].filter(Boolean).join(" ");
+  const prompt = [head, presenter, scene, ...tail].filter(Boolean).join(" ");
   return prompt.length > MAX_VIDEO_PROMPT_CHARS ? prompt.slice(0, MAX_VIDEO_PROMPT_CHARS) : prompt;
-}
-
-/**
- * Perempuan di arahan adegan SELALU ditulis berhijab: deskripsi tokoh dari penulis naskah paling kuat
- * diikuti model video, jadi hijab disisipkan langsung di situ dan pakaian/rambut yang bertentangan diganti.
- */
-const WOMAN = "(?:young |adult |smiling |friendly |cheerful )*(?:Indonesian |Asian )?(?:wom[ae]n|girls?|lady|ladies)";
-const CLOTHES =
-  "(?:(?:casual|everyday|simple|comfortable|light|summer|sleeveless|short-sleeved|trendy|stylish|neat)\\s+)*(?:clothes|clothing|outfit|attire|t-shirt|tee|tank top|top|dress|blouse|shirt)\\b";
-
-export function modestScene(scene: string): string {
-  if (!/\b(wom[ae]n|girl|lady|ladies|she|her)\b/i.test(scene)) return scene;
-  const covered = "wearing a neat hijab that covers her hair and neck and modest long-sleeved clothing";
-  return (
-    scene
-      // Rambut terlihat bertentangan dengan hijab.
-      .replace(/,?\s*(with|her)\s+(long|short|wavy|straight|curly|loose|black|dark|brown|shoulder-length|flowing|\s)*hair( down| tied| in a ponytail| in a bun)?/gi, "")
-      .replace(/\b(hair (down|loose|flowing)|ponytail|bun hairstyle)\b,?/gi, "")
-      // Pakaian perempuan yang disebut penulis naskah (santai/terbuka) dibuang: hijab + pakaian tertutup
-      // disisipkan di bawah.
-      .replace(
-        new RegExp(`\\b(${WOMAN})\\s+(?:in|wearing)\\s+(?:a\\s+|an\\s+)?${CLOTHES}`, "gi"),
-        "$1",
-      )
-      .replace(/\b(sleeveless|tank top|crop top|shorts|short-sleeved)\b/gi, "long-sleeved")
-      // Sisipkan hijab tepat setelah penyebutan perempuan yang belum menyebut hijab (bukan "woman's hand").
-      .replace(new RegExp(`\\b(${WOMAN})\\b(?!'s)(?![^.]*\\bhijab)`, "gi"), `$1 ${covered}`)
-      .replace(/\s{2,}/g, " ")
-      .replace(/\s+([,.])/g, "$1")
-      .trim()
-  );
 }

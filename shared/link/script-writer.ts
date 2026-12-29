@@ -125,11 +125,18 @@ Aturan wajib:
   "amankan", "habis".
 - WAJIB: hook (pembuka) memakai sudut "lagi murah" sesuai PEMBUKA MURAH di pesan pengguna, disambung langsung
   dengan produknya supaya natural, mis. "Mumpung lagi murah, kemeja koko Soft Oxford ini wajib masuk lemari."
+  Hook = SATU kalimat dengan SATU ide dan susunan yang benar: subjek setelah pembuka murah adalah produknya. DILARANG
+  menyisipkan masalah pembeli di antara pembuka murah dan produk (salah: "Mumpung lagi murah, sering bingung pilih baju,
+  kemeja ini bisa jadi pilihan."; benar: "Mumpung lagi murah, kemeja koko ini bikin nggak bingung pilih baju rapi.").
   Kata "murah" cukup sekali di seluruh naskah. Harga tetap DILARANG disebut.
 - Pilih SATU format dari DAFTAR FORMAT di pesan pengguna yang paling cocok dengan produk ini, lalu ikuti cara
   bercerita dan kapan produk ditunjukkan, di naskah maupun videoPrompt. Tulis nama formatnya di key format.
-- Presenter perempuan SELALU berhijab rapi dan berpakaian tertutup (lengan panjang, longgar). Tulis ini di
-  videoPrompt dan di imagePrompts yang menampilkan orang; setiap perempuan lain yang muncul juga begitu.
+- Pakaian presenter bebas dan wajar untuk produknya. JANGAN menambahkan ketentuan pakaian sendiri (mis. hijab atau baju
+  tertutup), kecuali diminta di KEINGINAN PENGGUNA atau produknya memang itu.
+- Bila ada KEINGINAN PENGGUNA di pesan pengguna, itu yang diutamakan: ikuti walau berbeda dari aturan gaya, pembuka,
+  penutup, presenter, pakaian, atau tempat di sini. Yang tetap berlaku: fakta produk, panjang ucapan, dan aturan TANGAN.
+  Keinginan soal orang, pakaian, dan tempat ditulis dalam bahasa Inggris di kalimat PERTAMA videoPrompt dan di
+  imagePrompts yang menampilkannya.
 - Bila ada NASKAH SEBELUMNYA, buat pembuka dan penutup yang jelas berbeda (kata pertama dan susunan kalimatnya).
 - Tulis untuk diucapkan model suara AI: kalimat pendek (maks ±10 kata), tiap kalimat diakhiri titik/tanya/seru,
   tanpa daftar panjang, tanpa singkatan atau simbol (tulis "ribu", bukan "rb"/"K"; "persen", bukan "%").
@@ -148,7 +155,9 @@ Aturan wajib:
   Generator foto MELIHAT foto toko sebagai referensi (image 1), jadi awali tiap prompt dengan
   "Use the exact product from image 1:" lalu ringkas wujudnya (jenis barang, bentuk, warna, bahan, bagian-bagiannya,
   nama merek yang tercetak di kemasan) supaya produknya sama persis. Bila isinya paket/bundling, sebutkan semua item
-  yang terlihat di foto. Jangan mengarang produk, kemasan, atau warna lain. Lanjutkan dengan adegan, cahaya, dan
+  yang terlihat di foto. Jangan mengarang produk, kemasan, atau warna lain. Kamu TIDAK melihat fotonya: bila deskripsi
+  menyebut lebih dari satu warna/varian, JANGAN menulis nama warna produk di imagePrompts, videoPrompt, maupun yang
+  diucapkan (kamu tidak tahu warna mana yang tampil); tulis "the exact color shown in image 1". Lanjutkan dengan adegan, cahaya, dan
   sudut kamera (photorealistic). Akhiri tiap prompt dengan: "The product must look exactly like the reference: same
   shape, color, proportions, packaging design, and the same printed labels, logo and brand name on the packaging.
   Remove only the promotional graphics around the product (banners, headline text, badges, stickers, price tags,
@@ -259,6 +268,8 @@ function parseScript(raw: string): VideoScript {
 export interface LinkSettings {
   style?: ContentStyle;
   voice?: PresenterVoice | 'auto';
+  /** Keinginan pengguna dengan kata-katanya sendiri. Kosong = bebas. */
+  wish?: string;
 }
 
 export function resolveSettings(input: LinkSettings | undefined, presenter?: PresenterVoice): VideoSettings {
@@ -281,7 +292,9 @@ export interface PreparedScript {
   user: string;
   /** Nama produk dari toko, untuk memeriksa nama yang diucapkan. */
   title: string;
+  /** Kosong bila pengguna menulis keinginannya sendiri: pembuka "lagi murah" tidak dipaksakan. */
   opener: string;
+  wish: string;
   formats: string[];
   duration: number;
   choosePresenter: boolean;
@@ -295,11 +308,12 @@ export function prepareScript({ product, marketplace, settings: input, previous 
   const maxWords = maxSpokenWords(settings.duration);
   const minWords = minSpokenWords(settings.duration);
   // Harga sengaja tidak dikirim ke penulis naskah: harga tidak diucapkan di video (lihat aturan di SYSTEM_PROMPT).
-  const opener = pick(CHEAP_OPENERS);
+  const wish = String(input?.wish ?? '').replace(/\s+/g, ' ').trim();
+  const opener = wish ? '' : pick(CHEAP_OPENERS);
   const formats = VIDEO_FORMATS.filter((f) => f.name !== previous?.format);
   const presenterLine = choosePresenter
     ? 'Presenter: PILIH yang paling cocok dengan produk ini, perempuan atau laki-laki muda Indonesia (mis. kosmetik/hijab/perlengkapan ibu → perempuan; perkakas/otomotif/produk pria → laki-laki). Tulis pilihanmu di key presenter.'
-    : `Presenter: ${settings.voice === 'female' ? 'perempuan muda Indonesia, berhijab dan berpakaian tertutup' : 'laki-laki muda Indonesia'}`;
+    : `Presenter: ${settings.voice === 'female' ? 'perempuan muda Indonesia' : 'laki-laki muda Indonesia'}`;
   const user = [
     `Marketplace: ${marketplace === 'shopee' ? 'Shopee' : 'TikTok Shop'}`,
     `Nama produk: ${product.title}`,
@@ -308,17 +322,20 @@ export function prepareScript({ product, marketplace, settings: input, previous 
     presenterLine,
     `Gaya visual: ${STYLE_GUIDE[settings.style]}`,
     `DAFTAR FORMAT (pilih satu yang paling cocok dengan produk):\n${formats.map((f) => `- ${f.name}: ${f.instruction}`).join('\n')}`,
-    `PEMBUKA MURAH (wajib, awal hook, boleh disesuaikan sedikit agar natural): "${opener}, ..."`,
-    `GAYA PEMBUKA (lanjutan hook setelah pembuka murah): ${pick(HOOK_STYLES).instruction}`,
+    opener
+      ? `PEMBUKA MURAH (wajib, awal hook, boleh disesuaikan sedikit agar natural): "${opener}, ..."`
+      : 'PEMBUKA MURAH: tidak wajib kali ini, utamakan KEINGINAN PENGGUNA.',
+    `GAYA PEMBUKA${opener ? ' (lanjutan hook setelah pembuka murah)' : ''}: ${pick(HOOK_STYLES).instruction}`,
     `GAYA PENUTUP (cta): ${pick(CTA_STYLES[marketplace] ?? CTA_STYLES.tiktok)}`,
     previous
       ? `NASKAH SEBELUMNYA (jangan dipakai lagi pembuka/penutupnya): pembuka "${previous.hook}" | penutup "${previous.cta}"`
       : null,
+    wish ? `KEINGINAN PENGGUNA (utamakan ini): "${wish}"` : null,
   ]
     .filter(Boolean)
     .join('\n');
   const system = SYSTEM_PROMPT.replace('{MAX_WORDS}', String(maxWords)).replace('{MIN_WORDS}', String(minWords));
-  return { system, user, title: product.title, opener, formats: formats.map((f) => f.name), duration: settings.duration, choosePresenter };
+  return { system, user, title: product.title, opener, wish, formats: formats.map((f) => f.name), duration: settings.duration, choosePresenter };
 }
 
 export interface ScriptReview {
@@ -332,7 +349,7 @@ export interface ScriptReview {
 }
 
 /** Langkah 2: periksa jawaban 9Router (panjang ucapan, pengulangan, harga, penutup, pembuka murah). */
-export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 'duration'> & { title?: string }): ScriptReview {
+export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 'duration'> & { title?: string; wish?: string }): ScriptReview {
   let candidate: VideoScript;
   try {
     candidate = parseScript(raw);
@@ -355,13 +372,14 @@ export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 
         : null;
   const otherProblem =
     speechProblem(spoken, minWords - 3, maxWords) ??
-    priceProblem(spoken) ??
+    // Pengguna sendiri yang minta harganya disebut: dibolehkan.
+    (priceProblem(plan.wish ?? '') ? null : priceProblem(spoken)) ??
     nameProblem(spoken, plan.title ?? '') ??
     ctaProblem(candidate.cta) ??
     (/\b(check\s?-?out|order|sold\s?out|add\s+to\s+cart)\b/i.test(spoken)
       ? 'ada kata Inggris "checkout/order/sold out" yang sulit diucapkan (ganti "beli", "cek", "amankan")'
       : null) ??
-    (mentionsCheap(candidate.hook) ? null : `hook belum memakai pembuka "${plan.opener}"`);
+    (!plan.opener || mentionsCheap(candidate.hook) ? null : `hook belum memakai pembuka "${plan.opener}"`);
   const problem = lengthProblem ?? otherProblem;
   if (!problem) return { candidate, score: 0, feedback: '', problem: null };
   // Naskah dengan masalah lain (harga, pengulangan) hanya dipakai bila tidak ada pilihan lain.
@@ -380,10 +398,10 @@ export function reviewScript(raw: string, plan: Pick<PreparedScript, 'opener' | 
   };
 }
 
-/** Langkah 3: rapikan naskah terpilih. Pembuka "lagi murah" tidak boleh hilang, format harus salah satu yang dikenal. */
-export function finalizeScript(candidate: VideoScript, plan: Pick<PreparedScript, 'formats' | 'choosePresenter'>): VideoScript {
+/** Langkah 3: rapikan naskah terpilih. Pembuka "lagi murah" tidak boleh hilang (kecuali pengguna punya keinginan sendiri). */
+export function finalizeScript(candidate: VideoScript, plan: Pick<PreparedScript, 'formats' | 'choosePresenter'> & { wish?: string }): VideoScript {
   const rawHook = candidate.hook.trim();
-  const hook = mentionsCheap(rawHook) ? rawHook : `Mumpung lagi murah, ${rawHook.charAt(0).toLowerCase()}${rawHook.slice(1)}`;
+  const hook = plan.wish || mentionsCheap(rawHook) ? rawHook : `Mumpung lagi murah, ${rawHook.charAt(0).toLowerCase()}${rawHook.slice(1)}`;
   const { presenter, ...rest } = candidate;
   return {
     ...rest,

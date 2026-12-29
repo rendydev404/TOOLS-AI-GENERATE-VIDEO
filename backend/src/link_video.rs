@@ -1,4 +1,5 @@
-//! Video dari link produk: tempel link -> data & foto produk terbaca -> AI menulis naskah -> pengguna menyetujui.
+//! Video dari link produk: tempel link -> data & foto produk terbaca -> AI menulis naskah -> video (link_render.rs).
+//! Dua jalur: langsung (`direct`, sekali klik sampai jadi video) atau pengguna membaca naskahnya dulu.
 //! Aturan (pembaca halaman, penulis naskah, hitungan detik) ada di shared/link/*.ts dan dijalankan lewat director-core,
 //! sama dengan Office AI. Di sini: unduh halaman & foto, simpan, batas pemakaian, dan panggilan ke 9Router.
 //! Sengaja tidak menembus captcha/anti-bot marketplace: bila ditahan, pengguna mengisi sendiri.
@@ -23,6 +24,8 @@ pub const OPEN: bool = true;
 const MAX_SCRIPTS: i32 = 5;
 const SCRIPT_ATTEMPTS: usize = 3;
 const MAX_PHOTOS: usize = 4;
+/// Keinginan pengguna (opsional) untuk videonya, mis. "presenter berhijab, di dapur".
+const MAX_WISH: usize = 300;
 /// Halaman produk TikTok Shop ±130-180 KB; sisanya dipotong.
 const MAX_PAGE_BYTES: usize = 3 * 1024 * 1024;
 /// Batas badan permintaan unggah foto (foto maks 4 MB dalam base64).
@@ -237,13 +240,18 @@ async fn shop_photo(url: &str) -> Option<(&'static str, Vec<u8>)> {
     }
 }
 
-/// POST /api/link/projects { link? }. Tanpa link = produk kosong yang diisi sendiri.
+/// POST /api/link/projects { link?, wish?, direct? }. Tanpa link = produk kosong yang diisi sendiri.
+/// `direct` = langsung sampai jadi video, tanpa berhenti untuk dicek. Data yang tidak terbaca tetap diminta dulu.
 pub async fn create(State(state): State<AppState>, CurrentUser(user): CurrentUser, Json(body): Json<Value>) -> ApiResult<Json<Value>> {
     guard(&state, &user).await?;
     if !state.limiter.check(&format!("link-read:{}", user.id), 10, Duration::from_secs(60)) {
         return Err(AppError::too_many("Terlalu banyak link sekaligus. Tunggu 1 menit lalu coba lagi."));
     }
     let raw = body["link"].as_str().unwrap_or_default().trim();
+    let direct = !raw.is_empty() && body["direct"] == json!(true);
+    if direct {
+        link_render::ready(&state, user.id).await?;
+    }
     let mut url = String::new();
     let mut market = "tiktok".to_string();
     let mut product = json!({ "title": "", "description": "", "note": null });
@@ -267,11 +275,42 @@ pub async fn create(State(state): State<AppState>, CurrentUser(user): CurrentUse
     .bind(&url)
     .bind(&market)
     .bind(&product)
-    .bind(json!({ "voice": "auto", "style": "ugc_review" }))
+    .bind(json!({ "voice": "auto", "style": "ugc_review", "wish": clip(&body["wish"], MAX_WISH) }))
     .fetch_one(&state.db)
     .await?;
     for (mime, data) in photos.into_iter().flatten() {
         save_photo(&state.db, id, "shop", mime, &data).await?;
+    }
+    if direct {
+        let p = load(&state, user.id, id).await?;
+        if missing(&state, &p).await?.is_none()
+            && let Err(err) = begin_script(&state, user.id, p, true).await
+        {
+            sqlx::query("UPDATE link_projects SET error = $2 WHERE id = $1").bind(id).bind(&err.message).execute(&state.db).await?;
+        }
+    }
+    view(&state, user.id, id).await
+}
+
+/// Yang masih harus diisi pengguna sebelum videonya bisa dibuat. None = lengkap.
+async fn missing(state: &AppState, p: &ProjectRow) -> ApiResult<Option<&'static str>> {
+    if clip(&p.product["title"], 300).is_empty() {
+        return Ok(Some("Isi nama produk dulu."));
+    }
+    Ok((link_render::shop_photos(state, p.id).await? == 0).then_some("Tambahkan minimal 1 foto produk dulu."))
+}
+
+/// POST /direct: naskah ditulis lalu videonya langsung dibuat (memotong kredit). Hanya bila naskahnya belum ada, jadi
+/// klik ganda atau tab lama tidak membuat video kedua.
+pub async fn direct(State(state): State<AppState>, CurrentUser(user): CurrentUser, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    guard(&state, &user).await?;
+    let p = load(&state, user.id, id).await?;
+    if p.status == "draft" && p.script.is_none() {
+        if let Some(msg) = missing(&state, &p).await? {
+            return Err(AppError::bad_request(msg));
+        }
+        link_render::ready(&state, user.id).await?;
+        begin_script(&state, user.id, p, true).await?;
     }
     view(&state, user.id, id).await
 }
@@ -281,7 +320,7 @@ pub async fn get(State(state): State<AppState>, CurrentUser(user): CurrentUser, 
     view(&state, user.id, id).await
 }
 
-/// PATCH: { product?: { title, description }, settings?: { voice, style }, marketplace? (hanya tanpa link) }.
+/// PATCH: { product?: { title, description }, settings?: { voice, style, wish }, marketplace? (hanya tanpa link) }.
 pub async fn update(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
@@ -305,6 +344,9 @@ pub async fn update(
     }
     if let Some(v) = body["settings"]["style"].as_str().filter(|v| matches!(*v, "ugc_review" | "product_showcase" | "unboxing")) {
         settings["style"] = json!(v);
+    }
+    if body["settings"]["wish"].is_string() {
+        settings["wish"] = json!(clip(&body["settings"]["wish"], MAX_WISH));
     }
     let market = match body["marketplace"].as_str() {
         Some(m @ ("tiktok" | "shopee")) if p.source_url.is_empty() => m.to_string(),
@@ -391,12 +433,18 @@ pub async fn photo(
 /// POST: AI menulis naskah di latar belakang. Halaman memantau `status` lewat GET.
 pub async fn write_script(State(state): State<AppState>, CurrentUser(user): CurrentUser, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     guard(&state, &user).await?;
+    let p = load(&state, user.id, id).await?;
+    if p.status == "draft" {
+        begin_script(&state, user.id, p, false).await?;
+    }
+    view(&state, user.id, id).await
+}
+
+/// `direct` = begitu naskahnya jadi, videonya langsung dibuat tanpa menunggu persetujuan.
+async fn begin_script(state: &AppState, user_id: i64, p: ProjectRow, direct: bool) -> ApiResult<()> {
+    let id = p.id;
     if state.cfg.llm.is_none() {
         return Err(AppError::unavailable("Penulis naskah belum siap. Coba lagi nanti."));
-    }
-    let p = load(&state, user.id, id).await?;
-    if p.status != "draft" {
-        return view(&state, user.id, id).await;
     }
     if clip(&p.product["title"], 300).is_empty() {
         return Err(AppError::bad_request("Isi nama produk dulu."));
@@ -404,7 +452,7 @@ pub async fn write_script(State(state): State<AppState>, CurrentUser(user): Curr
     if p.script_count >= MAX_SCRIPTS {
         return Err(AppError::bad_request(format!("Naskah produk ini sudah dibuat {MAX_SCRIPTS} kali. Ubah langsung tulisannya.")));
     }
-    if !state.limiter.check(&format!("link-script:{}", user.id), 30, Duration::from_secs(3600)) {
+    if !state.limiter.check(&format!("link-script:{user_id}"), 30, Duration::from_secs(3600)) {
         return Err(AppError::too_many("Terlalu banyak naskah dalam 1 jam. Istirahat sebentar lalu coba lagi."));
     }
     // Klik dobel: hanya satu yang berhasil mengubah status, yang lain ikut memantau.
@@ -418,6 +466,7 @@ pub async fn write_script(State(state): State<AppState>, CurrentUser(user): Curr
     .await?;
     if started.rows_affected() > 0 {
         let s = state.clone();
+        let after = p.job_id;
         tokio::spawn(async move {
             // Ditulis di task tersendiri: bila panik sekalipun, statusnya tetap dilepas di sini.
             let inner = s.clone();
@@ -426,12 +475,34 @@ pub async fn write_script(State(state): State<AppState>, CurrentUser(user): Curr
                 Ok(Ok(r)) => r,
                 _ => Err("Penulis naskah terlalu lama menjawab. Coba lagi.".to_string()),
             };
-            if let Err(err) = finish_script(&s.db, id, result).await {
+            let saved = match result {
+                Ok(script) if direct => finish_direct(&s, user_id, id, after, script).await,
+                result => finish_script(&s.db, id, result).await,
+            };
+            if let Err(err) = saved {
                 tracing::error!(error = %err, id, "naskah gagal disimpan");
             }
         });
     }
-    view(&state, user.id, id).await
+    Ok(())
+}
+
+/// Jalur langsung: statusnya tetap 'writing' sampai videonya mulai, jadi halaman tidak sempat berhenti di layar naskah.
+async fn finish_direct(state: &AppState, user_id: i64, id: i64, after: Option<i64>, script: Value) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE link_projects SET script = $2, updated_at = now() WHERE id = $1 AND status = 'writing'")
+        .bind(id)
+        .bind(script)
+        .execute(&state.db)
+        .await?;
+    if let Err(err) = link_render::start(state, user_id, id, after, "writing").await {
+        tracing::warn!(id, error = %err.message, "video langsung belum bisa dimulai");
+        sqlx::query("UPDATE link_projects SET status = 'draft', error = $2, updated_at = now() WHERE id = $1 AND status = 'writing'")
+            .bind(id)
+            .bind(err.message)
+            .execute(&state.db)
+            .await?;
+    }
+    Ok(())
 }
 
 async fn finish_script(db: &sqlx::PgPool, id: i64, result: Result<Value, String>) -> Result<(), sqlx::Error> {
