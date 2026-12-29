@@ -8,19 +8,19 @@ import path from 'node:path';
 const TOOL_MODULE =
   /[\\/](shared[\\/](director|templates|photo-director|llm-director|generate-plan|nexabot)\.ts|shared[\\/](templates|flow-guide)\.json|shared[\\/]link[\\/](script-writer|video-rules)\.ts|src[\\/](AppRoutes\.tsx|context[\\/]AppContext\.tsx|components[\\/]layout[\\/]AppShell\.tsx|lib[\\/](api|generate|storage|photos)\.ts|lib[\\/]editor[\\/]\w+\.ts|components[\\/]editor[\\/]\w+\.tsx|pages[\\/](Wizard|ProjectDetail|Projects|Templates|LibraryBrand|Batch|PhotoStudio|Settings|Generate|Buat|LinkVideo|Editor)Page\.tsx))$/;
 
-// LP statis di public/affiliasi. Server Rust menyajikannya sendiri; server dev Vite tidak membuka index.html di dalam
-// folder public, jadi tanpa ini /affiliasi jatuh ke aplikasi React dan dialihkan ke /masuk.
+// Halaman utama (/) = LP statis di public/affiliasi, alamat lamanya /affiliasi dialihkan ke /. Server Rust melakukan
+// hal yang sama (web::pages); ini hanya untuk server dev Vite, yang tanpa ini membuka aplikasi React di /.
 const lpStatis = (): Plugin => ({
   name: 'lp-statis',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const [jalur, kueri] = (req.url ?? '').split('?');
       const ekor = kueri ? `?${kueri}` : '';
-      if (jalur === '/affiliasi') {
-        res.writeHead(307, { Location: `/affiliasi/${ekor}` }).end();
+      if (jalur === '/affiliasi' || jalur === '/affiliasi/') {
+        res.writeHead(307, { Location: `/${ekor}` }).end();
         return;
       }
-      if (jalur === '/affiliasi/') req.url = `/affiliasi/index.html${ekor}`;
+      if (jalur === '/') req.url = `/affiliasi/index.html${ekor}`;
       next();
     });
   },

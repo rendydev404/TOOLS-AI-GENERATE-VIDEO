@@ -77,6 +77,8 @@ jobs:
           UI_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/)
           echo "/ -> HTTP $UI_CODE"
           [ "$UI_CODE" = "200" ] || { dump; exit 1; }
+          # / = LP statis public/affiliasi, bukan aplikasi React.
+          curl -s http://127.0.0.1:8787/ | grep 'Tempel link aja' >/dev/null || { echo "/ bukan landing page"; exit 1; }
           LOGIN_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8787/masuk)
           echo "/masuk -> HTTP $LOGIN_CODE"
           [ "$LOGIN_CODE" = "200" ] || { dump; exit 1; }

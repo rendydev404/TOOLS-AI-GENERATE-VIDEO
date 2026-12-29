@@ -1,4 +1,4 @@
-// Landing page Video Jualan: penawaran "tinggal klik, video jadi" (teks hero dari draf videjualan.html),
+// Landing page /video-ai (halaman utama / ada di public/affiliasi): penawaran "tinggal klik, video jadi" (teks hero dari draf videjualan.html),
 // tema putih-merah-hitam. Harga diambil dari paket di server (sama dengan halaman Kredit).
 // Gaya ada di ./landing/ugc-landing.css, semuanya di bawah kelas .ul supaya tidak bocor ke aplikasi.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';

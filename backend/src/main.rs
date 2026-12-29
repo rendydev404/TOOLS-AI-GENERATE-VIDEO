@@ -42,7 +42,6 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tower_http::compression::CompressionLayer;
-use tower_http::services::{ServeDir, ServeFile};
 
 async fn health(State(state): State<state::AppState>) -> Json<Value> {
     let db_ok = sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.db).await.is_ok();
@@ -320,10 +319,8 @@ async fn main() -> anyhow::Result<()> {
     // Siapkan hash palsu sekarang supaya login dengan email tak terdaftar sama cepatnya sejak permintaan pertama.
     tokio::task::spawn_blocking(|| auth::dummy_hash().len());
 
-    // `fallback` (bukan not_found_service) supaya rute SPA seperti /masuk dijawab 200, bukan 404.
-    let spa = ServeDir::new(&static_dir).fallback(ServeFile::new(static_dir.join("index.html")));
     let app = api_router()
-        .fallback_service(spa)
+        .merge(web::pages(&static_dir))
         .layer(middleware::from_fn_with_state(state.clone(), web::asset_guard))
         .layer(middleware::from_fn_with_state(state.clone(), web::origin_guard))
         .layer(middleware::from_fn(web::security_headers))

@@ -5,11 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VideoJualan | Video affiliasi dari satu link produk</title>
 <meta name="description" content="Tempel link produk affiliasi, cek naskahnya, lalu terima video jualan 15 detik lengkap dengan suara, teks di layar, dan caption.">
-<!-- Belum dibuka untuk umum: hapus baris noindex ini saat rilis -->
-<meta name="robots" content="noindex, nofollow">
+<!-- Halaman utama: disajikan server di / (backend/src/web.rs), jadi alamat aset harus absolut -->
+<link rel="canonical" href="https://videojualan.com/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Video Jualan">
+<meta property="og:locale" content="id_ID">
+<meta property="og:url" content="https://videojualan.com/">
+<meta property="og:title" content="VideoJualan | Video affiliasi dari satu link produk">
+<meta property="og:description" content="Tempel link produk affiliasi, cek naskahnya, lalu terima video jualan 15 detik lengkap dengan suara, teks di layar, dan caption.">
+<meta property="og:image" content="https://videojualan.com/og-link.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lo males bikin video affiliasi? Tempel link aja.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#D60000">
-<link rel="preload" href="aset/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
-<style>@font-face{font-family:'Plus Jakarta Sans';src:url(aset/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-style:normal;font-display:swap}</style>
+<link rel="preload" href="/affiliasi/aset/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:'Plus Jakarta Sans';src:url(/affiliasi/aset/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-style:normal;font-display:swap}</style>
 <style>
 :root{--ink:#0F0F0F;--mut:#5C5C5C;--garis:#E5E5E5;--abu:#F5F5F5;--merah:#D60000;--terang:#FF0000;--muda:#FFE9E9;--malam:#0F0F0F;--f:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;min-width:0}
@@ -584,11 +599,11 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 
     <div class="panggung" id="panggung" role="group" aria-label="Contoh video">
       <svg class="cincin" viewBox="0 0 178 106" aria-hidden="true"><rect x="6.500" y="6.500" width="165" height="93" rx="46.500" fill="none" stroke="currentColor" stroke-width="7" pathLength="1"/><rect class="denyut" x="6.500" y="6.500" width="165" height="93" rx="46.500" fill="none" stroke="#FF8A8A" stroke-width="7" pathLength="1"/></svg>
-      <div class="lapis" style="--p:0;--a:0" data-a="0" data-nama="Kamera digital" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731373726259840588"><div class="vid"><video src="aset/kamera.mp4" poster="aset/kamera.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung menunjukkan kamera digital merah muda"></video></div><button class="maju" type="button" aria-label="Lihat video kamera digital"></button></div>
-      <div class="lapis" style="--p:1;--a:1" data-a="1" data-nama="Tas selempang" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1729751733677557134"><div class="vid"><video src="aset/tas.mp4" poster="aset/tas.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang tas selempang hitam"></video></div><button class="maju" type="button" aria-label="Lihat video tas selempang"></button></div>
-      <div class="lapis" style="--p:2;--a:2" data-a="2" data-nama="Botol mixer" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1730884967821837563"><div class="vid"><video src="aset/botol.mp4" poster="aset/botol.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung memegang botol mixer berisi minuman"></video></div><button class="maju" type="button" aria-label="Lihat video botol mixer"></button></div>
-      <div class="lapis" style="--p:-2;--a:2" data-a="2" data-nama="Kemeja koko" data-ket="Dari Tokopedia" data-link="https://shop-id.tokopedia.com/view/product/1729603691076618895"><div class="vid"><video src="aset/koko-3.mp4" poster="aset/koko-3.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung menunjukkan kemeja koko hijau"></video></div><button class="maju" type="button" aria-label="Lihat video kemeja koko"></button></div>
-      <div class="lapis" style="--p:-1;--a:1" data-a="1" data-nama="Speaker lampu RGB" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731549345103316219"><div class="vid"><video src="aset/speaker.mp4" poster="aset/speaker.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang speaker kaca dengan lampu menyala"></video></div><button class="maju" type="button" aria-label="Lihat video speaker lampu RGB"></button></div>
+      <div class="lapis" style="--p:0;--a:0" data-a="0" data-nama="Kamera digital" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731373726259840588"><div class="vid"><video src="/affiliasi/aset/kamera.mp4" poster="/affiliasi/aset/kamera.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung menunjukkan kamera digital merah muda"></video></div><button class="maju" type="button" aria-label="Lihat video kamera digital"></button></div>
+      <div class="lapis" style="--p:1;--a:1" data-a="1" data-nama="Tas selempang" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1729751733677557134"><div class="vid"><video src="/affiliasi/aset/tas.mp4" poster="/affiliasi/aset/tas.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang tas selempang hitam"></video></div><button class="maju" type="button" aria-label="Lihat video tas selempang"></button></div>
+      <div class="lapis" style="--p:2;--a:2" data-a="2" data-nama="Botol mixer" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1730884967821837563"><div class="vid"><video src="/affiliasi/aset/botol.mp4" poster="/affiliasi/aset/botol.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung memegang botol mixer berisi minuman"></video></div><button class="maju" type="button" aria-label="Lihat video botol mixer"></button></div>
+      <div class="lapis" style="--p:-2;--a:2" data-a="2" data-nama="Kemeja koko" data-ket="Dari Tokopedia" data-link="https://shop-id.tokopedia.com/view/product/1729603691076618895"><div class="vid"><video src="/affiliasi/aset/koko-3.mp4" poster="/affiliasi/aset/koko-3.webp" muted loop playsinline preload="none" aria-label="Contoh video: perempuan berkerudung menunjukkan kemeja koko hijau"></video></div><button class="maju" type="button" aria-label="Lihat video kemeja koko"></button></div>
+      <div class="lapis" style="--p:-1;--a:1" data-a="1" data-nama="Speaker lampu RGB" data-ket="Dari TikTok Shop" data-link="https://www.tiktok.com/view/product/1731549345103316219"><div class="vid"><video src="/affiliasi/aset/speaker.mp4" poster="/affiliasi/aset/speaker.webp" muted loop playsinline preload="none" aria-label="Contoh video: laki-laki memegang speaker kaca dengan lampu menyala"></video></div><button class="maju" type="button" aria-label="Lihat video speaker lampu RGB"></button></div>
       <p class="produk" id="produk"><i><svg class="ikon" aria-hidden="true"><use href="#i-link"/></svg></i><span><b>Kamera digital</b><span>Dari TikTok Shop</span></span></p>
       <p class="tahap" id="status-hero" data-ke="2" aria-hidden="true"><i><svg class="ikon"><use href="#i-link"/></svg><svg class="ikon"><use href="#i-naskah"/></svg><svg class="ikon"><use href="#i-cek"/></svg></i><span><span>Baca link</span><span>Tulis naskah</span><span>Video jadi</span></span></p>
       <p class="ket">Contoh hasil. <span>Orangnya buatan AI.</span></p>
@@ -631,7 +646,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
       </div>
 
       <div class="panel p2" id="d2" role="tabpanel" aria-labelledby="l2" hidden>
-        <div class="foto"><img src="aset/toko-1.webp" alt="Kemeja koko hijau tua" loading="lazy"><img src="aset/toko-2.webp" alt="Kemeja koko warna pasir" loading="lazy"><img src="aset/toko-3.webp" alt="Kemeja koko hitam" loading="lazy"><img src="aset/toko-4.webp" alt="Kemeja koko biru muda" loading="lazy"></div>
+        <div class="foto"><img src="/affiliasi/aset/toko-1.webp" alt="Kemeja koko hijau tua" loading="lazy"><img src="/affiliasi/aset/toko-2.webp" alt="Kemeja koko warna pasir" loading="lazy"><img src="/affiliasi/aset/toko-3.webp" alt="Kemeja koko hitam" loading="lazy"><img src="/affiliasi/aset/toko-4.webp" alt="Kemeja koko biru muda" loading="lazy"></div>
         <div>
           <h3>Produknya kebaca, cek dulu datanya</h3>
           <dl>
@@ -683,20 +698,20 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   <div class="wrap">
     <div class="kepala"><h2>Hasil kayak gini bisa lo coba.</h2><p>Semuanya buatan AI, dari link produk di TikTok Shop. Ketuk ikon suara buat dengar orangnya ngomong.</p></div>
     <ul class="deret">
-      <li><figure><div class="vid"><video src="aset/kipas.mp4" poster="aset/kipas.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang kipas mini merah muda"></video></div><figcaption><b>Kipas mini</b>“Bisa dipegang atau diletakkan sebagai kipas meja.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/sarung.mp4" poster="aset/sarung.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membentangkan sarung tenun biru"></video></div><figcaption><b>Sarung tenun</b>“Bisa jadi pilihan untuk salat atau aktivitas harian.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/jam.mp4" poster="aset/jam.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang jam tangan pintar hitam"></video></div><figcaption><b>Jam tangan pintar</b>“Layar AMOLED, desain ramping dan elegan.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/sarung-tangan.mp4" poster="aset/sarung-tangan.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki menunjukkan sarung tangan motor hitam"></video></div><figcaption><b>Sarung tangan motor</b>“Ada fitur tahan air dan layar sentuh untuk ponsel.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/parfum.mp4" poster="aset/parfum.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang botol parfum merah"></video></div><figcaption><b>Parfum</b>“Deskripsinya menyebut wangi mewah dan tahan lama.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/krim.mp4" poster="aset/krim.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membersihkan tas kulit dengan krim perawatan"></video></div><figcaption><b>Krim tas dan sepatu kulit</b>“Krim perawatan multifungsi untuk kulit asli.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/kopi.mp4" poster="aset/kopi.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung menunjukkan kopi sachet"></video></div><figcaption><b>Kopi sachet</b>“Praktis untuk dinikmati.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/lampu.mp4" poster="aset/lampu.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang lampu RGB untuk foto"></video></div><figcaption><b>Lampu foto RGB</b>“Untuk fotografi desktop, potret, dan luar ruangan.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/jam-pink.mp4" poster="aset/jam-pink.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang jam pintar merah muda"></video></div><figcaption><b>Smartwatch</b>“Balas WhatsApp, kirim catatan suara, dan ada panggilan Bluetooth.”</figcaption></figure></li>
-      <li><figure><div class="vid"><video src="aset/raket.mp4" poster="aset/raket.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang raket nyamuk listrik"></video></div><figcaption><b>Raket nyamuk</b>“Bentuknya raket, bisa dipakai atau digantung.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/kipas.mp4" poster="/affiliasi/aset/kipas.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang kipas mini merah muda"></video></div><figcaption><b>Kipas mini</b>“Bisa dipegang atau diletakkan sebagai kipas meja.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/sarung.mp4" poster="/affiliasi/aset/sarung.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membentangkan sarung tenun biru"></video></div><figcaption><b>Sarung tenun</b>“Bisa jadi pilihan untuk salat atau aktivitas harian.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/jam.mp4" poster="/affiliasi/aset/jam.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang jam tangan pintar hitam"></video></div><figcaption><b>Jam tangan pintar</b>“Layar AMOLED, desain ramping dan elegan.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/sarung-tangan.mp4" poster="/affiliasi/aset/sarung-tangan.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki menunjukkan sarung tangan motor hitam"></video></div><figcaption><b>Sarung tangan motor</b>“Ada fitur tahan air dan layar sentuh untuk ponsel.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/parfum.mp4" poster="/affiliasi/aset/parfum.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang botol parfum merah"></video></div><figcaption><b>Parfum</b>“Deskripsinya menyebut wangi mewah dan tahan lama.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/krim.mp4" poster="/affiliasi/aset/krim.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki membersihkan tas kulit dengan krim perawatan"></video></div><figcaption><b>Krim tas dan sepatu kulit</b>“Krim perawatan multifungsi untuk kulit asli.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/kopi.mp4" poster="/affiliasi/aset/kopi.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung menunjukkan kopi sachet"></video></div><figcaption><b>Kopi sachet</b>“Praktis untuk dinikmati.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/lampu.mp4" poster="/affiliasi/aset/lampu.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang lampu RGB untuk foto"></video></div><figcaption><b>Lampu foto RGB</b>“Untuk fotografi desktop, potret, dan luar ruangan.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/jam-pink.mp4" poster="/affiliasi/aset/jam-pink.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: perempuan berkerudung memegang jam pintar merah muda"></video></div><figcaption><b>Smartwatch</b>“Balas WhatsApp, kirim catatan suara, dan ada panggilan Bluetooth.”</figcaption></figure></li>
+      <li><figure><div class="vid"><video src="/affiliasi/aset/raket.mp4" poster="/affiliasi/aset/raket.webp" muted loop playsinline preload="none" aria-label="Contoh hasil: laki-laki memegang raket nyamuk listrik"></video></div><figcaption><b>Raket nyamuk</b>“Bentuknya raket, bisa dipakai atau digantung.”</figcaption></figure></li>
     </ul>
     <div class="potret">
       <div><h3>Foto produknya juga jadi.</h3><p>Bisa dipakai buat sampul video atau foto slide.</p><a class="btn hitam" href="#atas" data-fokus>Coba pakai produk lo</a></div>
-      <img src="aset/foto-kasur.webp" alt="Foto buatan AI: kasur di kamar dengan jendela besar" width="560" height="1003" loading="lazy"><img src="aset/koko-3.webp" alt="Cuplikan video buatan AI: perempuan berkerudung menunjukkan kemeja koko hijau" width="540" height="960" loading="lazy"><img src="aset/foto-sabun.webp" alt="Cuplikan video buatan AI: tangan memegang sabun muka Kahf" width="600" height="800" loading="lazy"><img src="aset/foto-koko.webp" alt="Foto buatan AI: kemeja koko hijau di gantungan dinding" width="560" height="1003" loading="lazy">
+      <img src="/affiliasi/aset/foto-kasur.webp" alt="Foto buatan AI: kasur di kamar dengan jendela besar" width="560" height="1003" loading="lazy"><img src="/affiliasi/aset/koko-3.webp" alt="Cuplikan video buatan AI: perempuan berkerudung menunjukkan kemeja koko hijau" width="540" height="960" loading="lazy"><img src="/affiliasi/aset/foto-sabun.webp" alt="Cuplikan video buatan AI: tangan memegang sabun muka Kahf" width="600" height="800" loading="lazy"><img src="/affiliasi/aset/foto-koko.webp" alt="Foto buatan AI: kemeja koko hijau di gantungan dinding" width="560" height="1003" loading="lazy">
     </div>
     <p class="bawah">Orangnya buatan AI. Detail produk dan kemasan bisa beda dari aslinya, jadi cek dulu sebelum diunggah.</p>
   </div>
@@ -780,7 +795,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 <section class="tutup">
   <div class="wrap">
     <div><h2>Produk apa yang mau lo jual hari ini?</h2><p>Tempel link-nya, cek naskahnya, unggah videonya.</p><div class="baris"><a class="btn pokok" href="#atas" data-fokus>Buat video</a><a class="btn garis" href="#cara">Lihat cara kerjanya</a></div></div>
-    <div class="tumpuk" aria-hidden="true"><img src="aset/tas.webp" alt="" loading="lazy"><img src="aset/botol.webp" alt="" loading="lazy"><img src="aset/kamera.webp" alt="" loading="lazy"></div>
+    <div class="tumpuk" aria-hidden="true"><img src="/affiliasi/aset/tas.webp" alt="" loading="lazy"><img src="/affiliasi/aset/botol.webp" alt="" loading="lazy"><img src="/affiliasi/aset/kamera.webp" alt="" loading="lazy"></div>
   </div>
 </section>
 </main>
@@ -796,6 +811,24 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
 </footer>
 
 <a class="wa" data-wa="Halo, mau tanya soal VideoJualan."><svg aria-hidden="true"><use href="#i-wa"/></svg>Tanya via WhatsApp</a>
+
+<script>
+// Meta Pixel: ID dari admin (/admin/iklan) lewat /api/config. Aturannya sama dengan src/lib/metaPixel.ts.
+fetch('/api/config').then((r) => r.json()).then(({ metaPixelIds: ids }) => {
+  if (!ids?.length) return;
+  const n = window.fbq = window._fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+  Object.assign(n, { push: n, loaded: true, version: '2.0', queue: [], disablePushState: true });
+  const s = document.createElement('script');
+  s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+  document.head.append(s);
+  ids.forEach((id) => fbq('init', id));
+  fbq('track', 'PageView');
+}).catch(() => {});
+
+// Datang dari dalam aplikasi React (pushState lalu muat ulang): tombol Kembali hanya mengganti alamat, jadi muat isinya.
+const JALUR = location.pathname;
+addEventListener('popstate', () => { if (location.pathname !== JALUR) location.reload(); });
+</script>
 
 <script>
 {
@@ -1047,7 +1080,7 @@ h1 .jadi{display:block;width:fit-content;margin:.07em auto 0;white-space:nowrap;
   }
 
   // ---------- demo: dua naskah beserta video hasilnya ----------
-  const A = 'aset/';
+  const A = '/affiliasi/aset/';
   const VERSI = [
     { buka: 'Cari kemeja koko simpel buat suami pas Ramadan? Coba koko collarless dari Zoul ini.', isi: 'Bahannya soft oxford, ada saku depan dan detail kancingnya simpel. Bikin tampilan makin adem dan elegan.', tutup: 'Cek keranjang kuning sekarang.',
       video: 'koko-3', foto: ['toko-1', 'toko-2'], judul: 'Videonya jadi dari foto toko', ket: 'Foto toko yang dipakai',

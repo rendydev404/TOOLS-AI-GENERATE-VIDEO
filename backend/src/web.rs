@@ -4,12 +4,30 @@ use crate::auth;
 use crate::credits;
 use crate::state::AppState;
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{RawQuery, Request, State};
 use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
-use axum::Json;
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use axum::{Json, Router};
 use serde_json::json;
+use tower_http::services::{ServeDir, ServeFile};
+
+/// Halaman web: "/" = landing page statis (public/affiliasi), alamat lain = file statis atau aplikasi React.
+pub fn pages<S: Clone + Send + Sync + 'static>(static_dir: &std::path::Path) -> Router<S> {
+    // `fallback` (bukan not_found_service) supaya rute SPA seperti /masuk dijawab 200, bukan 404.
+    let spa = ServeDir::new(static_dir).fallback(ServeFile::new(static_dir.join("index.html")));
+    Router::new()
+        .route_service("/", ServeFile::new(static_dir.join("affiliasi/index.html")))
+        .route("/affiliasi", get(to_home))
+        .route("/affiliasi/", get(to_home))
+        .fallback_service(spa)
+}
+
+/// Alamat lama landing page. Parameter iklan (utm, fbclid) diteruskan.
+async fn to_home(RawQuery(query): RawQuery) -> Redirect {
+    Redirect::temporary(&query.map(|q| format!("/?{q}")).unwrap_or_else(|| "/".into()))
+}
 
 /// Tolak POST/PUT/DELETE lintas situs (lapis kedua selain cookie SameSite=Lax).
 pub async fn origin_guard(State(state): State<AppState>, req: Request, next: Next) -> Response {
@@ -92,4 +110,37 @@ pub async fn asset_guard(State(state): State<AppState>, req: Request, next: Next
         return res;
     }
     next.run(req).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tower::ServiceExt;
+
+    async fn open(app: &Router, path: &str) -> (StatusCode, String, String) {
+        let res = app.clone().oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap();
+        let location = res.headers().get(header::LOCATION).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+        let status = res.status();
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        (status, location, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn home_is_static_landing_and_old_address_redirects() {
+        let dir = std::env::temp_dir().join(format!("vj-pages-{}", crate::util::random_hex(4)));
+        std::fs::create_dir_all(dir.join("affiliasi/aset")).unwrap();
+        std::fs::write(dir.join("index.html"), "aplikasi").unwrap();
+        std::fs::write(dir.join("affiliasi/index.html"), "landing").unwrap();
+        std::fs::write(dir.join("affiliasi/aset/a.txt"), "aset").unwrap();
+        let app: Router = pages(&dir);
+        for (path, want) in [("/", "landing"), ("/?utm_source=ig", "landing"), ("/video-ai", "aplikasi"), ("/masuk", "aplikasi"), ("/affiliasi/aset/a.txt", "aset")] {
+            let (status, _, body) = open(&app, path).await;
+            assert_eq!((status, body.as_str()), (StatusCode::OK, want), "{path}");
+        }
+        for (path, want) in [("/affiliasi", "/"), ("/affiliasi/", "/"), ("/affiliasi/?fbclid=x&utm_source=ig", "/?fbclid=x&utm_source=ig")] {
+            let (status, location, _) = open(&app, path).await;
+            assert_eq!((status, location.as_str()), (StatusCode::TEMPORARY_REDIRECT, want), "{path}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

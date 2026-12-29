@@ -59,13 +59,25 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Meta Pixel: dipasang setelah config & status login diketahui, PageView tiap pindah halaman. Admin tidak dilacak. */
+const DIMUAT_DI_UTAMA = window.location.pathname.replace(/\/+$/, '') === (ROUTER_BASENAME ?? '');
+
+/** Halaman utama adalah HTML statis (public/affiliasi) di luar aplikasi ini, jadi pindah ke "/" harus memuat ulang.
+ *  Bila aplikasi justru dimuat di "/" (server tanpa aturan itu), tampilkan LP ini supaya tidak memuat ulang terus. */
+function HalamanUtama() {
+  useEffect(() => {
+    if (!DIMUAT_DI_UTAMA) window.location.reload();
+  }, []);
+  return DIMUAT_DI_UTAMA ? <LandingPage /> : <PageFallback />;
+}
+
+/** Meta Pixel: dipasang setelah config & status login diketahui, PageView tiap pindah halaman. Admin tidak dilacak.
+ *  "/" juga dilewati: halaman utama mengirim PageView-nya sendiri. */
 function MetaPixelTracker() {
   const { config, user, loading } = useSession();
   const { pathname } = useLocation();
   const ids = config?.metaPixelIds;
   useEffect(() => {
-    if (loading || !ids?.length || pathname.startsWith('/admin')) return;
+    if (loading || !ids?.length || pathname === '/' || pathname.startsWith('/admin')) return;
     initMetaPixel(ids, user);
     trackMeta('PageView');
     // `user` sengaja tidak jadi dependensi: saldo yang berubah tidak boleh memicu PageView lagi.
@@ -81,7 +93,8 @@ export function App() {
         <MetaPixelTracker />
         <Suspense fallback={<PageFallback />}>
           <Routes>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<HalamanUtama />} />
+            <Route path="/video-ai" element={<LandingPage />} />
             <Route path="/masuk" element={<GuestOnly><AuthPages.Masuk /></GuestOnly>} />
             <Route path="/daftar" element={<GuestOnly><AuthPages.Daftar /></GuestOnly>} />
             <Route path="/lupa-password" element={<AuthPages.Lupa />} />
