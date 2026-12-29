@@ -2,6 +2,8 @@
 // diubah menjadi EditSpec yang dirender server (backend/src/edit.rs). Semua rumus posisi, warna, animasi, dan
 // transisi di pratinjau meniru filter ffmpeg di server, supaya hasil ekspor sama dengan yang terlihat.
 
+import { DEFAULT_CAPTIONS, captionSpec, type CaptionItem, type CaptionStyle } from './captions';
+
 export type Aspect = '9:16' | '1:1' | '4:5' | '16:9';
 export type MediaKind = 'video' | 'image' | 'audio';
 
@@ -15,6 +17,10 @@ export interface MediaRef {
   height?: number;
   /** id angka di riwayat (/api/videos/{id}/file), untuk video yang sudah ada di akun. */
   videoId?: number;
+  /** Subtitle yang bisa diubah (video dari link; `source` diawali "clean:" = gambarnya tanpa subtitle). */
+  captions?: CaptionItem[];
+  /** Akhir yang disarankan (detik): sisanya hening. */
+  cutAt?: number;
 }
 
 export interface Transform {
@@ -162,6 +168,7 @@ export interface Draft {
   audios: AudioItem[];
   layers: LayerItem[];
   effects: EffectItem[];
+  captions: CaptionStyle;
   createdAt: number;
   updatedAt: number;
 }
@@ -199,6 +206,7 @@ export function newDraft(aspect: Aspect = '9:16'): Draft {
     audios: [],
     layers: [],
     effects: [],
+    captions: { ...DEFAULT_CAPTIONS },
     createdAt: now,
     updatedAt: now,
   };
@@ -212,6 +220,7 @@ export function normalizeDraft(raw: Partial<Draft> & { v?: number }): Draft {
   d.audios = (raw.audios ?? []).map((a) => ({ ...({ denoise: false, voice: 'none', duck: false } as Pick<AudioItem, 'denoise' | 'voice' | 'duck'>), ...a }));
   d.layers = raw.layers ?? [];
   d.effects = raw.effects ?? [];
+  d.captions = { ...DEFAULT_CAPTIONS, ...raw.captions };
   return d;
 }
 
@@ -859,6 +868,7 @@ export function toSpec(d: Draft): Record<string, unknown> {
     audio,
     layers,
     effects,
+    captions: captionSpec(d, total),
   };
 }
 
@@ -897,7 +907,7 @@ export function deleteDraft(userId: number, id: string) {
 
 /** Klip baru dari bahan: video utuh, foto 3 detik. */
 export function clipFrom(m: MediaRef): ClipItem {
-  const dur = m.durationS ?? 3;
+  const dur = m.cutAt ?? m.durationS ?? 3;
   return { id: uid(), source: m.source, trimStart: 0, trimEnd: m.kind === 'image' ? 0 : r3(dur), duration: 3, ...clipDefaults() };
 }
 

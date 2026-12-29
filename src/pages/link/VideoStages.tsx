@@ -1,7 +1,7 @@
 // Video dari link produk setelah naskah disetujui: proses (foto -> video -> cek ucapan), pilihan saat pembuat foto mati, dan hasil.
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AudioLines, Check, Clapperboard, Download, ImageIcon, Loader2, PenLine, RefreshCw } from 'lucide-react';
+import { AudioLines, Check, Clapperboard, Download, ImageIcon, Loader2, PenLine, RefreshCw, Scissors } from 'lucide-react';
 import { ConfirmModal } from '@/components/ui/CustomControls';
 import { Button, CopyButton, Notice, Tag } from '@/components/ui/Primitives';
 import { useApp } from '@/context/AppContext';
@@ -229,6 +229,14 @@ export function Result({ project, onChange, onEdit }: { project: LinkProject; on
             >
               <Download size={17} /> Unduh video
             </a>
+            {video.ref && (
+              <Link
+                to={`/edit?src=${encodeURIComponent(video.ref)}`}
+                className="-mt-2 inline-flex h-12 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] px-6 text-[15px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+              >
+                <Scissors size={17} /> Edit video & subtitle
+              </Link>
+            )}
           </>
         )}
         {caption && (

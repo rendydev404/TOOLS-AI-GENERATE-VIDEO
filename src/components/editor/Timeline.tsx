@@ -2,8 +2,9 @@
 // cubit / Ctrl+scroll = zoom, ketuk = pilih, tarik pegangan putih = potong, tekan lama klip = pindah urutan.
 // Jalur: video utama (dengan tombol transisi di sambungan), overlay & stiker, teks, efek, audio.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { Diamond, Layers, Music2, Plus, Rewind, Snowflake, Sparkles, Type, VolumeX } from 'lucide-react';
+import { Captions, Diamond, Layers, Music2, Plus, Rewind, Snowflake, Sparkles, Type, VolumeX } from 'lucide-react';
 import { mediaThumb } from '@/lib/editor/api';
+import { captionCues } from '@/lib/editor/captions';
 import type { Clock } from '@/lib/editor/clock';
 import {
   EFFECTS,
@@ -44,6 +45,7 @@ interface TimelineProps {
   onAudio: (id: string, patch: Partial<AudioItem>, phase: Phase) => void;
   onLayer: (id: string, patch: Partial<LayerItem>, phase: Phase) => void;
   onEffect: (id: string, patch: Partial<EffectItem>, phase: Phase) => void;
+  onCaption: () => void;
   onAddMedia: () => void;
   onAddText: () => void;
   onAddAudio: () => void;
@@ -64,7 +66,7 @@ interface Gesture {
   x0: number;
   y0: number;
   t0: number;
-  kind: Kind | 'bg' | 'ruler' | 'transition';
+  kind: Kind | 'caption' | 'bg' | 'ruler' | 'transition';
   id?: string;
   handle?: 'l' | 'r';
   mode: 'none' | 'pan' | 'trim' | 'move' | 'reorder';
@@ -121,7 +123,9 @@ export function Timeline(p: TimelineProps) {
   const nFx = count(fxLanes);
   const nAudio = Math.max(1, count(audioLanes));
   const layerTop = RULER + VIDEO + GAP;
-  const textTop = layerTop + nLayer * (ROW + 4) + (nLayer ? GAP - 4 : 0);
+  const cues = useMemo(() => (draft.captions.on ? captionCues({ clips: draft.clips, media: draft.media }) : []), [draft.clips, draft.media, draft.captions.on]);
+  const captionTop = layerTop + nLayer * (ROW + 4) + (nLayer ? GAP - 4 : 0);
+  const textTop = captionTop + (cues.length ? ROW + GAP : 0);
   const fxTop = textTop + nText * (ROW + 4) + GAP - 4;
   const audioTop = fxTop + nFx * (ROW + 4) + (nFx ? GAP - 4 : 0);
   const height = audioTop + nAudio * (AUDIO + 4) + 6;
@@ -193,7 +197,7 @@ export function Timeline(p: TimelineProps) {
     const kind = (el?.dataset.kind as Gesture['kind']) ?? 'bg';
     const id = el?.dataset.id;
     const handle = (e.target as HTMLElement).closest<HTMLElement>('[data-handle]')?.dataset.handle as 'l' | 'r' | undefined;
-    const isItem = kind !== 'bg' && kind !== 'ruler' && kind !== 'transition';
+    const isItem = kind !== 'bg' && kind !== 'ruler' && kind !== 'transition' && kind !== 'caption';
     const orig = id && isItem ? findItem(kind as Kind, id) : undefined;
     const g: Gesture = {
       pointerId: e.pointerId,
@@ -373,6 +377,11 @@ export function Timeline(p: TimelineProps) {
       if (g.kind === 'ruler') {
         clock.pause();
         clock.seek(timeAtX(e.clientX));
+      } else if (g.kind === 'caption') {
+        const cue = cues.find((c) => c.key === g.id);
+        clock.pause();
+        if (cue) clock.seek(cue.start + 0.02);
+        props.current.onCaption();
       } else if (g.kind === 'bg') props.current.onSelect(null);
       else if (g.id) props.current.onSelect({ kind: g.kind as SelKind, id: g.id });
       return;
@@ -559,6 +568,20 @@ export function Timeline(p: TimelineProps) {
               </>
             );
           })}
+
+          {/* Subtitle: letaknya ikut klipnya, jadi tidak bisa digeser sendiri. */}
+          {cues.map((c) => (
+            <div
+              key={c.key}
+              data-kind="caption"
+              data-id={c.key}
+              className="absolute flex items-center gap-1 overflow-hidden rounded-md bg-[#1c4a4d] px-1.5 text-[11px] font-medium text-[#9ff0f2]"
+              style={{ left: c.start * pps, width: Math.max(4, (c.end - c.start) * pps - 1), top: captionTop, height: ROW }}
+            >
+              <Captions size={11} className="shrink-0" />
+              <span className="truncate">{c.text}</span>
+            </div>
+          ))}
 
           {/* Teks */}
           {draft.texts.map((t) =>

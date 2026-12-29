@@ -42,6 +42,7 @@ struct Row {
     submitting: bool,
     expires_at: Option<DateTime<Utc>>,
     size: Option<i32>,
+    subtitles: Option<Value>,
 }
 
 /// Video akun ini yang masih tersimpan, sedang dibuat, atau gagal dalam 72 jam terakhir (terbaru dulu).
@@ -51,7 +52,7 @@ pub async fn list(State(state): State<AppState>, CurrentUser(user): CurrentUser,
     let mut rows: Vec<Row> = sqlx::query_as(
         "SELECT j.id, j.engine, j.upstream_id, j.state, left(j.prompt, 1000) AS prompt, j.params, j.error, j.created_at, \
                 j.finished_at IS NOT NULL AS finished, r.snapgen_ref IS NOT NULL AS snapgen_running, \
-                r.submitting_at IS NOT NULL AS submitting, f.expires_at, f.size \
+                r.submitting_at IS NOT NULL AS submitting, f.expires_at, f.size, f.subtitles \
          FROM gen_jobs j \
          LEFT JOIN job_files f ON f.job_id = j.id AND f.expires_at > now() \
          LEFT JOIN video_routes r ON r.job_id = j.id \
@@ -101,6 +102,8 @@ pub async fn list(State(state): State<AppState>, CurrentUser(user): CurrentUser,
                 "width": width,
                 "height": height,
                 "size": r.size,
+                // Video dari link: subtitle yang masih bisa diubah di editor (di atas versi tanpa subtitle).
+                "subtitles": r.subtitles,
                 "createdAt": r.created_at,
                 "expiresAt": r.expires_at,
             })
@@ -122,9 +125,22 @@ fn gone() -> AppError {
     AppError::not_found("Video ini sudah dihapus (lewat 72 jam) atau belum selesai.")
 }
 
-pub async fn file(State(state): State<AppState>, CurrentUser(user): CurrentUser, Path(id): Path<i64>, headers: HeaderMap) -> ApiResult<Response> {
+#[derive(Deserialize)]
+pub struct FileQuery {
+    /// 1 = versi tanpa subtitle, untuk editor (hanya video dari link).
+    clean: Option<u8>,
+}
+
+pub async fn file(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(id): Path<i64>,
+    Query(q): Query<FileQuery>,
+    headers: HeaderMap,
+) -> ApiResult<Response> {
     owned(&state, user.id, id).await?;
-    let mut res = files::serve(&state, id, &headers).await?.ok_or_else(gone)?;
+    let part = if q.clean == Some(1) { files::Part::Clean } else { files::Part::Final };
+    let mut res = files::serve(&state, id, part, &headers).await?.ok_or_else(gone)?;
     if let Ok(v) = HeaderValue::from_str(&format!("inline; filename=\"video-jualan-{id}.mp4\"")) {
         res.headers_mut().insert(header::CONTENT_DISPOSITION, v);
     }
@@ -187,7 +203,7 @@ async fn create_thumb(state: &AppState, id: i64) -> Option<Vec<u8>> {
         return Some(b);
     }
     let path = std::env::temp_dir().join(format!("vj-thumb-{id}-{}.mp4", crate::util::random_hex(4)));
-    let copied = files::copy_to_file(&state.db, id, &path).await;
+    let copied = files::copy_to_file(&state.db, id, files::Part::Final, &path).await;
     let out = if matches!(copied, Ok(true)) { save_thumb(state, id, &path).await } else { None };
     let _ = tokio::fs::remove_file(&path).await;
     out

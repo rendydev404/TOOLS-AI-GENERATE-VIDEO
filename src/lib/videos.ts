@@ -15,6 +15,8 @@ export interface SavedVideo {
   width: number;
   height: number;
   size: number | null;
+  /** Video dari link: waktu tiap kata, untuk subtitle yang bisa diubah di atas versi tanpa subtitle. */
+  subtitles?: { cutAt: number | null; durationS: number; items: Array<{ start: number; end: number; words: Array<{ text: string; start: number; end: number }> }> } | null;
   createdAt: string;
   /** Waktu file dihapus permanen. */
   expiresAt: string | null;

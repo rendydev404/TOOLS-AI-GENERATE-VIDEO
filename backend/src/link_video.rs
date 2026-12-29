@@ -78,6 +78,8 @@ struct JobRow {
     state: String,
     error: Option<String>,
     params: Option<Value>,
+    engine: String,
+    upstream_id: Option<String>,
     finished: bool,
     expires_at: Option<DateTime<Utc>>,
     snapgen_running: bool,
@@ -128,7 +130,7 @@ pub(crate) async fn view(state: &AppState, user_id: i64, id: i64) -> ApiResult<J
 /// Keadaan video terakhir: sedang dibuat, jadi, gagal, atau sudah dihapus (lewat 72 jam).
 async fn video_view(state: &AppState, p: &ProjectRow, job_id: i64) -> ApiResult<Value> {
     let row: Option<JobRow> = sqlx::query_as(
-        "SELECT j.state, j.error, j.params, j.finished_at IS NOT NULL AS finished, f.expires_at, \
+        "SELECT j.state, j.error, j.params, j.engine, j.upstream_id, j.finished_at IS NOT NULL AS finished, f.expires_at, \
                 r.snapgen_ref IS NOT NULL AS snapgen_running, r.submitting_at IS NOT NULL AS submitting, j.created_at \
          FROM gen_jobs j LEFT JOIN job_files f ON f.job_id = j.id AND f.expires_at > now() \
          LEFT JOIN video_routes r ON r.job_id = j.id WHERE j.id = $1",
@@ -159,6 +161,8 @@ async fn video_view(state: &AppState, p: &ProjectRow, job_id: i64) -> ApiResult<
         "issues": p.quality.as_ref().map(|q| q["issues"].clone()).unwrap_or(json!([])),
         "startedAt": j.created_at,
         "expiresAt": j.expires_at,
+        // Rujukan untuk editor ("omni-…").
+        "ref": j.upstream_id.as_deref().filter(|u| st == "done" && crate::nexabot::valid_job_id(u)).map(|u| format!("{}-{u}", j.engine)),
     }))
 }
 

@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 
 const BASE = process.env.UJI_URL || 'http://127.0.0.1:8787';
 const PORT = Number(process.env.UJI_LLM_PORT || 9999);
-const TIRUAN = `http://host.docker.internal:${PORT}`;
+const TIRUAN = process.env.UJI_TIRUAN || `http://host.docker.internal:${PORT}`;
 const aset = (n) => readFileSync(new URL(`../public/affiliasi/aset/${n}`, import.meta.url));
 // Seperti video mentah dari AI: suaranya habis di detik 10,6, lalu 2 detik hening. Ucapannya sama dengan naskah di bawah.
 const COCOK = readFileSync(new URL('../tests/bahan/jam-mentah.mp4', import.meta.url));
@@ -151,6 +151,39 @@ try {
   assert.ok(JSON.stringify(daftar).includes('Xiaomi Watch S4'), 'muncul di Proyek Saya');
   lolos('sekali jadi: 5 kredit, 2 foto AI, dipotong, bersubtitle, masuk Proyek Saya');
 
+  // Editor: versi tanpa subtitle + waktu katanya, lalu ekspor dengan gaya lain (gratis).
+  const simpanan = daftar.videos.find((v) => v.id === p.video.id);
+  assert.equal(p.video.ref, simpanan.ref);
+  const { items, cutAt, durationS } = simpanan.subtitles;
+  assert.ok(items.length >= 6 && items[0].words[0].text === 'Mumpung', JSON.stringify(items[0]));
+  assert.ok(Math.abs(cutAt - p.video.seconds) < 0.1 && durationS > cutAt + 1, `${cutAt} dari ${durationS}`);
+  const bersih = await api('GET', `/api/videos/${p.video.id}/file?clean=1`);
+  assert.equal(bersih.type, 'video/mp4');
+  assert.notEqual(bersih.data.length, file.data.length);
+  const gaya = {
+    aspect_ratio: '9:16',
+    title: 'Uji subtitle',
+    clips: [{ source: `clean:${p.video.ref}`, trim_start: 0, trim_end: cutAt }],
+    captions: {
+      items: items.map((c) => ({ ...c, text: c.words.map((w) => w.text).join(' ') })),
+      mode: 'karaoke', font: 'poppins', size: 6, y: 40, color: '#FFFFFF', highlight: '#2BD46B', box: null,
+    },
+  };
+  assert.equal((await api('POST', '/api/edit/render', { ...gaya, captions: { ...gaya.captions, mode: 'ngawur' } })).status, 400);
+  const uangEdit = await saldo();
+  const ekspor = await api('POST', '/api/edit/render', gaya);
+  assert.equal(ekspor.status, 200, JSON.stringify(ekspor.data));
+  let hasil;
+  for (let i = 0; i < 120 && hasil?.state !== 'done' && hasil?.state !== 'failed'; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    hasil = (await api('GET', `/api/edit/jobs/${ekspor.data.videoId}`)).data;
+  }
+  assert.equal(hasil.state, 'done', JSON.stringify(hasil));
+  assert.ok(Math.abs(hasil.durationS - cutAt) < 0.2);
+  assert.equal(await saldo(), uangEdit, 'edit gratis');
+  if (process.env.UJI_SIMPAN) writeFileSync(process.env.UJI_SIMPAN.replace('.mp4', '-edit.mp4'), (await api('GET', `/api/videos/${hasil.id}/file`)).data);
+  lolos('masuk editor: subtitlenya diganti gaya lalu diekspor, gratis');
+
   uang = await saldo();
   const lama = p.video.id;
   const tabLama = await setuju(a, null);
@@ -241,6 +274,7 @@ try {
   assert.equal(bayar.status, 200, JSON.stringify(bayar.data));
   const awal = await saldo();
   assert.equal((await api('GET', `/api/link/projects/${a}`)).status, 404);
+  assert.equal((await api('GET', `/api/videos/${lama}/file?clean=1`)).status, 404);
   assert.equal((await setuju(a)).status, 404);
   const milikku = await siapkan();
   assert.equal((await setuju(milikku)).status, 200);

@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { ImageOff, RotateCw } from 'lucide-react';
 import { mediaUrl } from '@/lib/editor/api';
+import { CaptionLayer, type CaptionPatch } from './Captions';
 import { type Clock, useClockPlaying, useClockTime } from '@/lib/editor/clock';
 import {
   FONT_CSS,
@@ -47,6 +48,8 @@ interface StageProps {
   /** Geser/perbesar/putar klip di layar (EditorPage menyimpan ke transform atau keyframe). */
   onClipTransform: (id: string, tf: Transform, phase: Phase) => void;
   onMediaError: (source: string) => void;
+  onCaptionOpen: () => void;
+  onCaptionChange: CaptionPatch;
   onEmptyClick?: () => void;
 }
 
@@ -636,6 +639,7 @@ export function Stage(props: StageProps) {
             <div className="absolute inset-x-0 bottom-0 bg-black" style={{ height: H * 0.12 }} />
           </div>
           <TextLayer draft={draft} W={W} H={H} scale={scale} total={total} clock={clock} selected={selection?.kind === 'text' ? selection.id : null} onSelect={onSelect} onChange={props.onTextChange} />
+          <CaptionLayer draft={draft} W={W} H={H} scale={scale} clock={clock} onOpen={props.onCaptionOpen} onChange={props.onCaptionChange} />
           <Handles {...props} W={W} H={H} scale={scale} mediaEls={mediaEls} />
         </div>
         {!draft.clips.length && (

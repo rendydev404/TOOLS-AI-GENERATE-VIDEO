@@ -416,6 +416,8 @@ struct Take {
     bytes: Vec<u8>,
     seconds: f64,
     quality: Value,
+    /// Tanpa subtitle, beserta waktu katanya: di editor gaya dan isi subtitlenya masih bisa diubah.
+    clean: Option<(Vec<u8>, Value)>,
 }
 
 /// Lolos dulu, lalu masalah paling sedikit, lalu yang lebih panjang (sama dengan Office AI).
@@ -455,9 +457,15 @@ async fn finish_in(state: &AppState, row: &Finished, dir: &std::path::Path) -> R
         "transcript": heard.transcript, "silenceStart": heard.silence_start, "quiet": heard.quiet,
     });
     let plan = state.director.call("finishLinkVideoJson", input).await.map_err(|e| e.message)?;
-    let mut take = Take { bytes: vec![], seconds: plan["seconds"].as_f64().unwrap_or(seconds), quality: plan["quality"].clone() };
+    let mut take = Take { bytes: vec![], seconds: plan["seconds"].as_f64().unwrap_or(seconds), quality: plan["quality"].clone(), clean: None };
     let file = match render(dir, clean, &plan).await {
-        Ok(Some(file)) => file,
+        Ok(Some(file)) => {
+            if plan["ass"].is_string() {
+                let bytes = tokio::fs::read(dir.join(clean)).await.map_err(|e| e.to_string())?;
+                take.clean = Some((bytes, json!({ "cutAt": plan["cutAt"], "durationS": seconds, "items": plan["cues"] })));
+            }
+            file
+        }
         Ok(None) => clean,
         Err(error) => {
             tracing::error!(job = row.job_id, %error, "potong & subtitle gagal, video dipakai utuh");
@@ -490,11 +498,13 @@ async fn finish_in(state: &AppState, row: &Finished, dir: &std::path::Path) -> R
 /// Simpan percobaan ini, lalu kirim ulang tanpa memotong kredit lagi.
 async fn repeat(state: &AppState, row: &Finished, take: &Take) -> Result<(), sqlx::Error> {
     let mut tx = state.db.begin().await?;
-    sqlx::query("INSERT INTO link_takes (job_id, seconds, quality, data) VALUES ($1, $2, $3, $4) ON CONFLICT (job_id) DO NOTHING")
+    sqlx::query("INSERT INTO link_takes (job_id, seconds, quality, data, clean, subtitles) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (job_id) DO NOTHING")
         .bind(row.job_id)
         .bind(take.seconds)
         .bind(&take.quality)
         .bind(&take.bytes)
+        .bind(take.clean.as_ref().map(|c| &c.0))
+        .bind(take.clean.as_ref().map(|c| &c.1))
         .execute(&mut *tx)
         .await?;
     sqlx::query("UPDATE gen_jobs SET state = 'queued', finished_at = NULL, upstream_id = $2 WHERE id = $1 AND state = 'processing'")
@@ -509,13 +519,17 @@ async fn repeat(state: &AppState, row: &Finished, take: &Take) -> Result<(), sql
 }
 
 async fn first_take(state: &AppState, job_id: i64) -> Result<Option<Take>, sqlx::Error> {
-    let row: Option<(f64, Value, Vec<u8>)> =
-        sqlx::query_as("SELECT seconds, quality, data FROM link_takes WHERE job_id = $1").bind(job_id).fetch_optional(&state.db).await?;
-    Ok(row.map(|(seconds, quality, bytes)| Take { bytes, seconds, quality }))
+    type Row = (f64, Value, Vec<u8>, Option<Vec<u8>>, Option<Value>);
+    let row: Option<Row> =
+        sqlx::query_as("SELECT seconds, quality, data, clean, subtitles FROM link_takes WHERE job_id = $1").bind(job_id).fetch_optional(&state.db).await?;
+    Ok(row.map(|(seconds, quality, bytes, clean, subs)| Take { bytes, seconds, quality, clean: clean.zip(subs) }))
 }
 
 async fn deliver(state: &AppState, job_id: i64, take: Take) -> Result<(), sqlx::Error> {
     files::save(&state.db, job_id, "video/mp4", &take.bytes).await?;
+    if let Some((clean, subtitles)) = &take.clean {
+        files::save_clean(&state.db, job_id, clean, subtitles).await?;
+    }
     let mut tx = state.db.begin().await?;
     sqlx::query(
         "UPDATE gen_jobs SET state = 'done', finished_at = COALESCE(finished_at, now()), params = params || jsonb_build_object('durationS', $2::FLOAT8) \
@@ -629,7 +643,7 @@ pub async fn selftest(d: &crate::director::DirectorHandle, sample: Option<&str>)
         let transcript = json!({ "transcription": [{ "offsets": { "to": 300 + tokens.len() * 320 }, "tokens": tokens }] });
         let input = json!({ "script": script, "settings": { "voice": "auto" }, "title": "Kahf", "seconds": 12.0, "transcript": transcript, "silenceStart": null });
         let done = d.call("finishLinkVideoJson", input).await.map_err(|e| e.message)?;
-        if done["quality"]["passed"] != true || !done["ass"].is_string() || done["cutAt"].as_f64().is_none() {
+        if done["quality"]["passed"] != true || !done["ass"].is_string() || !done["cues"][0]["words"][0]["text"].is_string() || done["cutAt"].as_f64().is_none() {
             return Err(format!("cek ucapan salah: {}", done["quality"]));
         }
         let src = ["-f", "lavfi", "-i", "color=c=0x3A5A7A:s=720x1280:r=24:d=12", "-f", "lavfi", "-i", "sine=d=12", "-c:v", "libx264", "-c:a", "aac", "-shortest", "in.mp4"];

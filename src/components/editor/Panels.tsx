@@ -65,7 +65,7 @@ export function Chip({ active, onClick, children, label, disabled }: { active: b
   );
 }
 
-function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+export function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
     <button type="button" onClick={() => onChange(!on)} aria-pressed={on} className="flex w-full items-center gap-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-left hover:bg-white/[0.1]">
       <span className="flex-1 text-[13.5px]">
@@ -111,7 +111,7 @@ export function Slider(props: {
   );
 }
 
-function Grid({ children, cols = 4 }: { children: ReactNode; cols?: 3 | 4 | 5 }) {
+export function Grid({ children, cols = 4 }: { children: ReactNode; cols?: 3 | 4 | 5 }) {
   return <div className={`grid gap-2 ${cols === 3 ? 'grid-cols-3' : cols === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>{children}</div>;
 }
 
@@ -610,7 +610,7 @@ export function TextInspector({ item, onChange, onStart, autoFocus, tab, onTab }
   );
 }
 
-function ColorRow({ label, value, onPick, allowNone }: { label: string; value: string; onPick: (c: string) => void; allowNone?: boolean }) {
+export function ColorRow({ label, value, onPick, allowNone }: { label: string; value: string; onPick: (c: string) => void; allowNone?: boolean }) {
   return (
     <div>
       <PanelTitle>{label}</PanelTitle>

@@ -38,6 +38,8 @@ export interface LinkVideo {
   issues: string[];
   startedAt: string;
   expiresAt: string | null;
+  /** Rujukan untuk editor ("omni-…"), hanya bila videonya sudah jadi. */
+  ref: string | null;
 }
 
 export type PhotoChoice = 'ai' | 'fast' | 'product' | 'cancel';

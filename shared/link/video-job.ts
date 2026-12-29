@@ -2,7 +2,7 @@
 // Dipanggil server (backend/src/link_render.rs) lewat director-core. Urutannya sama dengan Office AI.
 import { resolveSettings, type LinkSettings } from './script-writer';
 import { checkSpeech, type QuietSpan } from './speech-check';
-import { buildAss, buildSubtitleCues } from './subtitles';
+import { buildAss, buildSubtitleCues, type SubtitleCue } from './subtitles';
 import { readTranscript, type WhisperJson } from './transcript';
 import { buildVideoPrompt, effectiveDuration, MODEST_IMAGE_RULE, modestScene, type VideoScript } from './video-rules';
 
@@ -49,6 +49,8 @@ export interface FinishPlan {
   voiceEnd: number | null;
   /** Berkas subtitle ASS; null = tanpa subtitle. */
   ass: string | null;
+  /** Isi subtitle yang sama dengan `ass`, untuk diubah lagi di editor (waktu video asli). */
+  cues: SubtitleCue[];
   quality: { checked: boolean; passed: boolean; silent: boolean; issues: string[]; score: number; heard: string };
 }
 
@@ -61,6 +63,7 @@ export function finishVideo({ script, settings, title, seconds, transcript, sile
       seconds: cutAt ?? seconds,
       voiceEnd: null,
       ass: null,
+      cues: [],
       quality: { checked: false, passed: false, silent: false, issues: [], score: 99, heard: '' },
     };
   }
@@ -73,6 +76,7 @@ export function finishVideo({ script, settings, title, seconds, transcript, sile
     seconds: check.finalSeconds,
     voiceEnd: check.voiceEnd,
     ass: cues.length ? buildAss(cues) : null,
+    cues,
     quality: { checked: true, passed: check.passed, silent: !check.heard, issues: check.issues, score: check.score, heard: check.heard },
   };
 }

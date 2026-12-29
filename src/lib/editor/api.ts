@@ -1,10 +1,11 @@
 // Panggilan server untuk editor: unggah bahan, mulai render, cek status, dan cari video riwayat dari rujukannya.
 import { API_BASE, ApiError, apiFetch, type CreditInfo } from '@/lib/session';
 import { fetchVideos, videoThumbUrl, videoTitle, videoUrl, type SavedVideo } from '@/lib/videos';
+import { captionsFrom } from './captions';
 import type { MediaKind, MediaRef } from './model';
 
 export function mediaUrl(m: MediaRef): string {
-  if (m.videoId) return videoUrl(m.videoId);
+  if (m.videoId) return videoUrl(m.videoId) + (m.source.startsWith('clean:') ? '?clean=1' : '');
   if (m.source.startsWith('sticker:')) return `/stickers/${m.source.slice(8)}.png`;
   if (m.source.startsWith('sfx:')) return `/sfx/${m.source.slice(4)}.mp3`;
   return `${API_BASE}/edit/uploads/${m.source.replace(/^upload-/, '')}`;
@@ -17,6 +18,11 @@ export function mediaThumb(m: MediaRef): string | null {
 
 export function mediaFromVideo(v: SavedVideo): MediaRef | null {
   if (!v.ref || v.state !== 'done') return null;
+  const captions = captionsFrom(v.subtitles?.items ?? []);
+  if (v.subtitles && captions.length) {
+    const { cutAt, durationS } = v.subtitles;
+    return { source: `clean:${v.ref}`, kind: 'video', name: videoTitle(v), durationS, width: v.width, height: v.height, videoId: v.id, captions, cutAt: cutAt ?? undefined };
+  }
   return { source: v.ref, kind: 'video', name: videoTitle(v), durationS: v.durationS, width: v.width, height: v.height, videoId: v.id };
 }
 

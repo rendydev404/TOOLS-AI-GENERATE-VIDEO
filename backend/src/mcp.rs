@@ -1110,7 +1110,7 @@ pub async fn shared_video(State(state): State<AppState>, Path(token): Path<Strin
     if st != "done" {
         return simple_page(StatusCode::NOT_FOUND, "Video belum selesai", "Tunggu sebentar lalu buka lagi tautan ini.");
     }
-    let mut res = match crate::files::serve(&state, job_id, &headers).await {
+    let mut res = match crate::files::serve(&state, job_id, crate::files::Part::Final, &headers).await {
         Ok(Some(r)) => r,
         Ok(None) => {
             let Some(engine) = Engine::parse(&engine) else {

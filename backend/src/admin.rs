@@ -1265,7 +1265,7 @@ pub async fn list_jobs(State(state): State<AppState>, _a: AdminUser, Query(q): Q
 /// File hasil generate pengguna mana pun: salinan di database (72 jam) bila ada; kalau tidak, video langsung dari
 /// Nexabot selama file di sana masih ada.
 pub async fn job_file(State(state): State<AppState>, _a: AdminUser, Path(id): Path<i64>, headers: HeaderMap) -> ApiResult<Response> {
-    if let Some(res) = crate::files::serve(&state, id, &headers).await? {
+    if let Some(res) = crate::files::serve(&state, id, crate::files::Part::Final, &headers).await? {
         return Ok(res);
     }
     let row: Option<(String, String, String)> =

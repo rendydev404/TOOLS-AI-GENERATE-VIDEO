@@ -379,7 +379,7 @@ pub async fn job_file(
     let engine = Engine::parse(&engine).ok_or_else(|| AppError::bad_request("ID video tidak valid."))?;
     let job = owned_job(&state, user.id, engine, &id).await?;
     // Salinan bersih (tanpa watermark) di database; video lama tanpa salinan diputar langsung dari Nexabot.
-    if let Some(res) = crate::files::serve(&state, job.id, &headers).await? {
+    if let Some(res) = crate::files::serve(&state, job.id, crate::files::Part::Final, &headers).await? {
         return Ok(res);
     }
     stream_video(&state, job.id, engine, &id, &headers).await

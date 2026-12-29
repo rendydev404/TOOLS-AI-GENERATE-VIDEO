@@ -125,6 +125,12 @@ pub fn parse_ref(raw: &str) -> Option<VideoRef<'_>> {
     Engine::parse(engine).map(|e| VideoRef::Gen(e, id))
 }
 
+/// "clean:omni-…" = versi tanpa subtitle dari video buatan fitur link (subtitlenya dipasang lagi lewat `captions`).
+fn split_clean(raw: &str) -> (bool, &str) {
+    let raw = raw.trim();
+    raw.strip_prefix("clean:").map_or((false, raw), |r| (true, r))
+}
+
 /// File unggahan editor ("upload-<hex>"): musik, foto, atau video dari perangkat pengguna. Disimpan di disk per akun.
 pub fn parse_upload(raw: &str) -> Option<&str> {
     let id = raw.trim().strip_prefix("upload-")?;
@@ -256,6 +262,9 @@ pub struct EditSpec {
     pub texts: Vec<TextItem>,
     #[serde(default)]
     pub subtitles: Option<Subtitles>,
+    /// Subtitle dari editor dashboard: huruf, warna, posisi, dan sorotan kata bebas dipilih.
+    #[serde(default)]
+    pub captions: Option<Captions>,
     #[serde(default)]
     pub overlays: Vec<Overlay>,
     #[serde(default)]
@@ -585,6 +594,47 @@ pub struct Subtitles {
     pub highlight_color: Option<String>,
 }
 
+/// Subtitle bergaya dari editor. Rumus letak dan ukurannya sama dengan CaptionLayer di src/components/editor/Captions.tsx.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Captions {
+    pub items: Vec<SubItem>,
+    /// highlight = kata yang sedang diucapkan menyala, karaoke = menyala bertahap, word = satu kata bergantian, plain = tanpa sorotan.
+    pub mode: String,
+    pub font: String,
+    /// Tinggi huruf, % lebar video (sama dengan TextItem.size).
+    pub size: f64,
+    /// Titik tengah, % tinggi video.
+    pub y: f64,
+    pub color: String,
+    pub highlight: String,
+    /// Warna kotak di belakang huruf. Kosong = garis tepi hitam.
+    #[serde(default, rename = "box")]
+    pub box_color: Option<String>,
+}
+pub const CAPTION_MODES: [&str; 4] = ["highlight", "karaoke", "word", "plain"];
+const MAX_CAPTIONS: usize = 400;
+
+/// Nama huruf di dalam berkasnya (salah nama = libass diam-diam memakai huruf lain) dan tinggi barisnya dibagi ukuran
+/// huruf. Fontsize di ASS = tinggi baris (ascent + descent OS/2 win), bukan ukuran huruf seperti di CSS.
+fn ass_font(id: &str) -> (&'static str, f64) {
+    match id {
+        "montserrat-regular" => ("Montserrat Thin Medium", 1.562),
+        "poppins" => ("Poppins ExtraBold", 1.762),
+        "bebas" => ("Bebas Neue", 1.3),
+        "anton" => ("Anton", 1.7334),
+        "bangers" => ("Bangers", 1.757),
+        "luckiest" => ("Luckiest Guy", 1.2256),
+        "righteous" => ("Righteous", 1.2417),
+        "abril" => ("Abril Fatface", 1.349),
+        "marker" => ("Permanent Marker", 1.4268),
+        "pacifico" => ("Pacifico", 1.935),
+        "lobster" => ("Lobster", 1.49),
+        "courgette" => ("Courgette", 1.25),
+        _ => ("Montserrat Thin ExtraBold", 1.562),
+    }
+}
+
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct SubItem {
@@ -683,7 +733,7 @@ fn is_url(s: &str) -> bool {
 
 fn check_source(s: &str, what: &str, allow_color: bool) -> Result<(), String> {
     let s = s.trim();
-    if parse_ref(s).is_some() || parse_upload(s).is_some() || parse_asset(s).is_some() || is_url(s) {
+    if parse_ref(split_clean(s).1).is_some() || parse_upload(s).is_some() || parse_asset(s).is_some() || is_url(s) {
         return Ok(());
     }
     if allow_color && s.strip_prefix("color:").and_then(parse_color).is_some() {
@@ -847,6 +897,28 @@ pub fn validate(spec: &EditSpec) -> Result<(), String> {
             }
             if it.words.as_ref().is_some_and(|w| w.len() > 40) {
                 return Err(format!("subtitles.items[{i}].words maksimal 40."));
+            }
+        }
+    }
+    if let Some(c) = &spec.captions {
+        if c.items.len() > MAX_CAPTIONS {
+            return Err(format!("Maksimal {MAX_CAPTIONS} potongan subtitle."));
+        }
+        if !CAPTION_MODES.contains(&c.mode.as_str()) || !FONTS.iter().any(|(id, _)| *id == c.font) {
+            return Err("Gaya subtitle tidak dikenal. Muat ulang editor lalu coba lagi.".into());
+        }
+        range(c.size, 2.0, 20.0, "captions.size")?;
+        range(c.y, 0.0, 100.0, "captions.y")?;
+        for col in [Some(&c.color), Some(&c.highlight), c.box_color.as_ref()].into_iter().flatten() {
+            parse_color(col).ok_or("Warna subtitle harus seperti #FFFFFF.")?;
+        }
+        for (i, it) in c.items.iter().enumerate() {
+            check_text(&it.text, it.start, it.end, &format!("captions.items[{i}]"))?;
+            if it.words.as_ref().is_some_and(|w| w.len() > 60) {
+                return Err(format!("captions.items[{i}].words maksimal 60."));
+            }
+            if it.words.iter().flatten().any(|w| !w.start.is_finite() || !w.end.is_finite() || w.text.chars().count() > 300) {
+                return Err(format!("captions.items[{i}].words tidak valid."));
             }
         }
     }
@@ -1049,7 +1121,8 @@ async fn source_file(state: &AppState, user_id: i64, source: &str) -> Result<Pat
     }
     let dir = cache_dir();
     tokio::fs::create_dir_all(&dir).await.map_err(|_| "gagal menyiapkan cache.".to_string())?;
-    if let Some(r) = parse_ref(source) {
+    let (clean, reference) = split_clean(source);
+    if let Some(r) = parse_ref(reference) {
         let (engine, upstream) = match r {
             VideoRef::Gen(e, id) => (e.as_str(), id),
             VideoRef::Edit(id) => ("edit", id),
@@ -1066,15 +1139,15 @@ async fn source_file(state: &AppState, user_id: i64, source: &str) -> Result<Pat
         if st != "done" {
             return Err(format!("video {source} belum selesai."));
         }
-        let path = dir.join(format!("{engine}-{upstream}.mp4"));
+        let path = dir.join(format!("{engine}-{upstream}{}.mp4", if clean { "-clean" } else { "" }));
         if fresh(&path, CACHE_TTL) {
             touch(&path);
             return Ok(path);
         }
         let tmp = dir.join(format!("{engine}-{upstream}.{}.part", crate::util::random_hex(4)));
-        let copied = crate::files::copy_to_file(&state.db, job_id, &tmp).await.map_err(|_| "gagal membaca video dari database.".to_string())?;
+        let copied = crate::files::copy_to_file(&state.db, job_id, if clean { crate::files::Part::Clean } else { crate::files::Part::Final }, &tmp).await.map_err(|_| "gagal membaca video dari database.".to_string())?;
         if !copied {
-            let Some(engine) = Engine::parse(engine) else {
+            let Some(engine) = Engine::parse(engine).filter(|_| !clean) else {
                 let _ = tokio::fs::remove_file(&tmp).await;
                 return Err(format!("video {source} sudah tidak tersedia (lewat 72 jam)."));
             };
@@ -1318,6 +1391,56 @@ Style: S,Montserrat Thin,{},{primary},{secondary},&H00000000,&H80000000,-1,0,0,0
                     ass_text(wd)
                 ));
             }
+        }
+    }
+    doc
+}
+
+/// Dokumen ASS untuk subtitle dari editor. Setiap kata punya baris sendiri: sorotannya pindah tepat saat kata itu diucapkan.
+pub fn ass_captions(c: &Captions, w: u32, h: u32, total: f64) -> String {
+    let color = |raw: &str| ass_color(&parse_color(raw).map(|v| v.0).unwrap_or_else(|| "0xFFFFFF".into()));
+    let (font, ratio) = ass_font(&c.font);
+    let fs = w as f64 * c.size / 100.0;
+    let (border, edge, back) = match &c.box_color {
+        Some(b) => (3, fs * 0.28, color(b)),
+        None => (1, fs * 0.14, "&H00000000".into()),
+    };
+    let (base, lit) = (color(&c.color), color(&c.highlight));
+    let mut doc = format!(
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n\
+[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
+Style: S,{font},{},{base},{base},{back},{back},0,0,0,0,100,100,0,0,{border},{},0,5,{m},{m},0,1\n\n\
+[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n",
+        n(fs * ratio),
+        n(edge),
+        m = (w as f64 / 12.0).round() as i64,
+    );
+    let pos = format!("\\pos({},{})", n(w as f64 / 2.0), n(h as f64 * c.y / 100.0));
+    for it in c.items.iter().filter(|it| it.start < total) {
+        let words = word_times(it);
+        let stop = it.end.min(total);
+        let mut push = |start: f64, end: f64, text: String| {
+            if end - start >= 0.02 {
+                doc.push_str(&format!("Dialogue: 0,{},{},S,,0,0,0,,{text}\n", ass_time(start), ass_time(end)));
+            }
+        };
+        if c.mode == "plain" {
+            let line = words.iter().map(|x| ass_text(&x.0)).collect::<Vec<_>>().join(" ");
+            push(it.start, stop, format!("{{{pos}}}{line}"));
+            continue;
+        }
+        for (i, (text, start, _)) in words.iter().enumerate() {
+            let start = if i == 0 { it.start } else { *start };
+            let end = words.get(i + 1).map_or(stop, |next| next.1.min(stop));
+            if c.mode == "word" {
+                push(start, end, format!("{{{pos}\\fscx70\\fscy70\\t(0,90,\\fscx100\\fscy100)}}{}", ass_text(text)));
+                continue;
+            }
+            let line = words.iter().enumerate().map(|(k, x)| {
+                let on = if c.mode == "karaoke" { k <= i } else { k == i };
+                format!("{{\\1c{}&}}{}", if on { &lit } else { &base }, ass_text(&x.0))
+            });
+            push(start, end, format!("{{{pos}}}{}", line.collect::<Vec<_>>().join(" ")));
         }
     }
     doc
@@ -2033,6 +2156,11 @@ fn build_plan(spec: &EditSpec, res: &HashMap<String, Resolved>) -> Result<Plan, 
         fg.push(format!("[{cv}]ass=subs.ass:fontsdir=fonts[vs]"));
         cv = "vs".into();
     }
+    if let Some(c) = spec.captions.as_ref().filter(|c| !c.items.is_empty()) {
+        text_files.push(("caps.ass".into(), ass_captions(c, w, h, total)));
+        fg.push(format!("[{cv}]ass=caps.ass:fontsdir=fonts[vcap]"));
+        cv = "vcap".into();
+    }
 
     // 5. Fade awal/akhir seluruh video.
     let mut vtail = Vec::new();
@@ -2276,6 +2404,13 @@ pub(crate) async fn copy_ass_fonts(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Huruf pilihan subtitle dari editor.
+async fn copy_caption_font(spec: &EditSpec, dir: &Path) -> Result<(), String> {
+    let Some((_, file)) = spec.captions.as_ref().and_then(|c| FONTS.iter().find(|(id, _)| *id == c.font)) else { return Ok(()) };
+    tokio::fs::copy(font_dir().join(file), dir.join("fonts").join(file)).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------- Mulai & jalankan render
 
 /// Sumber unik di timeline: (source, perlu file?).
@@ -2342,7 +2477,7 @@ pub async fn start(state: &AppState, user: &User, spec: EditSpec) -> Result<Star
     let title: String = title.chars().take(200).collect();
     let params = json!({
         "mode": "edit", "aspect": spec.aspect_ratio, "resolution": spec.resolution,
-        "clips": spec.clips.len(), "texts": spec.texts.len() + spec.subtitles.as_ref().map(|s| s.items.len()).unwrap_or(0),
+        "clips": spec.clips.len(), "texts": spec.texts.len() + spec.subtitles.as_ref().map(|s| s.items.len()).unwrap_or(0) + spec.captions.as_ref().map(|c| c.items.len()).unwrap_or(0),
         "audio": spec.audio.len(), "overlays": spec.overlays.len(),
     });
     let job_id = generate::reserve(state, user.id, "video", "edit", "edit", EDIT_CREDITS, JobDetail { prompt: &title, params }).await?;
@@ -2402,6 +2537,7 @@ async fn render_in(state: &AppState, job_id: i64, user_id: i64, spec: &EditSpec,
         tokio::fs::copy(fonts.join(f), dir.join(f)).await.map_err(|_| "font tidak ditemukan di server.".to_string())?;
     }
     copy_ass_fonts(dir).await?;
+    copy_caption_font(&spec, dir).await?;
     let mut cmd = ffmpeg_cmd();
     cmd.args(&plan.args).current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let mut child = cmd.spawn().map_err(|_| "ffmpeg tidak bisa dijalankan.".to_string())?;
@@ -2613,6 +2749,9 @@ pub async fn selftest() -> Result<String, String> {
         // efek, stiker, font, efek suara, pengubah suara).
         let spec2: EditSpec = serde_json::from_value(json!({
             "aspect_ratio": "9:16", "resolution": 720, "canvas": "blur",
+            "captions": { "mode": "highlight", "font": "bangers", "size": 7, "y": 70, "color": "#FFFFFF", "highlight": "#00E5FF", "box": null, "items": [
+                { "text": "CEK SEKARANG", "start": 0.2, "end": 1.4, "words": [{ "text": "CEK", "start": 0.2, "end": 0.6 }, { "text": "SEKARANG", "start": 0.6, "end": 1.4 }] }
+            ] },
             "clips": [
                 { "source": "https://t/v", "trim_start": 0, "trim_end": 2, "fit": "contain", "crop": { "left": 5, "right": 5 },
                   "filters": { "hue": 20, "temperature": 0.5, "sepia": 0.3, "sharpen": 0.5, "vignette": 0.6, "contrast": 1.1 },
@@ -2712,6 +2851,29 @@ mod tests {
         assert_eq!(dims("16:9", 1080), Some((1920, 1080)));
         assert_eq!(dims("4:5", 1080), Some((1080, 1350)));
         assert_eq!(dims("3:2", 720), None);
+    }
+
+    #[test]
+    fn captions_ass() {
+        let items = json!([{ "text": "Cek {ini} ya", "start": 1.0, "end": 2.0, "words": [
+            { "text": "Cek", "start": 1.1, "end": 1.4 }, { "text": "{ini}", "start": 1.4, "end": 1.7 }, { "text": "ya", "start": 1.7, "end": 1.9 }] }]);
+        let doc = |mode: &str, box_color: Value| {
+            let c: Captions = serde_json::from_value(json!({ "items": items, "mode": mode, "font": "poppins", "size": 5, "y": 70,
+                "color": "#FFFFFF", "highlight": "#FFE600", "box": box_color })).unwrap();
+            ass_captions(&c, 720, 1280, 10.0)
+        };
+        let lines = |d: &str| d.lines().filter(|l| l.starts_with("Dialogue")).map(String::from).collect::<Vec<_>>();
+        // Satu baris per kata, dari awal sampai akhir potongan tanpa celah; kurung kurawal tidak jadi perintah ASS.
+        let hl = lines(&doc("highlight", Value::Null));
+        assert_eq!(hl.len(), 3);
+        assert!(hl[0].contains("0:00:01.00,0:00:01.40") && hl[2].contains("0:00:01.70,0:00:02.00"), "{hl:?}");
+        assert!(!hl[0].contains("{ini}"));
+        assert_eq!(hl[1].matches("\\1c&H0000E6FF&").count(), 1, "{hl:?}");
+        assert_eq!(lines(&doc("karaoke", Value::Null))[1].matches("\\1c&H0000E6FF&").count(), 2);
+        assert_eq!(lines(&doc("word", Value::Null)).len(), 3);
+        let boxed = doc("plain", json!("#111111"));
+        assert_eq!(lines(&boxed).len(), 1);
+        assert!(boxed.contains(",100,100,0,0,3,"), "{boxed}");
     }
 
     #[test]

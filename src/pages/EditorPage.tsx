@@ -36,6 +36,7 @@ import {
   Wand2,
   X,
   AudioLines,
+  Captions,
   Frame,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -44,6 +45,7 @@ import { useSession } from '@/lib/session';
 import type { SavedVideo } from '@/lib/videos';
 import { Clock, useClockPlaying, useClockTime } from '@/lib/editor/clock';
 import { mediaFromVideo, resolveRefs } from '@/lib/editor/api';
+import { captionCues, type CaptionItem } from '@/lib/editor/captions';
 import {
   MAX_CLIPS,
   MAX_EFFECTS,
@@ -82,6 +84,7 @@ import {
   type TextItem,
   type Transform,
 } from '@/lib/editor/model';
+import { CaptionPanel, type CaptionPatch, type CaptionTab } from '@/components/editor/Captions';
 import { Stage } from '@/components/editor/Stage';
 import { MAX_PPS, MIN_PPS, Timeline } from '@/components/editor/Timeline';
 import {
@@ -115,6 +118,7 @@ type Panel =
   | 'overlay'
   | 'audio'
   | 'text'
+  | 'captions'
   | 'sticker'
   | 'effect'
   | 'filter'
@@ -195,6 +199,7 @@ export function EditorPage() {
   const [exporting, setExporting] = useState(false);
   const [freshText, setFreshText] = useState<string | null>(null);
   const [textTab, setTextTab] = useState<TextTab>('teks');
+  const [captionTab, setCaptionTab] = useState<CaptionTab>('gaya');
   const [clipTab, setClipTab] = useState<ClipTab>('dasar');
   /** Panel kiri desktop (tetap terbuka walau item lain dipilih). */
   const [leftTab, setLeftTab] = useState<Panel>('media');
@@ -256,6 +261,13 @@ export function EditorPage() {
       hist.reset(d);
       setReady(true);
       setLoadingNote('');
+      const cue = captionCues(d)[0];
+      if (cue) {
+        setLeftTab('captions');
+        // Mulai di subtitle pertama, supaya ganti gayanya langsung kelihatan.
+        clock.setTotal(totalDuration(d));
+        clock.seek(cue.start + 0.02);
+      }
       if (!d.clips.length) setPanel('media');
       navigate(`/edit/${d.id}`, { replace: true });
     };
@@ -319,6 +331,21 @@ export function EditorPage() {
   const onAudio = (id: string, p: Partial<AudioItem>, phase: Phase | 'once') => patch('audios', id, p, phase);
   const onLayer = (id: string, p: Partial<LayerItem>, phase: Phase | 'once') => patch('layers', id, p, phase);
   const onEffect = (id: string, p: Partial<EffectItem>, phase: Phase | 'once') => patch('effects', id, p, phase);
+
+  const onCaptions: CaptionPatch = (p, phase) => {
+    if (phase === 'start') checkpoint();
+    else if (phase !== 'end') set((d) => ({ ...d, captions: { ...d.captions, ...p } }), phase === 'once');
+  };
+  const onCaptionText = (source: string, id: string, next: (c: CaptionItem) => CaptionItem, phase: Phase) => {
+    if (phase === 'start') checkpoint();
+    else if (phase === 'move')
+      set((d) => ({ ...d, media: { ...d.media, [source]: { ...d.media[source], captions: d.media[source].captions?.map((c) => (c.id === id ? next(c) : c)) } } }), false);
+  };
+  const openCaptions = () => {
+    setSelection(null);
+    setLeftTab('captions');
+    setPanel(desktop ? null : 'captions');
+  };
 
   /** Posisi klip: disimpan ke keyframe di garis putar bila klip punya keyframe, kalau tidak ke transform. */
   const onClipTransform = (id: string, tf: Transform, phase: Phase) => {
@@ -701,6 +728,8 @@ export function EditorPage() {
         );
       case 'text':
         return <TextAddPanel onAdd={addText} />;
+      case 'captions':
+        return <CaptionPanel draft={draft} clock={clock} tab={captionTab} onTab={setCaptionTab} onStyle={onCaptions} onText={onCaptionText} />;
       case 'sticker':
         return <StickerPanel onAdd={addSticker} />;
       case 'effect':
@@ -803,6 +832,7 @@ export function EditorPage() {
     overlay: 'Overlay (video di atas video)',
     audio: 'Audio',
     text: 'Teks',
+    captions: 'Subtitle',
     sticker: 'Stiker',
     effect: 'Efek video',
     'effect-item': 'Efek video',
@@ -874,6 +904,8 @@ export function EditorPage() {
       onLayerChange={(id, p, phase) => onLayer(id, p, phase)}
       onClipTransform={onClipTransform}
       onMediaError={onMediaError}
+      onCaptionOpen={openCaptions}
+      onCaptionChange={onCaptions}
       onEmptyClick={() => setPanel('media')}
     />
   );
@@ -895,6 +927,7 @@ export function EditorPage() {
       onAudio={onAudio}
       onLayer={onLayer}
       onEffect={onEffect}
+      onCaption={openCaptions}
       onAddMedia={() => setPanel('media')}
       onAddText={() => (desktop ? setPanel('text') : addText())}
       onAddAudio={() => setPanel('audio')}
@@ -911,6 +944,7 @@ export function EditorPage() {
       { id: 'media', label: 'Media', icon: <Film size={18} /> },
       { id: 'audio', label: 'Audio', icon: <Music2 size={18} /> },
       { id: 'text', label: 'Teks', icon: <Type size={18} /> },
+      { id: 'captions', label: 'Subtitle', icon: <Captions size={18} /> },
       { id: 'sticker', label: 'Stiker', icon: <Sticker size={18} /> },
       { id: 'overlay', label: 'Overlay', icon: <Layers size={18} /> },
       { id: 'effect', label: 'Efek', icon: <Sparkles size={18} /> },
@@ -1174,6 +1208,7 @@ export function EditorPage() {
         />
         <ToolIcon label="Audio" icon={<Music2 size={21} />} onClick={open('audio')} />
         <ToolIcon label="Teks" icon={<Type size={21} />} onClick={open('text')} />
+        <ToolIcon label="Subtitle" icon={<Captions size={21} />} onClick={open('captions')} />
         <ToolIcon label="Stiker" icon={<Sticker size={21} />} onClick={open('sticker')} />
         <ToolIcon label="Overlay" icon={<Layers size={21} />} onClick={open('overlay')} />
         <ToolIcon label="Efek" icon={<Sparkles size={21} />} onClick={open('effect')} />
@@ -1188,7 +1223,8 @@ export function EditorPage() {
   return (
     <div className="fixed inset-0 flex flex-col bg-[#0a0a0b] text-white">
       {header}
-      <div className="min-h-0 flex-1 py-1">{stage}</div>
+      {/* Panel subtitle: video mengecil di atasnya, supaya gaya yang dipilih langsung kelihatan di layar. */}
+      <div className={panel === 'captions' ? 'h-[calc(48dvh-56px)] shrink-0 py-1' : 'min-h-0 flex-1 py-1'}>{stage}</div>
       {controls}
       <div className="h-[clamp(168px,29dvh,236px)] shrink-0">{timeline}</div>
       <nav className="flex h-[66px] shrink-0 items-stretch overflow-x-auto border-t border-white/[0.06] px-1 pb-[env(safe-area-inset-bottom)]" aria-label="Alat edit">
@@ -1196,8 +1232,8 @@ export function EditorPage() {
       </nav>
       {panel && sheetBody && (
         <>
-          <div className="fixed inset-0 z-30 bg-black/30" onClick={() => setPanel(null)} />
-          <section className="fixed inset-x-0 bottom-0 z-40 flex max-h-[62dvh] flex-col rounded-t-3xl bg-[#161718] shadow-[0_-12px_40px_rgba(0,0,0,0.55)]" aria-label={panelTitle[panel]}>
+          <div className={`fixed inset-0 z-30 ${panel === 'captions' ? '' : 'bg-black/30'}`} onClick={() => setPanel(null)} />
+          <section className={`fixed inset-x-0 bottom-0 z-40 flex flex-col rounded-t-3xl bg-[#161718] shadow-[0_-12px_40px_rgba(0,0,0,0.55)] ${panel === 'captions' ? 'h-[52dvh]' : 'max-h-[62dvh]'}`} aria-label={panelTitle[panel]}>
             <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
               <h2 className="text-[15px] font-medium">{panelTitle[panel]}</h2>
               <SheetDone onClick={() => setPanel(null)} />
